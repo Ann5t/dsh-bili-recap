@@ -2,6 +2,8 @@
 
 **A Bilibili video-recap plugin for DeepSeek Harness (DSH).** Send a Bilibili video link in chat (or say “summarize this video”); the plugin delegates to a fresh child agent and turns the video into a timestamped Markdown recap with visual evidence, plus a self-contained HTML copy for sharing.
 
+By default, analysis finishes before the first explanation appears. Chat highlights one useful example. Open the full recap for chapters, images and timestamps. Expanding the saved recap costs nothing extra. The plugin asks for confirmation when the estimated additional cost exceeds CNY 1. Actual costs may vary.
+
 ![Summary HTML preview](docs/preview-summary.png)
 
 > Independent community plugin, not affiliated with Bilibili or DeepSeek. Developed and verified against DSH **0.3.0-rc.2** on Windows Desktop.
@@ -30,7 +32,7 @@
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.0/dsh-bili-recap-0.3.0.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.1/dsh-bili-recap-0.3.1.tgz
 ```
 
 Or install from the repository/local directory with plugin manager / Add plugin. Then open the plugin settings in **Plugins** to optionally configure your Bilibili Cookie and review the FFmpeg runtime.

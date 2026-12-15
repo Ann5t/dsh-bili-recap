@@ -5,6 +5,7 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
+import { intro } from './reader.js'
 import { reader } from './reader.js'
 import { clearExploration, history } from './library.js'
 import { join } from 'node:path'
@@ -86,6 +87,7 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
             ok: true,
             waiting,
             stats,
+            intro: intro(await store.readMeta(id), book),
             lead: book?.levels?.L1,
             briefs: book?.chapters?.map((c) => c.brief).filter(Boolean),
             summary: book?.levels?.L2?.slice(0, 600),

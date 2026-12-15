@@ -45,18 +45,18 @@ export function compose(meta, a, frames, link) {
   })
   const L1 = a.L1?.trim() || ''
   const key = chapters.find((c) => c.figure)
-  const overview = a.L2?.trim() || [L1, ...chapters.map((c) => '- ' + c.brief)].join('\n\n')
-  const L2 =
-    key && !overview.includes('![')
-      ? [L1, key.figure, overview === L1 ? '' : overview.replace(L1, '').trim()].filter(Boolean).join('\n\n')
-      : overview
+  const talk = a.L2?.trim()
+  const overview = talk || [L1, ...chapters.map((c) => '- ' + c.brief)].join('\n\n')
+  const L2 = !key || overview.includes('![') ? overview
+    : (talk ? [talk, key.figure] : [L1, key.figure, overview.slice(L1.length).trim()])
+      .filter(Boolean).join('\n\n')
   const sections = chapters.map((c) =>
     ['### [' + formatTime(c.at) + '](' + link(c.at) + ') ' + c.title, c.brief, c.detail, c.figure]
       .filter(Boolean)
       .join('\n\n'),
   )
   const L4 = sections.length
-    ? [L1, ...sections, a.limits ? '## 未确认的内容\n\n' + a.limits : ''].filter(Boolean).join('\n\n')
+    ? [talk || L1, ...sections, a.limits ? '## 未确认的内容\n\n' + a.limits : ''].filter(Boolean).join('\n\n')
     : ''
   return { chapters, L1, L2, L4 }
 }

@@ -138,6 +138,9 @@ export async function publish(store, meta, t, body, a = {}) {
   const { chapters } = composed
   if (!body) body = composed.L4
   const issues = []
+  if (a.structured && mode === 'all' && !a.L2?.trim()) issues.push('请补充独立讲解 L2')
+  if (a.focusAt != null && (!Number.isFinite(a.focusAt) || a.focusAt < 0 || a.focusAt >= meta.duration))
+    issues.push('focusAt 应在视频时间范围内')
   for (const c of chapters) {
     if (!c.title?.trim() || !c.brief?.trim()) issues.push('章节缺少标题或简介 ' + c.at)
     if (a.structured && ['all', 'L4'].includes(mode) && !c.detail?.trim()) issues.push('章节缺少精读 ' + c.at)
@@ -190,13 +193,18 @@ export async function publish(store, meta, t, body, a = {}) {
     return {
       draft: true,
       issues,
-      next: '只提交 analysis.incremental=true 和需要修改的 chapters（按 at 定位），无需重传其他字段或正文。',
+      next: '只提交 analysis.incremental=true 和需修改的字段（章节按 at 定位），无需重传其他字段或正文。',
     }
   }
   const levels = mode === 'all' ? selected : { ...old?.levels, ...selected }
   const book = {
     levels,
-    analysis: a,
+    analysis: mode === 'all' ? a : {
+      ...a,
+      L2: mode === 'L2' ? a.L2 : old?.analysis?.L2,
+      focusAt: mode === 'L2' ? a.focusAt : old?.analysis?.focusAt,
+      limits: a.limits ?? old?.analysis?.limits,
+    },
     chapters: chapters.length ? chapters : old?.chapters || [],
     images: [...new Set([...(mode === 'all' ? [] : old?.images || []), ...images])],
     legacy: !!old?.legacy && !selected.L4,

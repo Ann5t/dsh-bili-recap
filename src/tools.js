@@ -173,7 +173,7 @@ export function registerTools(ctx, { engine, store }) {
     register({
       name: 'bili_recap_save_summary',
       description:
-        '只提交一次结构化章节。程序自动生成五层阅读、图文 Markdown 和 HTML。all 提交 L1、chapters、limits，每章 at 秒、title、brief、detail、evidence 数组，截图 frame-001 和转写 line:1。不要重复写 markdown 或 L2。保存后直接返回 chatMarkdown。',
+        '只提交一次结构化章节。程序自动生成五层阅读、图文 Markdown 和 HTML。all 提交 L1、L2（独立自然讲解）、focusAt（最值得看的秒数）、chapters、limits，每章 at 秒、title、brief、detail、evidence 数组，截图 frame-001 和转写 line:1。不要另写 markdown。保存后直接返回 chatMarkdown。',
       parameters: {
         type: 'object',
         properties: {
@@ -184,7 +184,8 @@ export function registerTools(ctx, { engine, store }) {
             properties: {
               mode: { type: 'string', enum: ['all', 'L1', 'L2', 'L3', 'L4', 'L5'] },
               L1: { type: 'string' },
-              L2: { type: 'string' },
+              L2: { type: 'string', description: '聊天首屏只讲一个例子和它的意义，必要限制随例子讲，其他都留在章节' },
+              focusAt: { type: 'number', description: '最值得看的原片秒数' },
               draft: { type: 'boolean' },
               limits: { type: 'string', description: '不确定或尚未演示的内容' },
               incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },

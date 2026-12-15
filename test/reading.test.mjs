@@ -203,6 +203,8 @@ test('structured save generates illustrated overview, chapter and detailed Markd
     mode: 'all',
     structured: true,
     L1: '核心演示',
+    L2: '先找具体实验。再核对原文。',
+    focusAt: 3,
     chapters: [
       {
         at: 0,
@@ -220,6 +222,8 @@ test('structured save generates illustrated overview, chapter and detailed Markd
   })
   assert.equal(result.levels.length, 5)
   const page = await readFile(p.summaryHtml, 'utf8')
+  assert.ok(page.indexOf("先找具体实验。") >= 0 && page.indexOf("先找具体实验。") < page.indexOf('id="more"'))
+  assert.match(page, /从 00:03 看原片/)
   assert.match(page, /<article id="L2"[^>]*>[\s\S]*?<img src="data:image\/jpeg/)
   assert.match(page, /<details data-index="0">[\s\S]*?<img src="data:image\/jpeg/)
   assert.match(await readFile(p.summaryMd, 'utf8'), /拖动滑块.*\n\n!\[00:03/)
@@ -242,4 +246,21 @@ test('worker ledger counts skill and prepare without counting the previous turn'
   await finish(exec, store, id)
   const cp = JSON.parse(await readFile(join(store.dirFor(id), 'checkpoint.json'), 'utf8'))
   assert.equal(cp.stats.tokens, 63)
+})
+
+test('a structured recap needs a standalone lead and accepts a targeted repair', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { ...analysis, structured: true, L2: '', focusAt: 297,
+    chapters: [{ ...analysis.chapters[0], detail: body }] }
+  const draft = await engine.saveSummary(id, '', { analysis: a })
+  assert.ok(draft.issues.some(x => x.includes('L2')))
+  assert.ok(draft.issues.some(x => x.includes('focusAt')))
+  const saved = await engine.saveSummary(id, '', { analysis: {
+    mode: 'all', incremental: true, L2: '看懂例子。\n\n<iframe>核对限制。', focusAt: 0 } })
+  const page = await readFile(saved.htmlPath, 'utf8')
+  assert.match(page, /看懂例子。<\/p><p>&lt;iframe&gt;核对限制。/)
+  assert.match(page, /从 00:00 看原片/)
+  assert.match(page, /<details id="more"><summary>继续看完整图文 · 1 章/)
 })

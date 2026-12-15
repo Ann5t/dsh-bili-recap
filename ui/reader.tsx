@@ -46,7 +46,7 @@ function Reader({ id, inputActions, full = false }) {
   }, [id, inputActions])
   function restore() {
     const state = JSON.parse(localStorage.getItem(key) || 'null')
-    frame.current?.contentWindow?.postMessage({ key, state }, '*')
+    frame.current?.contentWindow?.postMessage({ key, state: { ...state, more: true } }, '*')
   }
   return error ? (
     <p>{error}</p>
@@ -122,15 +122,13 @@ function Preview({ id, cached, mode, inputActions }) {
     <div style={{ lineHeight: 1.85, overflowWrap: 'anywhere' }}>
       {info ? (
         <>
-          <p>{info.lead || (!b.length ? info.summary : '')}</p>
-          {mode !== 'L1' && b.slice(0, 2).map((v, i) => <p key={i}>{v}</p>)}
-          {mode !== 'L1' && b.length > 2 && (
-            <details>
-              <summary style={link}>还有哪些内容？</summary>
-              {b.slice(2).map((v, i) => (
-                <p key={i}>{v}</p>
-              ))}
-            </details>
+          {mode !== 'L1' && info.intro?.text ? (
+            <>
+              <p style={{ whiteSpace: 'pre-line' }}>{info.intro.text}</p>
+              {info.intro.url && <a href={info.intro.url} target="_blank" rel="noreferrer">{info.intro.label}</a>}
+            </>
+          ) : (
+            <p>{info.lead || info.summary || b[0]}</p>
           )}
         </>
       ) : (
