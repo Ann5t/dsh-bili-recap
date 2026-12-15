@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5] - 2026-12-15
+
+Changed:
+
+- Removed the optional `bili_jct` field from the settings page. This plugin only reads videos and never uses it, so the form now keeps a single masked `SESSDATA` field and still explains that it is the login-session credential.
+- The save endpoint now builds the Cookie header from `SESSDATA` alone for the settings-page path. Legacy callers that submit a full Cookie string are still accepted by the old API shape.
+
 ## [0.1.4] - 2026-12-15
 
 Changed:

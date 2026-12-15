@@ -58,7 +58,7 @@ export function registerWebApi(ctx, { ffmpeg, settings, version, dataDir }) {
     route('/api/bili-recap/cookie', ['POST'], async (request) => {
       try {
         const input = await readObject(request)
-        const result = ('sessdata' in input || 'biliJct' in input)
+        const result = ('sessdata' in input)
           ? cookieFromFields(input)
           : validateCookie(input.cookie)
         if (!result.ok) return json({ ok: false, error: result.error }, 400)

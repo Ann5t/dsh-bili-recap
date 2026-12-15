@@ -14,7 +14,7 @@
 - **Demand-driven frames**: frames are captured only where they are needed for understanding or for making the recap illustrated. There is no default per-video frame cap.
 - **One content source, two artifacts**: `summary.md` + `images/` for editing, and a single-file `summary.html` with embedded images for sharing.
 - **Uses the current DeepSeek account**: no separate DeepSeek API key.
-- **Optional Bilibili account**: paste the `SESSDATA` and `bili_jct` values in the sidebar settings page to access login-only videos, higher quality, or content your account can view. Skipping it keeps public access only.
+- **Optional Bilibili account**: paste the `SESSDATA` value in the sidebar settings page to access login-only videos, higher quality, or content your account can view. Skipping it keeps public access only.
 - **Managed FFmpeg**: prefers a manual path or PATH installation; if absent, downloads a portable build into the DSH cache and verifies its SHA-256.
 - **Polite to Bilibili**: serialized requests, default 1.5 s spacing, caching, cooldown on rate limiting; only the requested video is fetched, no batch crawling.
 
@@ -23,14 +23,14 @@
 - DSH `^0.3.0-rc.2` (verified on `0.3.0-rc.2`), Node.js ≥ 24 (bundled with DSH).
 - A signed-in DeepSeek account in DSH with `deepseek-flash` available. Videos without subtitles also need the built-in `deepseek-asr` provider to be configured.
 - FFmpeg is optional: the plugin can download a Windows x64 build (~119 MB from gyan.dev, SHA-256 verified). Other platforms should provide FFmpeg on PATH or via the settings page.
-- Optional Bilibili Cookie: the settings page has two fields — `SESSDATA` (required) and `bili_jct` (optional) — and you paste just each cookie's value.
+- Optional Bilibili Cookie: the settings page has a single field — `SESSDATA` (required) — and you paste just its cookie value. `bili_jct` and other cookies are not needed.
 
 ## Install
 
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.4/dsh-bili-recap-0.1.4.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.5/dsh-bili-recap-0.1.5.tgz
 ```
 
 Or install from the repository/local directory with plugin manager / Add plugin. Then open **Bilibili video settings** in the left sidebar to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
@@ -59,7 +59,7 @@ Default data location: `<DSH_HOME>/data/dsh-bili-recap/work/<BV>-p<N>/`.
 
 The sidebar page **Bilibili video settings** contains:
 
-- **Bilibili account (optional)**: short instructions for finding the values on first use. The page has two masked fields, each with a note explaining its role. `SESSDATA` is the login-session credential (required): the plugin uses it to read login-only content as your account. `bili_jct` is the anti-CSRF token Bilibili uses for write actions such as liking or commenting; this plugin only reads videos, never uses it for writes, and you can leave it blank. Paste just each cookie's value (no cookie name or semicolon needed, and no need to copy a whole Cookie header). The plugin assembles and normalizes the Cookie on save. It is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
+- **Bilibili account (optional)**: short instructions for finding the `SESSDATA` value on first use. The page has a single masked field, with a note explaining its role: `SESSDATA` is the login-session credential used to read login-only content as your account. Paste just its cookie value (no `SESSDATA=` name or semicolon needed, and no need to copy a whole Cookie header). `bili_jct` is Bilibili's anti-CSRF token for write actions such as liking or commenting; this read-only plugin does not need it and does not expose a field for it. The plugin assembles and normalizes the Cookie on save. It is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
 - **FFmpeg runtime**: detected version/path/source; recheck; manual path; managed download with progress. Managed binary path: `<DSH_HOME>/cache/dsh-bili-recap/bin/ffmpeg.exe`.
 - **Output and data**: shows the local data directory.
 

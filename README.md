@@ -14,7 +14,7 @@
 - **按需看图**：子代理读完转写稿后，只在“理解必需”或“值得图文并茂地展示”的时间点抽帧，让 `deepseek-flash` 看图并写入摘要；没有默认的每视频帧数上限。
 - **同源双产物**：每个视频得到一个本地文件夹，里面是 `summary.md`、`images/` 和从同一份 Markdown 自动生成的单文件 `summary.html`（图片内嵌，离线可开）。
 - **用当前 DeepSeek 账号**：不另存 DeepSeek API Key，也不需要单独配置视觉模型。
-- **可选的 B 站账号**：可在侧边栏“B站视频设置”分别粘贴 `SESSDATA` 和 `bili_jct` 的值，以访问登录可见、更高清晰度或账号有权观看的投稿；不填时按公开访问处理。
+- **可选的 B 站账号**：可在侧边栏“B站视频设置”粘贴 `SESSDATA` 的值，以访问登录可见、更高清晰度或账号有权观看的投稿；不填时按公开访问处理。
 - **FFmpeg 自动管理**：优先使用手动路径或系统 PATH 中已有的 FFmpeg；缺失时自动下载到 DSH 缓存目录并做 SHA-256 校验。不依赖 `yt-dlp`。
 - **对 B 站客气**：请求串行、默认至少间隔 1.5 秒、复用本地缓存，遇到限流/风控会暂停；只取当前这个视频需要的数据，不批量爬取。
 
@@ -26,7 +26,7 @@
 | Node.js（DSH 内置） | ≥ 24 |
 | DeepSeek 账号 | DSH 中已登录当前 DeepSeek 账号，且可用 `deepseek-flash`；无字幕视频还需要可用的内置 `deepseek-asr`（语音输入所需的 DeepSeek 账号或 API Key 已配置） |
 | FFmpeg | 可选。没有会自动托管下载；当前自动下载仅支持 Windows x64，其他平台请手动安装并在设置里填写路径 |
-| 可选：B 站 Cookie | 设置页有两行输入：`SESSDATA` 必填，`bili_jct` 选填；两行都只粘贴 Cookie 的值。不配置也能总结公开视频 |
+| 可选：B 站 Cookie | 设置页只有一个输入框：`SESSDATA`（必填），粘贴它的 Cookie 值即可。不需要 `bili_jct` 或其它 Cookie。不配置也能总结公开视频 |
 
 > 字幕和 `playurl` 的匿名策略会随 B 站调整。当前匿名环境通常拿不到字幕正文，因此实际会走 DeepSeek ASR；登录 Cookie 可能改善字幕与清晰度。
 
@@ -38,11 +38,11 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.4/dsh-bili-recap-0.1.4.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.5/dsh-bili-recap-0.1.5.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
-   - B 站账号：可选，按页面步骤在 SESSDATA、bili_jct 两行粘贴值；
+   - B 站账号：可选，按页面步骤粘贴 SESSDATA 的值；
    - FFmpeg 运行时：显示自动检测结果、版本与路径，可填手动路径，也可下载便携版。
 4. 首次真正需要 ASR 或抽帧时，如果 FFmpeg 仍不可用，插件会自动尝试下载；设置页也会显示下载进度。
 
@@ -104,7 +104,7 @@ npm install --ignore-scripts
 
 ## “B站视频设置”侧边栏
 
-- **B 站账号（可选）**：首次使用时给出获取值的简明步骤。设置页有两行密文输入框，并在每行下面直接说明用途：`SESSDATA` 是 B 站的登录会话凭证（必填），用于代表你的账号读取登录可见内容；`bili_jct` 是 B 站的防 CSRF 校验值，用于点赞、评论等写操作，本插件只读视频、不会使用它，所以可以留空。分别粘贴它们在浏览器 Cookie 里的“值”即可；不用写名称、不用带分号，也不要求复制整段 Cookie。保存时会组装并规范化 Cookie 字符串。Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
+- **B 站账号（可选）**：首次使用时给出获取 `SESSDATA` 值的简明步骤。设置页只有一个密文输入框，下面直接说明用途：`SESSDATA` 是 B 站的登录会话凭证，用于代表你的账号读取登录可见内容。只粘贴它在浏览器 Cookie 里的“值”即可，不用写 `SESSDATA=`，也不用带分号。`bili_jct` 是 B 站的防 CSRF 校验值，只用于点赞、评论等写操作；本插件只读视频，不需要它，也不在设置页提供。Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
 - **FFmpeg 运行时**：显示来源（手动 / PATH / 插件托管）、版本、路径。可手动填路径、重新检测。若没有可用 FFmpeg：
   - 在此页或首次使用时自动下载；
   - 下载源是 [gyan.dev 的 FFmpeg release essentials](https://www.gyan.dev/ffmpeg/builds/)（Windows x64，约 119 MB），同时下载 `.sha256` 并在解压前校验；

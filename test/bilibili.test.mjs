@@ -33,19 +33,15 @@ test('cookie helpers accept a bare SESSDATA value and normalize whitespace/case'
   assert.equal(validateCookie('SESSDATA=').ok, false)
 })
 
-test('two-field cookie input builds a normalized Cookie header', () => {
+test('SESSDATA field input builds a normalized Cookie header', () => {
   const sessdata = 'abcdef0123456789%2C1234567890%2Cabcd'
-  const biliJct = 'abcdef0123456789abcdef0123456789'
-  assert.deepEqual(cookieFromFields({ sessdata, biliJct }), {
-    ok: true, cookie: `SESSDATA=${sessdata}; bili_jct=${biliJct}`,
-  })
-  assert.deepEqual(cookieFromFields({ sessdata: `SESSDATA = ${sessdata}`, biliJct: `bili_jct=${biliJct};` }), {
-    ok: true, cookie: `SESSDATA=${sessdata}; bili_jct=${biliJct}`,
+  assert.deepEqual(cookieFromFields({ sessdata: `SESSDATA = ${sessdata};` }), {
+    ok: true, cookie: `SESSDATA=${sessdata}`,
   })
   assert.deepEqual(cookieFromFields({ sessdata }), { ok: true, cookie: `SESSDATA=${sessdata}` })
   assert.equal(cookieFromFields({}).ok, false)
-  assert.equal(cookieFromFields({ sessdata: 'short', biliJct }).ok, false)
-  assert.equal(cookieFromFields({ sessdata, biliJct: 'bad value' }).ok, false)
+  assert.equal(cookieFromFields({ sessdata: 'short' }).ok, false)
+  assert.equal(cookieFromFields({ sessdata: 'bad value' }).ok, false)
 })
 
 test('prefers human Chinese subtitles, then AI Chinese, then English', () => {

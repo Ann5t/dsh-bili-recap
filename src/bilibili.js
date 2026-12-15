@@ -104,25 +104,21 @@ function cleanCookieField(raw, name) {
 }
 
 /**
- * Build a Cookie header from the two settings-page fields. This is the normal
- * UI path: users paste plain values rather than a raw Cookie header. Values
- * may still include their leading `SESSDATA=` / `bili_jct=` by accident.
+ * Build a Cookie header from the settings-page SESSDATA field. This is the
+ * normal UI path: users paste a plain value rather than a raw Cookie header.
+ * The value may still include its leading `SESSDATA=` by accident.
  *
- * @param {{sessdata?: unknown, biliJct?: unknown}} input
+ * @param {{sessdata?: unknown}} input
  */
 export function cookieFromFields(input) {
   const sessdata = cleanCookieField(input?.sessdata, 'SESSDATA')
-  const biliJct = cleanCookieField(input?.biliJct, 'bili_jct')
   if (sessdata === '') {
-    return { ok: false, error: '请填写 SESSDATA 的值（在第一行粘贴 Cookie 里的 Value，不需要写 SESSDATA=）。' }
+    return { ok: false, error: '请填写 SESSDATA 的值（粘贴 Cookie 里的 Value，不需要写 SESSDATA=）。' }
   }
   if (sessdata.length < 16 || !COOKIE_VALUE_RE.test(sessdata)) {
     return { ok: false, error: 'SESSDATA 的值格式不对。请只粘贴值本身，不要带空格、分号或整段 Cookie。' }
   }
-  if (biliJct !== '' && (biliJct.length < 8 || !COOKIE_VALUE_RE.test(biliJct))) {
-    return { ok: false, error: 'bili_jct 的值格式不对。请只粘贴值本身（不需要写 bili_jct= 或分号）；不用它时可以留空。' }
-  }
-  return validateCookie(`SESSDATA=${sessdata}${biliJct === '' ? '' : `; bili_jct=${biliJct}`}`)
+  return validateCookie(`SESSDATA=${sessdata}`)
 }
 
 /**
@@ -138,14 +134,14 @@ export function validateCookie(raw) {
   if (!cookie.includes('=')) {
     const value = cookie.replace(/[\s;]+/g, '')
     if (value.length < 16 || !COOKIE_VALUE_RE.test(value)) {
-      return { ok: false, error: '未能识别 Cookie。请粘贴请求头里的整段 Cookie（形如 SESSDATA=...; bili_jct=...），或只粘贴 SESSDATA 的值。' }
+      return { ok: false, error: '未能识别 Cookie。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。' }
     }
     cookie = `SESSDATA=${value}`
   }
   const parts = cookie.split(';').map((part) => part.trim()).filter(Boolean)
   const sessdataIndex = parts.findIndex((part) => /^sessdata\s*=/i.test(part))
   if (sessdataIndex < 0) {
-    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请粘贴请求头里的整段 Cookie（形如 SESSDATA=...; bili_jct=...），或只粘贴 SESSDATA 的值。' }
+    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。' }
   }
   const sessdataValue = parts[sessdataIndex].slice(parts[sessdataIndex].indexOf('=') + 1).trim()
   if (sessdataValue === '') return { ok: false, error: 'SESSDATA 的值为空。请重新复制 B 站 Cookie。' }
