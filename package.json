@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili-recap",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "DeepSeek Harness plugin that turns a Bilibili video link into a timestamped, image-rich recap.",
   "license": "MIT",
   "author": "Ann5t",

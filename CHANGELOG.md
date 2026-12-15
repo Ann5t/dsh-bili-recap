@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.6] - 2026-12-15
+
+Changed:
+
+- The child-agent, main-agent and skill prompts now require the reply to end with clickable Markdown file links for `summary.html` (illustrated version) and `summary.md` (Markdown source). Backticked paths or bare paths alone are no longer acceptable.
+- `chatMarkdown` now appends those two clickable file links itself, so using it verbatim structurally includes the file links at the end.
+- Added a prompt regression test so the file-link requirement stays in all three instruction paths.
+
 ## [0.1.5] - 2026-12-15
 
 Changed:

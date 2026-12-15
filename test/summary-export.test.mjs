@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildChatMarkdown, buildSummaryMarkdown, buildSummaryHtml, inspectSummarySections } from '../src/summary-export.js'
+import { buildChatMarkdown, buildSummaryFileLinks, buildSummaryMarkdown, buildSummaryHtml, inspectSummarySections } from '../src/summary-export.js'
 
 const meta = {
   title: '测试视频', owner: '测试 UP 主', duration: 213, pageCount: 1, page: 1,
@@ -66,4 +66,12 @@ test('chat Markdown uses absolute image paths that DSH resolves against the work
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('summary file links are clickable Markdown links with normalized absolute paths', () => {
+  const links = buildSummaryFileLinks('C:\\Users\\me\\work\\summary.md', 'C:\\Users\\me\\work\\summary.html')
+  assert.equal(links, [
+    '[打开图文版 summary.html](<C:/Users/me/work/summary.html>)',
+    '[查看 Markdown 原稿 summary.md](<C:/Users/me/work/summary.md>)',
+  ].join('\n'))
 })

@@ -38,7 +38,7 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.5/dsh-bili-recap-0.1.5.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.6/dsh-bili-recap-0.1.6.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
@@ -71,7 +71,7 @@ npm install --ignore-scripts
    - 分页读完整转写稿；
    - 按需抽帧并看图核验；
    - 调用保存工具写出两个摘要文件。
-3. 等子代理完成后，主代理会回传摘要与两个文件路径。
+3. 等子代理完成后，主代理会回传摘要，并在回复最末尾用可点击的 Markdown 链接附上 `summary.html`（图文版）和 `summary.md`（原稿），可直接点开。
 
 不需要 `/什么命令`，本插件也没有斜杠命令。只处理 B 站普通投稿；其他网站不会触发。
 
@@ -98,7 +98,7 @@ npm install --ignore-scripts
   - `## 视觉核验记录`
   - `## 不确定或未覆盖项`
 - **`summary.html`** 是从同一份 `summary.md` 自动生成的单文件分享版：样式内嵌、本地图片以 data URL 内嵌，离线可开，不需要手工排版。你只改 Markdown，再导出即可。
-- **聊天里的图片**：保存工具还会返回 `chatMarkdown`，其中本地图片已改成 DSH 聊天可直接加载的绝对路径。`summary.md` / `summary.html` 继续使用 `images/...` 相对路径；回到聊天时用 `chatMarkdown`，不要直接把相对路径贴进对话（DSH 会相对会话工作目录解析，显示“图片无法预览”）。
+- **聊天里的图片**：保存工具还会返回 `chatMarkdown`，其中本地图片已改成 DSH 聊天可直接加载的绝对路径，并在末尾自动附上 `summary.html`（图文版）和 `summary.md`（Markdown 原稿）的可点击文件链接。`summary.md` / `summary.html` 继续使用 `images/...` 相对路径；回到聊天时用 `chatMarkdown`，不要直接把相对路径贴进对话（DSH 会相对会话工作目录解析，显示“图片无法预览”）。
 - **`transcript.txt`** 是完整可读转写稿；`transcript.json` 是工具读稿用的逐行结构化数据。它们不会进入主对话上下文，只有子代理读取的内容才会出现在子代理的上下文里。
 - **`images/`** 保存实际抽看的帧；每帧在 `frames.json` 中记录时间点、文件与用途。
 

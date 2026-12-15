@@ -15,7 +15,7 @@ export const SKILL_CONTENT = `# B 站视频总结（bili-recap）
 
 ## 如果你是主代理
 
-不要在主代理里调用 bili_recap_* 工具读转写稿、抽帧或写摘要。用 subagent 工具委派一个独立子代理：把用户的原始请求、要总结的链接和用户指定的侧重点完整写进子代理的 prompt，并告诉它先调用 skill 工具加载 bili-recap。子代理会异步完成；收到完成通知后，把它的最终摘要全文、summary.md / summary.html 路径和限制说明转交用户。给用户看的摘要必须使用子代理返回的 chatMarkdown（其中的图片是 DSH 可预览的绝对路径），绝不把 images/... 相对路径贴进聊天。
+不要在主代理里调用 bili_recap_* 工具读转写稿、抽帧或写摘要。用 subagent 工具委派一个独立子代理：把用户的原始请求、要总结的链接和用户指定的侧重点完整写进子代理的 prompt，并告诉它先调用 skill 工具加载 bili-recap。子代理会异步完成；收到完成通知后，把它的最终摘要全文与限制说明转交用户。给用户看的摘要必须使用子代理返回的 chatMarkdown：其中的图片是 DSH 可预览的绝对路径，末尾已经附有 summary.html 与 summary.md 的可点击 Markdown 文件链接。绝不把 images/... 相对路径贴进聊天，也不要删掉、改写或重复文末文件链接。
 
 ## 子代理流程
 
@@ -51,8 +51,7 @@ export const SKILL_CONTENT = `# B 站视频总结（bili-recap）
 6. 调用 bili_recap_save_summary（workId，markdown=摘要正文）。它会生成该视频目录下的 summary.md 和同源导出的单文件 summary.html，并把图片内嵌进 HTML；同时返回 chatMarkdown —— 已把本地图片引用改成 DSH 聊天可加载的绝对路径。若返回 warnings（缺少章节、图片缺失等），修正后再次保存即可覆盖。
 
 7. 返回给主代理的最终回复包含：
-   - 给用户看的完整摘要 Markdown：原样使用 bili_recap_save_summary 返回的 chatMarkdown，不要改回 images/... 相对路径，不要自行改写图片链接；
-   - summary.md 与 summary.html 的绝对路径；
+   - 给用户看的完整摘要：原样使用 bili_recap_save_summary 返回的 chatMarkdown。它末尾已经附好可点击的 [打开图文版 summary.html](<绝对路径>) 与 [查看 Markdown 原稿 summary.md](<绝对路径>) 文件链接；不要删掉、改写或重复这些链接，不要改回 images/... 相对路径，也不要写成反引号路径；
    - 转写来源（站方字幕或 DeepSeek ASR）和主要限制（例如 ASR 只有分片级时间）。
 
 ## 边界
@@ -100,7 +99,7 @@ export function buildWorkerPrompt(userText, targetUrl) {
     '【补充要求】',
     '- 只处理这条链接，不要扩展成批量总结。',
     '- 用 bili_recap_prepare 开始；工作材料用插件工具分页读取，不要假设 User 的上下文你也能看到。',
-    '- 最后返回：给用户看的摘要必须使用 bili_recap_save_summary 返回的 chatMarkdown（图片是 DSH 可预览的绝对路径，不要改回 images/... 相对路径）；同时给出 summary.md 与 summary.html 的绝对路径；转写来源和限制。',
+    '- 最后返回：给用户看的摘要必须原样使用 bili_recap_save_summary 返回的 chatMarkdown（图片是 DSH 可预览的绝对路径，末尾已附有 summary.html 与 summary.md 的可点击 Markdown 文件链接）；不要删掉或改写文末文件链接，不要改回 images/... 相对路径，也不要写成反引号路径；同时给出转写来源和限制。',
     '- 若工具返回错误，把可操作的原因说清楚，不要编造成功结果。',
   ].join('\n')
 }
@@ -118,7 +117,7 @@ export function buildDelegationInstruction(userText, targetUrl) {
     '',
     '1. 调用一次内置 subagent 工具。description 填“总结 B 站视频”，prompt 使用下面【给子代理的 prompt】里的完整文本（连同用户原始请求和链接）。',
     '2. 不要在主代理里调用 bili_recap_prepare / bili_recap_read_transcript / bili_recap_capture_frames / bili_recap_save_summary，也不要在主代理里读转写稿、抽帧或看图。',
-    '3. 子代理异步完成后，把它的最终摘要全文与 summary.md、summary.html 两个路径转交用户；给用户看的摘要必须使用子代理返回的 chatMarkdown。若摘要里出现 ![...](images/...) 这种相对图片链接，绝对不要原样贴到聊天里（DSH 会显示“图片无法预览”）；删掉图片标记并让用户打开 summary.html，或改用摘要返回的绝对路径。若它报告失败，把可操作原因告诉用户。不要自己重新分析或改写摘要。',
+    '3. 子代理异步完成后，把它的最终摘要全文转交用户。给用户看的摘要必须使用子代理返回的 chatMarkdown：其中图片是 DSH 可预览的绝对路径，末尾已经附有 [打开图文版 summary.html](<绝对路径>) 与 [查看 Markdown 原稿 summary.md](<绝对路径>) 两个可点击的 Markdown 文件链接。原样保留这些图片和文末文件链接，不要删掉、改写、重复或改成反引号路径。若摘要里出现 ![...](images/...) 这种相对图片链接，绝对不要原样贴到聊天里（DSH 会显示“图片无法预览”）；删掉图片标记并让用户打开 summary.html，或改用摘要返回的绝对路径。若它报告失败，把可操作原因告诉用户。不要自己重新分析或改写摘要。',
     '4. 如果这次有多个 B 站链接，只先处理第一条；不要批量总结。',
     '',
     '----- 给子代理的 prompt 开始 -----',

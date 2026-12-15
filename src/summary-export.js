@@ -195,6 +195,23 @@ export function buildChatMarkdown(markdown, outputDir) {
   })
 }
 
+/**
+ * The two clickable links appended to every chat summary. DSH resolves
+ * absolute file links in Markdown, so the user can open the illustrated HTML
+ * or the editable Markdown without copying a path.
+ *
+ * @param {string} mdPath
+ * @param {string} htmlPath
+ */
+export function buildSummaryFileLinks(mdPath, htmlPath) {
+  const md = String(mdPath).replaceAll('\\', '/')
+  const html = String(htmlPath).replaceAll('\\', '/')
+  return [
+    `[打开图文版 summary.html](<${html}>)`,
+    `[查看 Markdown 原稿 summary.md](<${md}>)`,
+  ].join('\n')
+}
+
 const PAGE_CSS = `
 :root{color-scheme:light dark;--bg:#f3f1ed;--paper:#fffefa;--ink:#222327;--muted:#63666d;--line:#e2ded7;--accent:#c8406c;--soft:#f7eaf0;--code:#f1ede7}
 @media (prefers-color-scheme:dark){:root{--bg:#15171a;--paper:#1e2126;--ink:#e9e7e3;--muted:#a5a8b0;--line:#343842;--accent:#ff87a9;--soft:#33212b;--code:#16181d}}
