@@ -30,7 +30,7 @@
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.3/dsh-bili-recap-0.1.3.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.4/dsh-bili-recap-0.1.4.tgz
 ```
 
 Or install from the repository/local directory with plugin manager / Add plugin. Then open **Bilibili video settings** in the left sidebar to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
@@ -59,7 +59,7 @@ Default data location: `<DSH_HOME>/data/dsh-bili-recap/work/<BV>-p<N>/`.
 
 The sidebar page **Bilibili video settings** contains:
 
-- **Bilibili account (optional)**: short instructions for finding the values on first use. The page has two masked fields — `SESSDATA` (required) and `bili_jct` (optional, recommended) — and you paste just each cookie's value (no cookie name or semicolon needed, and no need to copy a whole Cookie header). The plugin assembles and normalizes the Cookie on save. It is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
+- **Bilibili account (optional)**: short instructions for finding the values on first use. The page has two masked fields, each with a note explaining its role. `SESSDATA` is the login-session credential (required): the plugin uses it to read login-only content as your account. `bili_jct` is the anti-CSRF token Bilibili uses for write actions such as liking or commenting; this plugin only reads videos, never uses it for writes, and you can leave it blank. Paste just each cookie's value (no cookie name or semicolon needed, and no need to copy a whole Cookie header). The plugin assembles and normalizes the Cookie on save. It is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
 - **FFmpeg runtime**: detected version/path/source; recheck; manual path; managed download with progress. Managed binary path: `<DSH_HOME>/cache/dsh-bili-recap/bin/ffmpeg.exe`.
 - **Output and data**: shows the local data directory.
 

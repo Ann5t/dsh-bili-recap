@@ -1,10 +1,17 @@
 # Changelog
 
+## [0.1.4] - 2026-12-15
+
+Changed:
+
+- The settings page now explains each credential field directly: `SESSDATA` is the login-session cookie used to read content as the signed-in account; `bili_jct` is Bilibili's anti-CSRF token for write actions such as liking or commenting.
+- `bili_jct` is now labelled optional (not “recommended”): this plugin only reads videos and never uses it for writes, so leaving it blank is fine.
+
 ## [0.1.3] - 2026-12-15
 
 Changed:
 
-- The “B站视频设置” account form now has two separate masked fields: `SESSDATA` (required) and `bili_jct` (optional, recommended). Paste each cookie's value directly; no cookie names, semicolons, or whole-Cookie-header parsing required.
+- The “B站视频设置” account form now has two separate masked fields: `SESSDATA` (required) and `bili_jct` (optional). Paste each cookie's value directly; no cookie names, semicolons, or whole-Cookie-header parsing required.
 - The saved value is assembled as `SESSDATA=...; bili_jct=...` on the Host. The old full-Cookie input API remains accepted for compatibility.
 
 ## [0.1.2] - 2026-12-15

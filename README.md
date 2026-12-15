@@ -38,7 +38,7 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.3/dsh-bili-recap-0.1.3.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.4/dsh-bili-recap-0.1.4.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
@@ -104,7 +104,7 @@ npm install --ignore-scripts
 
 ## “B站视频设置”侧边栏
 
-- **B 站账号（可选）**：首次使用时给出获取值的简明步骤。设置页有两行密文输入框：`SESSDATA`（必填）和 `bili_jct`（选填、推荐），分别粘贴它们在浏览器 Cookie 里的“值”即可；不用写名称、不用带分号，也不要求复制整段 Cookie。保存时会组装并规范化 Cookie 字符串。Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
+- **B 站账号（可选）**：首次使用时给出获取值的简明步骤。设置页有两行密文输入框，并在每行下面直接说明用途：`SESSDATA` 是 B 站的登录会话凭证（必填），用于代表你的账号读取登录可见内容；`bili_jct` 是 B 站的防 CSRF 校验值，用于点赞、评论等写操作，本插件只读视频、不会使用它，所以可以留空。分别粘贴它们在浏览器 Cookie 里的“值”即可；不用写名称、不用带分号，也不要求复制整段 Cookie。保存时会组装并规范化 Cookie 字符串。Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
 - **FFmpeg 运行时**：显示来源（手动 / PATH / 插件托管）、版本、路径。可手动填路径、重新检测。若没有可用 FFmpeg：
   - 在此页或首次使用时自动下载；
   - 下载源是 [gyan.dev 的 FFmpeg release essentials](https://www.gyan.dev/ffmpeg/builds/)（Windows x64，约 119 MB），同时下载 `.sha256` 并在解压前校验；

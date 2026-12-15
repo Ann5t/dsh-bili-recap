@@ -27,10 +27,12 @@ window.__ModuleLoader__.load({
       cookieStep1: '在浏览器打开 bilibili.com 并登录。',
       cookieStep2: '按 F12 打开开发者工具，切到“应用”（Application）→ Cookies → https://www.bilibili.com。',
       cookieStep3: '找到 SESSDATA 和 bili_jct，分别复制它们的“值”（Value）。',
-      cookieStep4: '把两个值分别粘贴到下面两行：SESSDATA 必填，bili_jct 可选但推荐一起填。只粘贴值本身，不用写名称或分号。',
-      cookieSessdataLabel: 'SESSDATA（必填）',
+      cookieStep4: '把两个值分别粘贴到下面两行。SESSDATA 必填；bili_jct 可选。只粘贴值本身，不用写名称或分号。',
+      cookieSessdataLabel: 'SESSDATA（必填，登录凭证）',
+      cookieSessdataDesc: 'B 站的登录会话 Cookie：插件用它代表你的账号读取登录可见内容。它是这里唯一必需的 Cookie。',
       cookieSessdataPlaceholder: '粘贴 SESSDATA 的值',
-      cookieBiliJctLabel: 'bili_jct（可选，推荐）',
+      cookieBiliJctLabel: 'bili_jct（可选，CSRF 校验值）',
+      cookieBiliJctDesc: 'B 站的防 CSRF 校验值，用于点赞、评论等写操作。本插件只读视频，不会拿它写操作；可以留空。',
       cookieBiliJctPlaceholder: '粘贴 bili_jct 的值（可以留空）',
       cookieSave: '保存 Cookie',
       cookieReplace: '更换 Cookie',
@@ -96,10 +98,12 @@ window.__ModuleLoader__.load({
       cookieStep1: 'Open bilibili.com in your browser and sign in.',
       cookieStep2: 'Press F12 to open DevTools, then choose Application → Cookies → https://www.bilibili.com.',
       cookieStep3: 'Find SESSDATA and bili_jct and copy each Value.',
-      cookieStep4: 'Paste the two values into the two fields below. SESSDATA is required; bili_jct is optional but recommended. Paste only the values — no cookie names or semicolons.',
-      cookieSessdataLabel: 'SESSDATA (required)',
+      cookieStep4: 'Paste the two values into the two fields below. SESSDATA is required; bili_jct is optional. Paste only the values — no cookie names or semicolons.',
+      cookieSessdataLabel: 'SESSDATA (required, session credential)',
+      cookieSessdataDesc: 'Bilibili login-session cookie. The plugin uses it to read login-only content as your account; it is the only cookie the plugin requires.',
       cookieSessdataPlaceholder: 'Paste the SESSDATA Value',
-      cookieBiliJctLabel: 'bili_jct (optional, recommended)',
+      cookieBiliJctLabel: 'bili_jct (optional, CSRF token)',
+      cookieBiliJctDesc: 'Bilibili anti-CSRF token for write actions such as liking or commenting. This plugin only reads videos and never uses it for writes; you can leave it blank.',
       cookieBiliJctPlaceholder: 'Paste the bili_jct Value (can be left blank)',
       cookieSave: 'Save Cookie',
       cookieReplace: 'Replace Cookie',
@@ -177,6 +181,7 @@ window.__ModuleLoader__.load({
 .bili-recap-steps li{margin:3px 0}
 .bili-recap-label{display:block;font-weight:600;margin:2px 0 0}
 .bili-recap-cookie-field{margin-top:10px}
+.bili-recap-cookie-hint{margin:4px 0 0;font-size:12px}
 .bili-recap-field{display:flex;flex-direction:column;gap:6px}
 .bili-recap-field-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bili-recap-input{box-sizing:border-box;min-width:0;flex:none;width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;resize:vertical}
@@ -464,8 +469,8 @@ window.__ModuleLoader__.load({
               h('li', null, tr('cookieStep4'))))
           }
           for (const field of [
-            { id: 'bili-recap-sessdata', label: 'cookieSessdataLabel', placeholder: 'cookieSessdataPlaceholder', value: sessdataDraft, set: setSessdataDraft },
-            { id: 'bili-recap-bili-jct', label: 'cookieBiliJctLabel', placeholder: 'cookieBiliJctPlaceholder', value: biliJctDraft, set: setBiliJctDraft },
+            { id: 'bili-recap-sessdata', label: 'cookieSessdataLabel', hint: 'cookieSessdataDesc', placeholder: 'cookieSessdataPlaceholder', value: sessdataDraft, set: setSessdataDraft },
+            { id: 'bili-recap-bili-jct', label: 'cookieBiliJctLabel', hint: 'cookieBiliJctDesc', placeholder: 'cookieBiliJctPlaceholder', value: biliJctDraft, set: setBiliJctDraft },
           ]) {
             children.push(h('div', { className: 'bili-recap-cookie-field' },
               h('label', { className: 'bili-recap-label', htmlFor: field.id }, tr(field.label)),
@@ -474,7 +479,8 @@ window.__ModuleLoader__.load({
                 value: field.value, placeholder: tr(field.placeholder),
                 spellCheck: false, autoComplete: 'off',
                 onChange: (event) => field.set(event.target.value),
-              })))
+              }),
+              h('p', { className: 'bili-recap-muted bili-recap-cookie-hint' }, tr(field.hint))))
           }
           children.push(h('div', { className: 'bili-recap-actions' },
             button(tr('cookieSave'), saveCookie, { primary: true }),
