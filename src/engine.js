@@ -15,7 +15,7 @@ import { BILI_REFERER, BILI_UA } from './bilibili.js'
 import { runExecutable } from './ffmpeg.js'
 import { readJson, writeJson, workIdFor } from './work-store.js'
 import { formatTime, parseTimestamp, timeSlug } from './url.js'
-import { buildSummaryMarkdown, inspectSummarySections, transcriptSourceLabel, writeSummaryArtifacts } from './summary-export.js'
+import { buildChatMarkdown, buildSummaryMarkdown, inspectSummarySections, transcriptSourceLabel, writeSummaryArtifacts } from './summary-export.js'
 
 const DEFAULT_ASR_CHUNK_SECONDS = 60
 const DEFAULT_READ_LIMIT = 80
@@ -574,6 +574,7 @@ export class RecapEngine {
       const fullMarkdown = buildSummaryMarkdown({ meta, transcript, body, generatedAt: this.now() })
       const outputDir = this.store.pathsFor(workId).dir
       const written = await writeSummaryArtifacts({ outputDir, markdown: fullMarkdown, title: meta.title })
+      const chatMarkdown = buildChatMarkdown(fullMarkdown, outputDir)
       const sections = inspectSummarySections(body)
       const warnings = []
       if (sections.missing.length > 0) warnings.push(`摘要缺少默认章节：${sections.missing.join('、')}。`)
@@ -585,6 +586,7 @@ export class RecapEngine {
         mdPath: written.mdPath,
         htmlPath: written.htmlPath,
         outputDir,
+        chatMarkdown,
         warnings,
         imageCount: (await this.store.readFrames(workId)).length,
       }

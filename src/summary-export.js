@@ -3,7 +3,7 @@
  * HTML reading copy generated from that same Markdown.
  */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, relative, resolve, sep } from 'node:path'
 import { Marked } from 'marked'
@@ -161,6 +161,38 @@ export function markdownToStaticHtml(markdown, { outputDir }) {
   })
   const html = instance.parse(markdown)
   return { html: typeof html === 'string' ? html : String(html), missingImages: [...new Set(missingImages)] }
+}
+
+const IMAGE_MD_RE = /!\[([^\]]*)\]\(\s*(<[^>\n]+>|[^\s)]+)(?:\s+("[^"\n]*"|'[^'\n]*'))?\s*\)/g
+
+/**
+ * Convert relative image links in a summary into absolute paths for the DSH
+ * chat viewer. DSH resolves chat-image paths against the session workspace,
+ * not against summary.md; a relative `images/...` link there becomes a broken
+ * preview even though the HTML export is correct. Absolute paths are served
+ * through DSH's authenticated /api/file route.
+ *
+ * The caller may display the returned Markdown verbatim; relative links are
+ * never emitted for local files. Missing local images become plain text so a
+ * dead image placeholder does not appear.
+ *
+ * @param {string} markdown
+ * @param {string} outputDir
+ */
+export function buildChatMarkdown(markdown, outputDir) {
+  const root = resolve(outputDir)
+  return String(markdown).replace(IMAGE_MD_RE, (match, alt, rawTarget, title) => {
+    let target = String(rawTarget).trim()
+    if (target.startsWith('<') && target.endsWith('>')) target = target.slice(1, -1)
+    // Remote/data/other URI schemes are already directly usable by a browser.
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) return match
+    const decoded = safeDecodeHref(target)
+    const absolute = resolve(root, decoded)
+    if (absolute !== root && !absolute.startsWith(root + sep)) return match
+    if (!existsSync(absolute)) return `（图片缺失：${alt || basename(decoded)}）`
+    const destination = absolute.replaceAll('\\', '/')
+    return `![${alt}](<${destination}>${title ? ` ${title}` : ''})`
+  })
 }
 
 const PAGE_CSS = `

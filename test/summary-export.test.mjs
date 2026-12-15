@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildSummaryMarkdown, buildSummaryHtml, inspectSummarySections } from '../src/summary-export.js'
+import { buildChatMarkdown, buildSummaryMarkdown, buildSummaryHtml, inspectSummarySections } from '../src/summary-export.js'
 
 const meta = {
   title: '测试视频', owner: '测试 UP 主', duration: 213, pageCount: 1, page: 1,
@@ -38,6 +38,31 @@ test('HTML embeds local images, escapes raw HTML, removes javascript links and r
     assert.ok(html.includes('测试视频'))
     assert.deepEqual(missingImages, ['images/missing.png'])
     assert.ok(html.includes("default-src 'none'"))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('chat Markdown uses absolute image paths that DSH resolves against the workspace', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'bili-recap-chat-'))
+  try {
+    await mkdir(join(dir, 'images'), { recursive: true })
+    await writeFile(join(dir, 'images', 'a.png'), Buffer.from('x'))
+    await writeFile(join(dir, 'images', 'b.png'), Buffer.from('x'))
+    const md = [
+      '![A](images/a.png)',
+      '![B](images/b.png "title")',
+      '![remote](https://example.com/a.png)',
+      '![missing](images/missing.png)',
+    ].join('\n\n')
+    const out = buildChatMarkdown(md, dir)
+    const a = resolve(dir, 'images', 'a.png').replaceAll('\\', '/')
+    const b = resolve(dir, 'images', 'b.png').replaceAll('\\', '/')
+    assert.ok(out.includes(`![A](<${a}>)`))
+    assert.ok(out.includes(`![B](<${b}> "title")`))
+    assert.ok(out.includes('![remote](https://example.com/a.png)'))
+    assert.ok(!out.includes('](images/'))
+    assert.match(out, /（图片缺失：missing）/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

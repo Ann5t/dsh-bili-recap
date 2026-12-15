@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1] - 2026-12-15
+
+Fixed:
+
+- Chat replies no longer show “图片无法预览”. `bili_recap_save_summary` now returns `chatMarkdown` with local images rewritten to absolute paths that DSH chat can load; the child-agent and delegation prompts require using it and forbid pasting relative `images/...` links into chat. `summary.md` and `summary.html` keep their relative image links.
+- A BV id embedded in an artifact path or work-directory name (for example `…/work/BV1GJ411x7h7-p1/summary.md`) no longer triggers a new summary automatically.
+
 ## [0.1.0] - 2026-12-15
 
 Initial release.

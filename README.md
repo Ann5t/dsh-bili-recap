@@ -38,7 +38,7 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.0/dsh-bili-recap-0.1.0.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.1/dsh-bili-recap-0.1.1.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
@@ -98,6 +98,7 @@ npm install --ignore-scripts
   - `## 视觉核验记录`
   - `## 不确定或未覆盖项`
 - **`summary.html`** 是从同一份 `summary.md` 自动生成的单文件分享版：样式内嵌、本地图片以 data URL 内嵌，离线可开，不需要手工排版。你只改 Markdown，再导出即可。
+- **聊天里的图片**：保存工具还会返回 `chatMarkdown`，其中本地图片已改成 DSH 聊天可直接加载的绝对路径。`summary.md` / `summary.html` 继续使用 `images/...` 相对路径；回到聊天时用 `chatMarkdown`，不要直接把相对路径贴进对话（DSH 会相对会话工作目录解析，显示“图片无法预览”）。
 - **`transcript.txt`** 是完整可读转写稿；`transcript.json` 是工具读稿用的逐行结构化数据。它们不会进入主对话上下文，只有子代理读取的内容才会出现在子代理的上下文里。
 - **`images/`** 保存实际抽看的帧；每帧在 `frames.json` 中记录时间点、文件与用途。
 
@@ -130,6 +131,7 @@ npm install --ignore-scripts
 - **按需抽帧**：根据需求选择“理解所必需”或“图文并茂值得展示”的时刻。不设默认帧数硬上限；同一次请求中重复的时间点会去重复用已有图片。帧优先选 ≤1080p 的 AVC 视频轨；`-ss` 在输入前快速定位。图片通过 DSH 图片附件服务进入子代理上下文。
 - **上下文隔离**：主代理只收到子代理最后的文本摘要与文件路径；转写稿与帧图仍保存在本地，不在主会话中。
 - **同源导出**：`summary.html` 的正文来自 `summary.md` 的 Markdown 渲染；本地相对图片嵌入 data URL；原始 HTML 被转义、危险链接协议不生成可点击链接；页面带禁止脚本的 CSP。
+- **聊天显示**：DSH 聊天 Markdown 的图片是相对于会话工作目录解析的，而不是相对于 `summary.md`。保存工具返回的 `chatMarkdown` 会把本地图片换成 DSH 可加载的绝对文件路径，避免摘要文字在聊天里出现坏图。
 
 ## 隐私与边界
 

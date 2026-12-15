@@ -23,6 +23,12 @@ test('ignores non-Bilibili links and flags invalid p instead of silently using p
   assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=abc'), { kind: 'video', bvid: 'BV1GJ411x7h7', pageInvalid: true })
 })
 
+test('does not treat a BV id inside an artifact path or work-directory name as a request', () => {
+  assert.equal(extractBilibiliReference('C:\\Users\\me\\.dsh\\data\\dsh-bili-recap\\work\\BV1GJ411x7h7-p1\\summary.md'), null)
+  assert.equal(extractBilibiliReference('D:/output/BV1GJ411x7h7-p1/summary.html'), null)
+  assert.equal(extractBilibiliReference('BV1GJ411x7h7-p1'), null)
+})
+
 test('formats and parses timestamps', () => {
   assert.equal(formatTime(0), '00:00')
   assert.equal(formatTime(754), '12:34')

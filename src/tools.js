@@ -130,7 +130,7 @@ export function registerTools(ctx, { engine, store }) {
 
   keep(ctx.tools.register({
     name: 'bili_recap_save_summary',
-    description: '【B 站视频总结子代理工具】把摘要正文保存为该视频的 summary.md，并用同一份内容自动生成内嵌图片的单文件 summary.html。正文不要写视频大标题；默认章节为“一句话结论”“分章要点”“视觉核验记录”“不确定或未覆盖项”。图片用 capture_frames 返回的 images/... 相对路径。',
+    description: '【B 站视频总结子代理工具】把摘要正文保存为该视频的 summary.md，并用同一份内容自动生成内嵌图片的单文件 summary.html；同时返回 chatMarkdown（图片已改为 DSH 聊天可预览的绝对路径，主代理回传时应原样使用）。正文不要写视频大标题；默认章节为“一句话结论”“分章要点”“视觉核验记录”“不确定或未覆盖项”。summary.md 里的图片用 capture_frames 返回的 images/... 相对路径。',
     parameters: {
       type: 'object',
       properties: {

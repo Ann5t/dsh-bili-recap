@@ -67,7 +67,9 @@ export function extractBilibiliReference(input) {
   }
 
   // A user may paste a bare BV id or an `av` id without a URL.
-  const bv = text.match(/(?<![0-9A-Za-z])BV[0-9A-Za-z]{10}(?![0-9A-Za-z])/)
+  // Don't treat a BV id inside an artifact path (…\work\BV1…-p1\summary.md)
+  // or a work-directory name as a fresh summary request.
+  const bv = text.match(new RegExp('(?<![0-9A-Za-z_/\\\\-])BV[0-9A-Za-z]{10}(?![0-9A-Za-z_/-])'))
   if (bv !== null) return { kind: 'video', bvid: bv[0] }
   const av = text.match(/(?<![0-9A-Za-z])av(\d+)(?!\d)/i)
   if (av !== null) {

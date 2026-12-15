@@ -30,7 +30,7 @@
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.0/dsh-bili-recap-0.1.0.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.1/dsh-bili-recap-0.1.1.tgz
 ```
 
 Or install from the repository/local directory with plugin manager / Add plugin. Then open **Bilibili video settings** in the left sidebar to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
@@ -51,6 +51,7 @@ Default data location: `<DSH_HOME>/data/dsh-bili-recap/work/<BV>-p<N>/`.
 
 - `summary.md` — editable source of truth; contains a title/meta block and the four default sections: one-line conclusion, chapter points with `[mm:ss]` links, visual verification record, uncertainties/coverage gaps.
 - `summary.html` — generated from the same Markdown; inline CSS, images embedded as data URLs, offline-readable, no scripts.
+- `chatMarkdown` — returned by the save tool along with the files. Local image links are rewritten to absolute paths because DSH chat resolves images relative to the session workspace, not relative to `summary.md`. Use this verbatim in chat; never paste the `images/...` links there or the chat shows “image preview unavailable”.
 - `transcript.txt` / `transcript.json` — the complete transcript and structured lines. They stay local and out of the main conversation.
 - `images/` and `frames.json` — captured frames and their timestamp/purpose records.
 
