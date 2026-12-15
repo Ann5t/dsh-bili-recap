@@ -38,7 +38,7 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.6/dsh-bili-recap-0.1.6.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.2.0/dsh-bili-recap-0.2.0.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
@@ -58,49 +58,13 @@ npm install --ignore-scripts
 
 ## 使用
 
-1. 在聊天框发送：
+直接发 B 站链接。插件先核对片源和成品。未命中时可以选层级，等待 5 秒后默认做全部。带有明确要求时直接处理，例如“只给总览”“按章节列出时间”“解释 02:55 的导出窗口”。历史引用可在另一个会话中提出，例如“参考我之前看过的 TextFold 演示，说明折叠交互”。没有历史记录时请提供视频链接。
 
-   ```text
-   https://www.bilibili.com/video/BV1GJ411x7h7
-   ```
-
-   也可以带问题：`总结一下这个视频，重点讲它的结构和画面`。
-2. 主代理会把任务交给一个独立的 `bili-recap` 子代理。子代理会自己：
-   - 解析链接与视频信息；
-   - 读取字幕或调用 DeepSeek ASR；
-   - 分页读完整转写稿；
-   - 按需抽帧并看图核验；
-   - 调用保存工具写出两个摘要文件。
-3. 等子代理完成后，主代理会回传摘要，并在回复最末尾用可点击的 Markdown 链接附上 `summary.html`（图文版）和 `summary.md`（原稿），可直接点开。
-
-不需要 `/什么命令`，本插件也没有斜杠命令。只处理 B 站普通投稿；其他网站不会触发。
+聊天卡片和离线 HTML 使用同一阅读器，支持一句话、总览、结构、精读和原始材料。默认打开总览，点击章节就地展开。阅读位置保存在当前客户端，离线文件的记忆功能取决于浏览器对本地存储的支持。客户端不支持卡片时可用文末文件链接。侧栏的阅读记录可按标题、UP 主或 BV 号过滤，查看进度、占用和不同版本。
 
 ## 产物
 
-所有文件都在 DSH 数据目录下（设置页会显示实际路径），默认形如：
-
-```text
-<DSH_HOME>/data/dsh-bili-recap/work/<BV号>-p<页码>/
-├── meta.json
-├── transcript.json
-├── transcript.txt
-├── frames.json
-├── images/
-│   ├── frame-001-00m15s.jpg
-│   └── frame-002-02m05s.jpg
-├── summary.md
-└── summary.html
-```
-
-- **`summary.md`** 是主稿，适合继续加工、改写成别的形式。导出工具自动加上视频标题、UP 主、时长、原视频链接、转写来源与生成时间；正文默认包含：
-  - `## 一句话结论`
-  - `## 分章要点`（含可跳回原视频的 `[mm:ss]` 时间链接）
-  - `## 视觉核验记录`
-  - `## 不确定或未覆盖项`
-- **`summary.html`** 是从同一份 `summary.md` 自动生成的单文件分享版：样式内嵌、本地图片以 data URL 内嵌，离线可开，不需要手工排版。你只改 Markdown，再导出即可。
-- **聊天里的图片**：保存工具还会返回 `chatMarkdown`，其中本地图片已改成 DSH 聊天可直接加载的绝对路径，并在末尾自动附上 `summary.html`（图文版）和 `summary.md`（Markdown 原稿）的可点击文件链接。`summary.md` / `summary.html` 继续使用 `images/...` 相对路径；回到聊天时用 `chatMarkdown`，不要直接把相对路径贴进对话（DSH 会相对会话工作目录解析，显示“图片无法预览”）。
-- **`transcript.txt`** 是完整可读转写稿；`transcript.json` 是工具读稿用的逐行结构化数据。它们不会进入主对话上下文，只有子代理读取的内容才会出现在子代理的上下文里。
-- **`images/`** 保存实际抽看的帧；每帧在 `frames.json` 中记录时间点、文件与用途。
+`<DSH_HOME>/data/dsh-bili-recap/work/<BV>-p<页码>/versions/<CID>-<时长毫秒>/` 下包含元数据、转写、图片、检查点、结构化阅读数据、各层级 Markdown 以及 `summary.md` 和 `summary.html`。图片内嵌在 HTML 中。分享 Markdown 时请保留目录结构。旧版笔记原样保留，首次命中相同 CID 与时长后复制到版本目录。旧版 L4 仅供查阅，不作为新版核验通过的成品。
 
 ## “B站视频设置”侧边栏
 
@@ -111,31 +75,15 @@ npm install --ignore-scripts
   - 托管版本放在 `<DSH_HOME>/cache/dsh-bili-recap/bin/ffmpeg.exe`。
 - **输出与数据**：显示摘要与转写所在的本地数据目录。
 
-## 工作流程（技术细节）
+## 工作流程
 
-```text
-用户发 B 站链接
-  └─ Host `agent/pre-step` 发现真实用户消息中的 B 站链接
-       └─ 主代理调用内置 subagent（独立上下文）
-            ├─ skill: bili-recap
-            ├─ bili_recap_prepare → 元数据 + 字幕或 DeepSeek ASR 转写
-            ├─ bili_recap_read_transcript（分页）→ 读完带时间的稿
-            ├─ bili_recap_capture_frames（按需）→ deepseek-flash 看画面
-            ├─ bili_recap_save_summary → summary.md + summary.html
-            └─ 返回摘要与产物路径给主代理
-```
+主代理用 `bili_recap_plan` 决定是否复用，子代理按用户目标调用准备、转写分页、逐张抽帧和保存工具。无音轨、全静音或无可识别语音时改为画面探索。转写故障只保存草稿。常规探索优先 480P，核验可选 720P 或 1080P 和局部裁剪，取决于账号实际可用画质。切换清晰度可能额外取流。已成功的转写分片、转写覆盖记录、图片和显式保存的章节草稿可复用，未保存的模型内部推理无法恢复。
 
-- **字幕优先**：`player/wbi/v2` 的字幕轨按「人工中文 > AI 中文 > 其他中文 > 英文」选择，必须拿到非空 `body` 才认为成功；空字幕会如实说明“未获取到可用字幕”，然后走 ASR。
-- **DeepSeek ASR 兜底**：音轨用 `player/playurl` 取得（匿名尝试 `try_look=1` 等参数以获取更高画质；不信任 `data.quality`，按 `dash.video[].height/codecid` 选轨）；用 FFmpeg 转成 16 kHz 单声道 PCM16 WAV，按约 60 秒（可配置）切片，逐片交给 DSH `speechToText` 的 `deepseek-asr`。每片必须 ≤120 秒、≤8 MiB；已完成的片会缓存，重试不会重复计费。
-- **ASR 时间戳限制**：DeepSeek ASR 不返回句级时间戳；插件只记录每片起止秒。因此无字幕视频的时间链接是粗粒度的（约 60 秒一片）。字幕来源则具有字幕自身的时间戳。
-- **按需抽帧**：根据需求选择“理解所必需”或“图文并茂值得展示”的时刻。不设默认帧数硬上限；同一次请求中重复的时间点会去重复用已有图片。帧优先选 ≤1080p 的 AVC 视频轨；`-ss` 在输入前快速定位。图片通过 DSH 图片附件服务进入子代理上下文。
-- **上下文隔离**：主代理只收到子代理最后的文本摘要与文件路径；转写稿与帧图仍保存在本地，不在主会话中。
-- **同源导出**：`summary.html` 的正文来自 `summary.md` 的 Markdown 渲染；本地相对图片嵌入 data URL；原始 HTML 被转义、危险链接协议不生成可点击链接；页面带禁止脚本的 CSP。
-- **聊天显示**：DSH 聊天 Markdown 的图片是相对于会话工作目录解析的，而不是相对于 `summary.md`。保存工具返回的 `chatMarkdown` 会把本地图片换成 DSH 可加载的绝对文件路径，避免摘要文字在聊天里出现坏图。
+阅读器底部折叠显示用量。仅在能关联任务时合并主代理与子代理的记录。图像输入包含在模型请求中，不重复计费。按 [公开价格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 估算区间，未计入套餐折扣。没有足够数据时显示未知。历史文档显示生成时用量，打开缓存不会重新产生同一笔分析开销。
 
 ## 隐私与边界
 
-- 视频下载、转写、抽帧都在本机进行；用于 ASR 的音频分片和用于核验的图片会经 DSH 当前 DeepSeek 账号发送到 DeepSeek 模型服务。请按自己账号的隐私要求使用。
+- 下载、音频预处理和抽帧在本机进行，ASR 和模型分析由远程服务完成；用于 ASR 的音频分片和用于核验的图片会经 DSH 当前 DeepSeek 账号发送到 DeepSeek 模型服务。请按自己账号的隐私要求使用。
 - B 站 Cookie（如果提供）只保存在本机 DSH 的凭据库，只发送到 `api.bilibili.com`；不会写进插件配置、摘要文件或日志，也不会发给任何 CDN。
 - 只支持 B 站普通投稿视频。**不绕过**付费、DRM、会员或权限控制。账号本身有权观看的内容才可能成功；番剧、电影、付费课程、直播回放等不在 v0.1 范围；首映、互动视频会明确拒绝；充电专属无观看权限时会拒绝，不会拿试看片段冒充全片。
 - B 站接口是社区逆向资料，不是稳定官方契约；如果 B 站改字段或收紧风控，可能需要更新插件。
@@ -143,6 +91,8 @@ npm install --ignore-scripts
 - 自行配置较高的并发/过短请求间隔不在支持范围；默认行为是串行 + 1.5 秒间隔，风控时冷却 60 秒并停止重试。
 
 ## 已知限制
+
+- CID 与时长是版本标识，无法检测二者均不变的替换。跨 BV 的补档需要人工确认。覆盖记录只能证明工具提供过材料，无法证明模型理解了全部细节。
 
 - 匿名模式下 B 站往往不返回字幕正文，所以无 Cookie 的公开视频基本都会使用 ASR；有字幕时才会跳过 ASR 费用。
 - ASR 是分片级时间定位，不是逐句时间戳；同音字与专名可能出错，摘要会在“不确定或未覆盖项”中提示。
@@ -154,6 +104,7 @@ npm install --ignore-scripts
 
 ```powershell
 npm install --ignore-scripts
+npm run build  # 修改 ui/ 后重建 client.js
 npm test
 ```
 

@@ -16,7 +16,14 @@ import { BILI_REFERER, BILI_UA } from './bilibili.js'
 import { runExecutable } from './ffmpeg.js'
 import { readJson, writeJson, workIdFor } from './work-store.js'
 import { formatTime, parseTimestamp, timeSlug } from './url.js'
-import { buildChatMarkdown, buildSummaryFileLinks, buildSummaryMarkdown, inspectSummarySections, transcriptSourceLabel, writeSummaryArtifacts } from './summary-export.js'
+import {
+  buildChatMarkdown,
+  buildSummaryFileLinks,
+  buildSummaryMarkdown,
+  inspectSummarySections,
+  transcriptSourceLabel,
+  writeSummaryArtifacts,
+} from './summary-export.js'
 
 const DEFAULT_ASR_CHUNK_SECONDS = 60
 const DEFAULT_READ_LIMIT = 80
@@ -32,7 +39,10 @@ function roundSeconds(value) {
 }
 
 function normalizeAsrText(value) {
-  return String(value ?? '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim()
+  return String(value ?? '')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 async function fileExists(path) {
@@ -52,7 +62,11 @@ async function fileExists(path) {
  * @param {Buffer} data
  */
 function inspectWav(data) {
-  if (data.length < 44 || data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WAVE') {
+  if (
+    data.length < 44 ||
+    data.toString('ascii', 0, 4) !== 'RIFF' ||
+    data.toString('ascii', 8, 12) !== 'WAVE'
+  ) {
     throw new Error('不是有效的 WAV 分片')
   }
   let offset = 12
@@ -98,7 +112,12 @@ export function wavDurationSeconds(data) {
  */
 export function canonicalAsrWav(data) {
   const { format, pcm } = inspectWav(data)
-  if (format.audioFormat !== 1 || format.channels !== 1 || format.sampleRate !== 16000 || format.bitsPerSample !== 16) {
+  if (
+    format.audioFormat !== 1 ||
+    format.channels !== 1 ||
+    format.sampleRate !== 16000 ||
+    format.bitsPerSample !== 16
+  ) {
     throw new Error('FFmpeg 分片不是 16 kHz 单声道 PCM16 WAV，无法发送给 DeepSeek ASR')
   }
   const payload = pcm.length % 2 === 0 ? pcm : pcm.subarray(0, pcm.length - 1)
@@ -132,7 +151,7 @@ function asrFailureMessage(error, segment, segmentCount, completed) {
     timeout: 'DeepSeek ASR 请求超时',
     'service-error': 'DeepSeek ASR 服务返回错误',
   }
-  const reason = labels[code] ?? (String(error?.message ?? '未知错误').slice(0, 300))
+  const reason = labels[code] ?? String(error?.message ?? '未知错误').slice(0, 300)
   return `DeepSeek ASR 在第 ${segment.index + 1}/${segmentCount} 片（从 ${formatTime(segment.start)} 起）失败：${reason}${code ? `（${code}）` : ''}。已完成 ${completed} 片的转写已缓存，修复后可重试，已完成的片段不会重复计费。`
 }
 
@@ -142,7 +161,8 @@ function sanitizeFfmpegError(error, secret) {
   if (secret) detail = detail.replaceAll(secret, '[redacted]')
   detail = detail.replace(/\s+/g, ' ').trim().slice(-800)
   if (error?.code === 'ENOENT') return 'FFmpeg 可执行文件不存在'
-  if (error?.killed || error?.code === 'ETIMEDOUT' || /timed?\s*out/i.test(String(error?.message ?? ''))) return 'FFmpeg 执行超时'
+  if (error?.killed || error?.code === 'ETIMEDOUT' || /timed?\s*out/i.test(String(error?.message ?? '')))
+    return 'FFmpeg 执行超时'
   return detail || `FFmpeg 失败（退出码 ${String(error?.code ?? '未知')}）`
 }
 
@@ -157,7 +177,14 @@ export class RecapEngine {
    *   asrChunkSeconds?: number,
    * }} options
    */
-  constructor({ client, store, ffmpeg, getSpeechToText = () => undefined, now = () => new Date(), asrChunkSeconds = DEFAULT_ASR_CHUNK_SECONDS }) {
+  constructor({
+    client,
+    store,
+    ffmpeg,
+    getSpeechToText = () => undefined,
+    now = () => new Date(),
+    asrChunkSeconds = DEFAULT_ASR_CHUNK_SECONDS,
+  }) {
     this.client = client
     this.store = store
     this.ffmpeg = ffmpeg
@@ -183,7 +210,9 @@ export class RecapEngine {
   _withLock(key, task) {
     const previous = this._locks.get(key) ?? Promise.resolve()
     let release
-    const mine = new Promise((resolve) => { release = resolve })
+    const mine = new Promise((resolve) => {
+      release = resolve
+    })
     this._locks.set(key, mine)
     return (async () => {
       await previous
@@ -230,10 +259,19 @@ export class RecapEngine {
       }
       await this.store.writeMeta(workId, meta)
 
-      let transcript = await this.store.readTranscript(workId)
+      let transcript = await this.store.readTranscript(workId).catch((e) => {
+        if (e instanceof SyntaxError) return null
+        throw e
+      })
       const warnings = []
       let reused = false
-      if (transcript && transcript.complete !== false && Number(transcript.cid) === Number(video.cid) && Array.isArray(transcript.segments) && (transcript.segments.length > 0 || transcript.source === 'visual')) {
+      if (
+        transcript &&
+        transcript.complete !== false &&
+        Number(transcript.cid) === Number(video.cid) &&
+        Array.isArray(transcript.segments) &&
+        (transcript.segments.length > 0 || transcript.source === 'visual')
+      ) {
         reused = true
       } else {
         const subtitles = await this.client.getSubtitles(video.bvid, video.cid, signal)
@@ -249,21 +287,33 @@ export class RecapEngine {
             segments: subtitles.segments,
           }
         } else {
-          if (typeof subtitles.warning === 'string' && subtitles.warning.trim() !== '') warnings.push(subtitles.warning)
+          if (typeof subtitles.warning === 'string' && subtitles.warning.trim() !== '')
+            warnings.push(subtitles.warning)
           try {
             transcript = await this._transcribeByAsr(video, workId, { signal })
           } catch (error) {
             if (isAbort(error, signal)) throw error
             const missing = /没有独立音轨|没有可用的音频/.test(error.message)
-            transcript = { workId, cid: video.cid, source:'visual', segments:[], complete:missing,
-              reason:missing ? '无音轨' : '转写服务或音频处理失败，待重试' }
+            transcript = {
+              workId,
+              cid: video.cid,
+              source: 'visual',
+              segments: [],
+              complete: missing,
+              reason: missing ? '无音轨' : '转写服务或音频处理失败，待重试',
+            }
             warnings.push(transcript.reason)
           }
         }
+        await writeJson(join(paths.dir, 'checkpoint.json'), { read: [] })
         await this.store.writeTranscript(workId, transcript)
       }
 
-      const characterCount = transcript.segments.reduce((sum, segment) => sum + String(segment.text ?? '').length, 0)
+      await progress(paths, reused ? '已复用转写，等待分析' : '已准备材料，等待分析')
+      const characterCount = transcript.segments.reduce(
+        (sum, segment) => sum + String(segment.text ?? '').length,
+        0,
+      )
       return {
         kind: 'bili-recap-prepared',
         workId,
@@ -289,9 +339,13 @@ export class RecapEngine {
         outputDir: paths.dir,
         transcriptReused: reused,
         warnings,
-        checkpoint: await checkpoint(paths),
+        coverageCount: (await checkpoint(paths)).read.length,
+        hasDraft: await fileExists(join(paths.dir, 'draft.json')),
         gaps: transcript.gaps,
-        nextStep: transcript.source === 'visual' ? '必须在全片均匀采样，再对不确定区间递归细分，标明无语音或转写失败。' : '先用 bili_recap_read_transcript 分页读完整转写稿，再决定哪些时刻需要 bili_recap_capture_frames。',
+        nextStep:
+          transcript.source === 'visual'
+            ? '必须在全片均匀采样，再对不确定区间递归细分，标明无语音或转写失败。'
+            : '先用 bili_recap_read_transcript 分页读完整转写稿，再决定哪些时刻需要 bili_recap_capture_frames。',
       }
     })
   }
@@ -304,7 +358,9 @@ export class RecapEngine {
   async _transcribeByAsr(video, workId, { signal }) {
     const stt = this.getSpeechToText()
     if (!stt || typeof stt.resolve !== 'function' || typeof stt.transcribe !== 'function') {
-      throw new Error('DSH 内置语音转写服务（speechToText）不可用。请确认 DSH 的语音输入与 DeepSeek 账号已可用，再重试。')
+      throw new Error(
+        'DSH 内置语音转写服务（speechToText）不可用。请确认 DSH 的语音输入与 DeepSeek 账号已可用，再重试。',
+      )
     }
     const ffmpeg = await this.ffmpeg.ensureAvailable({ signal })
     const paths = this.store.pathsFor(workId)
@@ -313,7 +369,14 @@ export class RecapEngine {
     const chunkSeconds = Math.max(5, Math.min(110, Number(this.asrChunkSeconds) || DEFAULT_ASR_CHUNK_SECONDS))
     const durationMs = Math.round(Number(video.duration) * 1000)
     let state = await readJson(stateFile, null)
-    if (!state || state.cid !== video.cid || state.durationMs !== durationMs || state.chunkSeconds !== chunkSeconds || !Array.isArray(state.segments) || state.segments.length === 0) {
+    if (
+      !state ||
+      state.cid !== video.cid ||
+      state.durationMs !== durationMs ||
+      state.chunkSeconds !== chunkSeconds ||
+      !Array.isArray(state.segments) ||
+      state.segments.length === 0
+    ) {
       state = null
     }
 
@@ -326,13 +389,35 @@ export class RecapEngine {
       const audioFile = join(asrDir, 'source.m4s')
       await this.client.downloadToFile(audioSource, audioFile, { signal })
       try {
-        await runExecutable(ffmpeg, [
-          '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-          '-i', audioFile, '-vn', '-map', '0:a:0',
-          '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le',
-          '-f', 'segment', '-segment_time', String(chunkSeconds), '-reset_timestamps', '1',
-          join(asrDir, 'seg-%03d.wav'),
-        ], { signal, timeoutMs: 15 * 60_000, maxBuffer: 16 * 1024 * 1024 })
+        await runExecutable(
+          ffmpeg,
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-nostdin',
+            '-y',
+            '-i',
+            audioFile,
+            '-vn',
+            '-map',
+            '0:a:0',
+            '-ac',
+            '1',
+            '-ar',
+            '16000',
+            '-c:a',
+            'pcm_s16le',
+            '-f',
+            'segment',
+            '-segment_time',
+            String(chunkSeconds),
+            '-reset_timestamps',
+            '1',
+            join(asrDir, 'seg-%03d.wav'),
+          ],
+          { signal, timeoutMs: 15 * 60_000, maxBuffer: 16 * 1024 * 1024 },
+        )
       } catch (error) {
         if (isAbort(error, signal)) throw signal?.reason ?? error
         throw new Error(`FFmpeg 音频切分失败：${sanitizeFfmpegError(error)}`)
@@ -345,7 +430,13 @@ export class RecapEngine {
         const bytes = await readFile(join(asrDir, name))
         const audioSeconds = wavDurationSeconds(bytes)
         if (!(audioSeconds > 0)) continue
-        segments.push({ index, file: name, start: roundSeconds(cursor), end: roundSeconds(cursor + audioSeconds), audioSeconds: roundSeconds(audioSeconds) })
+        segments.push({
+          index,
+          file: name,
+          start: roundSeconds(cursor),
+          end: roundSeconds(cursor + audioSeconds),
+          audioSeconds: roundSeconds(audioSeconds),
+        })
         cursor += audioSeconds
       }
       if (segments.length === 0) throw new Error('FFmpeg 生成的 WAV 分片时长为零，无法转写。')
@@ -360,17 +451,19 @@ export class RecapEngine {
         updatedAt: this._nowIso(),
       }
       await writeJson(stateFile, state)
+      await rm(audioFile, { force: true })
     }
 
+    const priorChunks = new Set(Object.keys(state.chunks))
     const segmentCount = state.segments.length
     for (const segment of state.segments) {
       const done = state.chunks[String(segment.index)]
       if (done && typeof done.text === 'string') continue
       signal?.throwIfAborted?.()
       const wavBytes = canonicalAsrWav(await readFile(join(asrDir, segment.file)))
-      if (wavBytes.subarray(44).every(byte => byte === 0)) {
-        state.chunks[String(segment.index)] = { text:'', silence:true }
-        await writeJson(stateFile,state)
+      if (wavBytes.subarray(44).every((byte) => byte === 0)) {
+        state.chunks[String(segment.index)] = { text: '', silence: true }
+        await writeJson(stateFile, state)
         continue
       }
       await progress(paths, '语音转写 ' + (Object.keys(state.chunks).length + 1) + '/' + segmentCount)
@@ -413,9 +506,14 @@ export class RecapEngine {
       workId,
       cid: video.cid,
       source: segments.length ? 'asr' : 'visual',
-      gaps: state.segments.filter(s => !state.chunks[s.index]?.text).map(({start,end}) => ({start,end})),
-      reason: Object.values(state.chunks).every(c=>c.silence) ? '全程静音' : '无可识别语音',
-      asrSeconds: Object.values(state.chunks).reduce((n,c)=>n+(c.audioSeconds||0),0),
+      gaps: state.segments
+        .filter((s) => !state.chunks[s.index]?.text)
+        .map(({ start, end }) => ({ start, end })),
+      reason: Object.values(state.chunks).every((c) => c.silence) ? '全程静音' : '无可识别语音',
+      asrSeconds: Object.entries(state.chunks).reduce(
+        (n, [k, c]) => n + (priorChunks.has(k) ? 0 : c.audioSeconds || 0),
+        0,
+      ),
       language: null,
       languageLabel: 'DeepSeek ASR',
       chunkSeconds,
@@ -438,7 +536,10 @@ export class RecapEngine {
     const numericOffset = Number(offset)
     const start = Number.isInteger(numericOffset) && numericOffset > 0 ? Math.min(numericOffset, total) : 0
     const numericLimit = Number(limit)
-    const maxLines = Number.isInteger(numericLimit) && numericLimit > 0 ? Math.min(numericLimit, MAX_READ_LIMIT) : DEFAULT_READ_LIMIT
+    const maxLines =
+      Number.isInteger(numericLimit) && numericLimit > 0
+        ? Math.min(numericLimit, MAX_READ_LIMIT)
+        : DEFAULT_READ_LIMIT
     const lines = []
     let chars = 0
     for (let index = start; index < total && lines.length < maxLines; index += 1) {
@@ -459,8 +560,8 @@ export class RecapEngine {
     await this._withLock(workId, async () => {
       const p = this.store.pathsFor(workId)
       const cp = await checkpoint(p)
-      cp.read = [...new Set([...cp.read,...lines.map((_,i)=>start+i)])]
-      await writeJson(join(p.dir,'checkpoint.json'),cp)
+      cp.read = [...new Set([...cp.read, ...lines.map((_, i) => start + i)])]
+      await writeJson(join(p.dir, 'checkpoint.json'), cp)
       await progress(p, '已提供转写 ' + cp.read.length + '/' + total)
     })
     return {
@@ -484,7 +585,8 @@ export class RecapEngine {
    * @param {{signal?: AbortSignal}} [options]
    */
   async captureFrames(workId, requests, { signal } = {}) {
-    if (!Array.isArray(requests) || requests.length === 0) throw new Error('frames 必须是非空数组，每项包含 at（秒或 mm:ss）。')
+    if (!Array.isArray(requests) || requests.length === 0)
+      throw new Error('frames 必须是非空数组，每项包含 at（秒或 mm:ss）。')
     return this._withLock(workId, async () => {
       const meta = await this.store.readMeta(workId)
       if (!meta) throw new Error('还没有这个视频的准备工作。请先调用 bili_recap_prepare。')
@@ -492,22 +594,37 @@ export class RecapEngine {
       const wanted = []
       const seen = new Set()
       for (const [index, item] of requests.entries()) {
-        const raw = typeof item === 'object' && item !== null ? (item.at ?? item.time ?? item.timestamp) : item
+        const raw =
+          typeof item === 'object' && item !== null ? (item.at ?? item.time ?? item.timestamp) : item
         const parsed = parseTimestamp(raw)
-        if (parsed === null) throw new Error(`frames[${index}].at 不是有效的时间：${String(raw ?? '')}。请用秒数或 mm:ss。`)
-        if (parsed >= Number(meta.duration) + 0.001) throw new Error(`frames[${index}].at=${String(raw)} 超过了视频时长 ${formatTime(meta.duration)}。`)
+        if (parsed === null)
+          throw new Error(`frames[${index}].at 不是有效的时间：${String(raw ?? '')}。请用秒数或 mm:ss。`)
+        if (parsed < 0 || parsed >= Number(meta.duration))
+          throw new Error(`frames[${index}].at=${String(raw)} 超过了视频时长 ${formatTime(meta.duration)}。`)
         const at = roundSeconds(Math.min(parsed, Math.max(0, Number(meta.duration) - 0.05)))
-        const height = [480,720,1080].includes(item?.height) ? item.height : 480
+        const height = [480, 720, 1080].includes(item?.height) ? item.height : 480
         const crop = item?.crop
-        if (crop && (!Array.isArray(crop) || crop.length !== 4 || !crop.every(v=>Number.isFinite(v)&&v>=0&&v<=1) || crop[2]<=0 || crop[3]<=0 || crop[0]+crop[2]>1 || crop[1]+crop[3]>1)) throw Error('裁剪范围无效')
-        const key = JSON.stringify([at,height,crop])
+        if (
+          crop &&
+          (!Array.isArray(crop) ||
+            crop.length !== 4 ||
+            !crop.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
+            crop[2] <= 0 ||
+            crop[3] <= 0 ||
+            crop[0] + crop[2] > 1 ||
+            crop[1] + crop[3] > 1)
+        )
+          throw Error('裁剪范围无效')
+        const key = JSON.stringify([at, height, crop])
         if (seen.has(key)) continue
         seen.add(key)
         wanted.push({ at, height, crop, key, reason: String(item?.reason ?? '').trim() || '未说明' })
       }
 
       let frames = await this.store.readFrames(workId)
-      const byAt = new Map(frames.map((frame) => [JSON.stringify([roundSeconds(frame.at),frame.height,frame.crop]), frame]))
+      const byAt = new Map(
+        frames.map((frame) => [JSON.stringify([roundSeconds(frame.at), frame.height, frame.crop]), frame]),
+      )
       const selections = new Map()
       const staleIds = new Set()
       for (const request of wanted) {
@@ -515,7 +632,12 @@ export class RecapEngine {
         if (existing) {
           const absolute = join(paths.dir, existing.file)
           if (await fileExists(absolute)) {
-            selections.set(request.key, { ...existing, reason: request.reason, reused: true, absolutePath: absolute })
+            selections.set(request.key, {
+              ...existing,
+              reason: request.reason,
+              reused: true,
+              absolutePath: absolute,
+            })
           } else {
             staleIds.add(existing.id)
           }
@@ -526,27 +648,43 @@ export class RecapEngine {
       const need = wanted.filter((request) => !selections.has(request.key))
       if (need.length > 0) {
         const ffmpeg = await this.ffmpeg.ensureAvailable({ signal })
-        const live = await this.client.resolveVideo(meta.watchUrl,signal)
-        if (workIdFor(live)!==workId) throw Error('片源已更新，请重新选择阅读层级')
+        const live = await this.client.resolveVideo(meta.watchUrl, signal)
+        if (workIdFor(live) !== workId) throw Error('片源已更新，请重新选择阅读层级')
         const tracks = new Map()
-        let nextId = frames.reduce((max, frame) => {
-          const number = Number(String(frame.id ?? '').replace(/^frame-/, ''))
-          return Number.isFinite(number) ? Math.max(max, number) : max
-        }, 0) + 1
+        let nextId =
+          frames.reduce((max, frame) => {
+            const number = Number(String(frame.id ?? '').replace(/^frame-/, ''))
+            return Number.isFinite(number) ? Math.max(max, number) : max
+          }, 0) + 1
         for (const request of need) {
           signal?.throwIfAborted?.()
           const id = `frame-${String(nextId).padStart(3, '0')}`
           const fileName = `${id}-${timeSlug(request.at)}.jpg`
           const absolute = join(paths.images, fileName)
           await mkdir(paths.images, { recursive: true })
-          await progress(paths,'画面核验 · 已提取 ' + frames.length + ' 张')
-          if (!tracks.has(request.height)) tracks.set(request.height,await this.client.getPlayInfo(meta.bvid,meta.cid,signal,request.height))
+          await progress(paths, '画面核验 · 已提取 ' + frames.length + ' 张')
+          if (!tracks.has(request.height))
+            tracks.set(
+              request.height,
+              await this.client.getPlayInfo(meta.bvid, meta.cid, signal, request.height),
+            )
           const play = tracks.get(request.height)
           if (!play.videoUrl) throw Error('无可用画面')
-          await this._captureOneFrame({ ffmpeg, crop:request.crop, height:request.height, videoUrl: play.videoUrl, at: request.at, output: absolute, signal })
+          await this._captureOneFrame({
+            ffmpeg,
+            crop: request.crop,
+            height: request.height,
+            videoUrl: play.videoUrl,
+            at: request.at,
+            output: absolute,
+            signal,
+          })
           const record = {
             id,
-            at: request.at, height:request.height, sourceHeight:play.videoHeight, crop:request.crop,
+            at: request.at,
+            height: request.height,
+            sourceHeight: play.videoHeight,
+            crop: request.crop,
             atLabel: formatTime(request.at),
             file: `images/${fileName}`,
             reason: request.reason,
@@ -572,11 +710,33 @@ export class RecapEngine {
   async _captureOneFrame({ ffmpeg, videoUrl, at, output, signal, height, crop }) {
     await rm(output, { force: true })
     const args = [
-      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-      '-user_agent', BILI_UA,
-      '-referer', BILI_REFERER,
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-nostdin',
+      '-y',
+      '-user_agent',
+      BILI_UA,
+      '-referer',
+      BILI_REFERER,
     ]
-    args.push('-ss', String(at), '-i', videoUrl, '-vf', (crop ? 'crop=iw*'+crop[2]+':ih*'+crop[3]+':iw*'+crop[0]+':ih*'+crop[1]+',' : '') + 'scale=-2:min(ih\\,'+height+')', '-frames:v', '1', '-q:v', '2', '-an', output)
+    args.push(
+      '-ss',
+      String(at),
+      '-i',
+      videoUrl,
+      '-vf',
+      (crop ? 'crop=iw*' + crop[2] + ':ih*' + crop[3] + ':iw*' + crop[0] + ':ih*' + crop[1] + ',' : '') +
+        'scale=-2:min(ih\\,' +
+        height +
+        ')',
+      '-frames:v',
+      '1',
+      '-q:v',
+      '2',
+      '-an',
+      output,
+    )
     try {
       await runExecutable(ffmpeg, args, { signal, timeoutMs: 120_000, maxBuffer: 4 * 1024 * 1024 })
     } catch (error) {
@@ -608,7 +768,7 @@ export class RecapEngine {
         body = body.slice(firstLine[0].length).trim()
       }
       if (!analysis && body.length < 20) throw new Error('摘要正文太短，请写出完整的结论、分章要点与局限。')
-      if (workId.includes('__')) return publish(this.store,meta,transcript,body,analysis)
+      if (workId.includes('__')) return publish(this.store, meta, transcript, body, analysis)
       const fullMarkdown = buildSummaryMarkdown({ meta, transcript, body, generatedAt: this.now() })
       const outputDir = this.store.pathsFor(workId).dir
       const written = await writeSummaryArtifacts({ outputDir, markdown: fullMarkdown, title: meta.title })
@@ -617,7 +777,8 @@ export class RecapEngine {
       const sections = inspectSummarySections(body)
       const warnings = []
       if (sections.missing.length > 0) warnings.push(`摘要缺少默认章节：${sections.missing.join('、')}。`)
-      if (written.missingImages.length > 0) warnings.push(`以下图片引用没有找到或无法内嵌：${written.missingImages.join('、')}。`)
+      if (written.missingImages.length > 0)
+        warnings.push(`以下图片引用没有找到或无法内嵌：${written.missingImages.join('、')}。`)
       return {
         kind: 'bili-recap-summary-saved',
         workId,

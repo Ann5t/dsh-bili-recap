@@ -14,6 +14,7 @@ import { pluginPaths } from './src/paths.js'
 import { SKILL_CONTENT, SKILL_DESCRIPTION, SKILL_NAME } from './src/prompts.js'
 import { COOKIE_RECORD_KEY, registerWebApi } from './src/server-api.js'
 import { SettingsStore } from './src/settings-store.js'
+import { account } from './src/session.js'
 import { registerTools } from './src/tools.js'
 import { createPreStepListener } from './src/trigger.js'
 import { WorkStore } from './src/work-store.js'
@@ -35,7 +36,12 @@ export function apply(ctx, config = {}) {
     const credentials = ctx.get?.('credentials')
     if (!credentials || typeof credentials.readRecord !== 'function') return ''
     const record = await credentials.readRecord(COOKIE_RECORD_KEY)
-    if (record?.kind === 'grant' && record.payload && typeof record.payload === 'object' && typeof record.payload.cookie === 'string') {
+    if (
+      record?.kind === 'grant' &&
+      record.payload &&
+      typeof record.payload === 'object' &&
+      typeof record.payload.cookie === 'string'
+    ) {
       return record.payload.cookie
     }
     return ''
@@ -43,7 +49,9 @@ export function apply(ctx, config = {}) {
 
   const client = new BiliClient({
     getCookie,
-    minIntervalMs: Number.isFinite(Number(config?.minRequestIntervalMs)) ? Math.max(0, Number(config.minRequestIntervalMs)) : 1500,
+    minIntervalMs: Number.isFinite(Number(config?.minRequestIntervalMs))
+      ? Math.max(0, Number(config.minRequestIntervalMs))
+      : 1500,
     maxRetries: 2,
   })
   const store = new WorkStore({ dataDir: paths.data, cacheDir: paths.cache })
@@ -60,18 +68,26 @@ export function apply(ctx, config = {}) {
     if (typeof disposer === 'function') disposers.push(disposer)
   }
 
+  keep(
+    ctx.on('session/event', (session, event) => {
+      account(store, engine, session, event)?.catch(() => console.warn('[bili-recap] 任务账单未能更新'))
+    }),
+  )
   for (const dispose of registerTools(ctx, { engine, store })) keep(dispose)
 
   try {
-    keep(ctx.skills.register({
-      name: SKILL_NAME,
-      description: SKILL_DESCRIPTION,
-      whenToUse: '用户发来 bilibili.com 或 b23.tv 视频链接，或要求总结/回顾一个 B 站视频时。主代理只委派子代理，不自己读稿与抽帧。',
-      content: SKILL_CONTENT,
-      source: 'plugin:dsh-bili-recap',
-      invocation: { modelInvocable: true, userInvocable: false },
-      metadata: { plugin: 'dsh-bili-recap' },
-    }))
+    keep(
+      ctx.skills.register({
+        name: SKILL_NAME,
+        description: SKILL_DESCRIPTION,
+        whenToUse:
+          '用户提到历史视频或发来 bilibili.com 或 b23.tv 视频链接，或要求总结/回顾一个 B 站视频时。主代理只委派子代理，不自己读稿与抽帧。',
+        content: SKILL_CONTENT,
+        source: 'plugin:dsh-bili-recap',
+        invocation: { modelInvocable: true, userInvocable: false },
+        metadata: { plugin: 'dsh-bili-recap' },
+      }),
+    )
   } catch (error) {
     console.error('[dsh-bili-recap] failed to register bili-recap skill:', error?.message ?? error)
   }
@@ -92,10 +108,16 @@ export function apply(ctx, config = {}) {
     try {
       ctx.effect(() => () => {
         for (const dispose of disposers.splice(0).reverse()) {
-          try { dispose() } catch { /* already disposed */ }
+          try {
+            dispose()
+          } catch {
+            /* already disposed */
+          }
         }
       })
-    } catch { /* optional lifecycle helper */ }
+    } catch {
+      /* optional lifecycle helper */
+    }
   }
 
   return disposers

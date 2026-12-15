@@ -5,8 +5,8 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
-import {history} from './library.js'
-import {readFile} from 'node:fs/promises'
+import { clearExploration, history } from './library.js'
+import { readFile } from 'node:fs/promises'
 import { cookieFromFields, validateCookie } from './bilibili.js'
 
 export const COOKIE_RECORD_KEY = 'dsh-bili-recap/cookie'
@@ -22,7 +22,8 @@ async function readObject(request) {
   const text = await request.text()
   if (text.trim() === '') return {}
   const value = JSON.parse(text)
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('请求体必须是 JSON 对象')
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('请求体必须是 JSON 对象')
   return value
 }
 
@@ -46,7 +47,14 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
     async function state() {
       const ffmpegState = await ffmpeg.detect()
       const manual = await settings.getFfmpegPath().catch(() => '')
-      return { ok: true, version, dataDir, cookie: await cookieState(), ffmpeg: ffmpegState, manualFfmpegPath: manual }
+      return {
+        ok: true,
+        version,
+        dataDir,
+        cookie: await cookieState(),
+        ffmpeg: ffmpegState,
+        manualFfmpegPath: manual,
+      }
     }
 
     // Registration is owned by the injected scope's context; its disposer is
@@ -55,21 +63,27 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
       scope.connection.fetch.register({ path, methods, requestBody: 'buffered', fetch })
     }
 
-    route('/api/bili-recap/history',['GET'],async()=>json({ok:true,items:await history(store)}))
-    route('/api/bili-recap/reader',['POST'],async request=>{
-      try{
-        const {id}=await readObject(request)
-        return json({ok:true,html:await readFile(store.pathsFor(id).summaryHtml,'utf8')})
-      }catch{return json({ok:false,error:'尚无阅读文档，请查看分析进度'},404)}
+    route('/api/bili-recap/cleanup', ['POST'], async (request) => {
+      const { id, confirm } = await readObject(request)
+      if (confirm !== 'unused-frames' || !/^BV[a-zA-Z0-9]+-p\d+__\d+-\d+$/.test(id))
+        return json({ ok: false }, 400)
+      return json({ ok: true, count: await clearExploration(store, id) })
+    })
+    route('/api/bili-recap/history', ['GET'], async () => json({ ok: true, items: await history(store) }))
+    route('/api/bili-recap/reader', ['POST'], async (request) => {
+      try {
+        const { id } = await readObject(request)
+        return json({ ok: true, html: await readFile(store.pathsFor(id).summaryHtml, 'utf8') })
+      } catch {
+        return json({ ok: false, error: '尚无阅读文档，请查看分析进度' }, 404)
+      }
     })
     route('/api/bili-recap/state', ['GET'], async () => json(await state()))
 
     route('/api/bili-recap/cookie', ['POST'], async (request) => {
       try {
         const input = await readObject(request)
-        const result = ('sessdata' in input)
-          ? cookieFromFields(input)
-          : validateCookie(input.cookie)
+        const result = 'sessdata' in input ? cookieFromFields(input) : validateCookie(input.cookie)
         if (!result.ok) return json({ ok: false, error: result.error }, 400)
         await credentials.modifyRecord(COOKIE_RECORD_KEY, async () => ({
           kind: 'grant',
@@ -121,6 +135,5 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
         return json({ ok: false, error: `启动 FFmpeg 下载失败：${String(error?.message ?? error)}` }, 500)
       }
     })
-
   })
 }

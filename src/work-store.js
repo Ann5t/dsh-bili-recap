@@ -50,7 +50,11 @@ export function formatTranscriptText(meta, transcript) {
     '',
   ]
   for (const segment of transcript?.segments ?? []) {
-    lines.push(`[${formatTime(segment.start)}] ${String(segment.text ?? '').replace(/\s+/g, ' ').trim()}`)
+    lines.push(
+      `[${formatTime(segment.start)}] ${String(segment.text ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()}`,
+    )
   }
   lines.push('')
   return lines.join('\n')
@@ -140,7 +144,8 @@ export class WorkStore {
 
 /** @param {any} video */
 export function workIdFor(video) {
-  if (!Number.isSafeInteger(+video.cid) || +video.cid <= 0 || !(video.duration > 0)) throw Error('片源信息不完整')
+  if (!Number.isSafeInteger(+video.cid) || +video.cid <= 0 || !(video.duration > 0))
+    throw Error('片源信息不完整')
   return baseId(video) + '__' + video.cid + '-' + Math.round(video.duration * 1000)
 }
 

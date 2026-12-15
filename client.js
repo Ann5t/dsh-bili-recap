@@ -27,9 +27,22 @@ window.__ModuleLoader__.load({
       }, [id]);
       function restore() {
         const state = JSON.parse(localStorage.getItem(key) || "null");
-        frame.current?.contentWindow?.postMessage({ key, state: mode && mode !== "L2" ? { level: mode } : state }, "*");
+        frame.current?.contentWindow?.postMessage(
+          { key, state: mode && mode !== "L2" ? { level: mode } : state },
+          "*"
+        );
       }
-      return error ? /* @__PURE__ */ React.createElement("p", null, error) : html ? /* @__PURE__ */ React.createElement("iframe", { ref: frame, title: "\u89C6\u9891\u9605\u8BFB", sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox", onLoad: restore, srcDoc: html, style: { width: "100%", height: "min(70vh,720px)", border: 0, borderRadius: 12 } }) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
+      return error ? /* @__PURE__ */ React.createElement("p", null, error) : html ? /* @__PURE__ */ React.createElement(
+        "iframe",
+        {
+          ref: frame,
+          title: "\u89C6\u9891\u9605\u8BFB",
+          sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox",
+          onLoad: restore,
+          srcDoc: html,
+          style: { width: "100%", height: "min(70vh,720px)", border: 0, borderRadius: 12 }
+        }
+      ) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
     }
     function Card({ code, streaming, children }) {
       const [id, mode] = String(code).trim().split(/\s+/);
@@ -44,8 +57,20 @@ window.__ModuleLoader__.load({
       const reload = () => api("/history").then((r) => set(r.items)).catch((e) => fail(e.message));
       useEffect(() => {
         reload();
+        const timer = setInterval(reload, 1e4);
+        return () => clearInterval(timer);
       }, []);
-      return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("h2", null, "\u9605\u8BFB\u8BB0\u5F55"), /* @__PURE__ */ React.createElement("input", { placeholder: "\u6807\u9898\u3001UP \u4E3B\u6216 BV \u53F7", value: query, onChange: (e) => search(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: reload }, "\u5237\u65B0\u8FDB\u5EA6"), /* @__PURE__ */ React.createElement("p", null, err), items.filter((r) => [r.id, r.title, r.owner].join(" ").toLowerCase().includes(query.toLowerCase())).map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, style: { padding: "10px 0" } }, /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => show(selected === r.id ? "" : r.id) }, r.title), /* @__PURE__ */ React.createElement("div", null, r.owner, " \xB7 ", r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.levels.join(" "), " \xB7 ", r.status, " \xB7 ", formatBytes(r.bytes), " \xB7 ", r.id), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id }) : null)));
+      async function cleanup(r) {
+        if (!window.confirm("\u4EC5\u6E05\u7406\u5F53\u524D\u7248\u672C\u672A\u88AB\u6587\u6863\u6216\u8BC1\u636E\u5F15\u7528\u7684\u63A2\u7D22\u622A\u56FE\uFF1F")) return;
+        try {
+          const result = await api("/cleanup", { id: r.id, confirm: "unused-frames" });
+          fail("\u5DF2\u6E05\u7406 " + result.count + " \u5F20\u672A\u5F15\u7528\u622A\u56FE");
+          await reload();
+        } catch (e) {
+          fail(e.message);
+        }
+      }
+      return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("h2", null, "\u9605\u8BFB\u8BB0\u5F55"), /* @__PURE__ */ React.createElement("input", { placeholder: "\u6807\u9898\u3001UP \u4E3B\u6216 BV \u53F7", value: query, onChange: (e) => search(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: reload }, "\u5237\u65B0\u8FDB\u5EA6"), /* @__PURE__ */ React.createElement("p", null, err), items.filter((r) => [r.id, r.title, r.owner].join(" ").toLowerCase().includes(query.toLowerCase())).map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, style: { padding: "10px 0" } }, /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => show(selected === r.id ? "" : r.id) }, r.title), /* @__PURE__ */ React.createElement("div", null, r.owner, " \xB7 ", r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.levels.join(" "), " \xB7 ", r.status, " \xB7 ", formatBytes(r.bytes), " \xB7", " ", r.id), selected === r.id && !r.legacy && r.status === "\u5B8C\u6210" && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id }) : null)));
     }
     const NS = 'bili-recap'
     const PANEL_ID = 'bili-recap-settings'
@@ -662,4 +687,3 @@ window.__ModuleLoader__.load({
     }
   },
 })
-
