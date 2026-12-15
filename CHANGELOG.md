@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2] - 2026-12-15
+
+Fixed:
+
+- Cookie settings now accept a bare SESSDATA value (common when copied from the browser's Cookie table) and add the `SESSDATA=` name automatically. Also tolerate `sessdata` in any case, whitespace around `=`, a `Cookie:` / `Cookie：` prefix, and surrounding quotes.
+- Empty SESSDATA values and unrecognized cookie text now get a clearer actionable error. Cookie values are still never echoed back or logged.
+
 ## [0.1.1] - 2026-12-15
 
 Fixed:

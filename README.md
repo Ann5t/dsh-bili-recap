@@ -26,7 +26,7 @@
 | Node.js（DSH 内置） | ≥ 24 |
 | DeepSeek 账号 | DSH 中已登录当前 DeepSeek 账号，且可用 `deepseek-flash`；无字幕视频还需要可用的内置 `deepseek-asr`（语音输入所需的 DeepSeek 账号或 API Key 已配置） |
 | FFmpeg | 可选。没有会自动托管下载；当前自动下载仅支持 Windows x64，其他平台请手动安装并在设置里填写路径 |
-| 可选：B 站 Cookie | 至少 `SESSDATA`；整段浏览器 Cookie 更可靠。不配置也能总结公开视频 |
+| 可选：B 站 Cookie | 至少 `SESSDATA`（也可以只粘贴 SESSDATA 的值，会自动补名称）；整段浏览器 Cookie 更可靠。不配置也能总结公开视频 |
 
 > 字幕和 `playurl` 的匿名策略会随 B 站调整。当前匿名环境通常拿不到字幕正文，因此实际会走 DeepSeek ASR；登录 Cookie 可能改善字幕与清晰度。
 
@@ -38,7 +38,7 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.1/dsh-bili-recap-0.1.1.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.2/dsh-bili-recap-0.1.2.tgz
    ```
 
 3. 启用插件，打开左侧栏的 **“B站视频设置”** 面板：
@@ -104,7 +104,7 @@ npm install --ignore-scripts
 
 ## “B站视频设置”侧边栏
 
-- **B 站账号（可选）**：首次使用时给出复制 Cookie 的简明步骤；Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
+- **B 站账号（可选）**：首次使用时给出复制 Cookie 的简明步骤；可粘贴请求头里的整段 Cookie，也可以只粘贴 `SESSDATA` 的值（保存时会自动补上 `SESSDATA=`），名称大小写和等号两侧空格会规范化。Cookie 只提交给 Host，经 DSH 凭据服务存为插件自有凭据记录（`dsh-bili-recap/cookie`），不写入 `cordis.patch.yml`、不显示在页面/日志中，也不会发送给 B 站 CDN。可以点“暂不配置”，按公开访问继续；不做扫码登录。过期后重新粘贴。
 - **FFmpeg 运行时**：显示来源（手动 / PATH / 插件托管）、版本、路径。可手动填路径、重新检测。若没有可用 FFmpeg：
   - 在此页或首次使用时自动下载；
   - 下载源是 [gyan.dev 的 FFmpeg release essentials](https://www.gyan.dev/ffmpeg/builds/)（Windows x64，约 119 MB），同时下载 `.sha256` 并在解压前校验；

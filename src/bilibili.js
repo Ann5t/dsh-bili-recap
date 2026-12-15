@@ -73,12 +73,23 @@ function toHttpsUrl(raw) {
  * @returns {string}
  */
 export function cleanCookie(raw) {
-  return String(raw ?? '')
-    .trim()
-    .replace(/^cookie\s*:\s*/i, '')
+  let text = String(raw ?? '').trim()
+  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+    text = text.slice(1, -1).trim()
+  }
+  return text
+    .replace(/^cookie\s*[:：]\s*/i, '')
     .replace(/\r?\n+/g, '; ')
-    .replace(/;\s*;+/g, ';')
-    .trim()
+    .split(';')
+    .map((part) => {
+      const entry = part.trim()
+      if (entry === '') return ''
+      const equals = entry.indexOf('=')
+      if (equals < 0) return entry
+      return `${entry.slice(0, equals).trim()}=${entry.slice(equals + 1).trim()}`
+    })
+    .filter(Boolean)
+    .join('; ')
 }
 
 /**
@@ -86,11 +97,27 @@ export function cleanCookie(raw) {
  * @returns {{ok: true, cookie: string} | {ok: false, error: string}}
  */
 export function validateCookie(raw) {
-  const cookie = cleanCookie(raw)
+  let cookie = cleanCookie(raw)
   if (cookie === '') return { ok: false, error: 'Cookie 不能为空。' }
-  if (!/(?:^|;\s*)SESSDATA=/.test(cookie)) {
-    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请复制 B 站请求头里的整段 Cookie，至少包含 SESSDATA。' }
+  // A common copy is the SESSDATA value alone from the browser's Cookie
+  // table. Accept it and add the cookie name instead of rejecting a value
+  // that the user cannot easily tell apart from a Cookie header.
+  if (!cookie.includes('=')) {
+    const value = cookie.replace(/[\s;]+/g, '')
+    if (value.length < 16 || !/^[A-Za-z0-9%._~+/*-]+$/.test(value)) {
+      return { ok: false, error: '未能识别 Cookie。请粘贴请求头里的整段 Cookie（形如 SESSDATA=...; bili_jct=...），或只粘贴 SESSDATA 的值。' }
+    }
+    cookie = `SESSDATA=${value}`
   }
+  const parts = cookie.split(';').map((part) => part.trim()).filter(Boolean)
+  const sessdataIndex = parts.findIndex((part) => /^sessdata\s*=/i.test(part))
+  if (sessdataIndex < 0) {
+    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请粘贴请求头里的整段 Cookie（形如 SESSDATA=...; bili_jct=...），或只粘贴 SESSDATA 的值。' }
+  }
+  const sessdataValue = parts[sessdataIndex].slice(parts[sessdataIndex].indexOf('=') + 1).trim()
+  if (sessdataValue === '') return { ok: false, error: 'SESSDATA 的值为空。请重新复制 B 站 Cookie。' }
+  parts[sessdataIndex] = `SESSDATA=${sessdataValue}`
+  cookie = parts.join('; ')
   if (cookie.length > 32768) return { ok: false, error: 'Cookie 太长（超过 32 KiB），请只复制请求头里的 Cookie 值。' }
   return { ok: true, cookie }
 }

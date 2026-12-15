@@ -24,6 +24,15 @@ test('cookie helpers accept a pasted Cookie header and require SESSDATA', () => 
   assert.equal(validateCookie('').ok, false)
 })
 
+test('cookie helpers accept a bare SESSDATA value and normalize whitespace/case', () => {
+  const value = 'abcdef0123456789%2C1234567890%2Cabcd'
+  assert.deepEqual(validateCookie(value), { ok: true, cookie: `SESSDATA=${value}` })
+  assert.deepEqual(validateCookie('sessdata = abc ; b = 2'), { ok: true, cookie: 'SESSDATA=abc; b=2' })
+  assert.deepEqual(validateCookie('Cookie：SESSDATA=abc; b=2'), { ok: true, cookie: 'SESSDATA=abc; b=2' })
+  assert.equal(validateCookie('too-short').ok, false)
+  assert.equal(validateCookie('SESSDATA=').ok, false)
+})
+
 test('prefers human Chinese subtitles, then AI Chinese, then English', () => {
   const ordered = orderSubtitleTracks([
     { lan: 'en-US' }, { lan: 'ai-zh' }, { lan: 'zh-CN' }, { lan: 'zh-TW' }, { lan: 'ai-en' },

@@ -23,14 +23,14 @@
 - DSH `^0.3.0-rc.2` (verified on `0.3.0-rc.2`), Node.js ≥ 24 (bundled with DSH).
 - A signed-in DeepSeek account in DSH with `deepseek-flash` available. Videos without subtitles also need the built-in `deepseek-asr` provider to be configured.
 - FFmpeg is optional: the plugin can download a Windows x64 build (~119 MB from gyan.dev, SHA-256 verified). Other platforms should provide FFmpeg on PATH or via the settings page.
-- Optional Bilibili Cookie (`SESSDATA` at minimum; the full browser Cookie is more reliable).
+- Optional Bilibili Cookie (`SESSDATA` at minimum, or paste just the SESSDATA value and the name is added on save; the full browser Cookie is more reliable).
 
 ## Install
 
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.1/dsh-bili-recap-0.1.1.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.1.2/dsh-bili-recap-0.1.2.tgz
 ```
 
 Or install from the repository/local directory with plugin manager / Add plugin. Then open **Bilibili video settings** in the left sidebar to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
@@ -59,7 +59,7 @@ Default data location: `<DSH_HOME>/data/dsh-bili-recap/work/<BV>-p<N>/`.
 
 The sidebar page **Bilibili video settings** contains:
 
-- **Bilibili account (optional)**: short copy-the-Cookie instructions on first use. The Cookie is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
+- **Bilibili account (optional)**: short copy-the-Cookie instructions on first use. Paste the full Cookie header, or just the `SESSDATA` value (the name is added on save); whitespace around `=` and the name's case are normalized. The Cookie is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
 - **FFmpeg runtime**: detected version/path/source; recheck; manual path; managed download with progress. Managed binary path: `<DSH_HOME>/cache/dsh-bili-recap/bin/ffmpeg.exe`.
 - **Output and data**: shows the local data directory.
 
