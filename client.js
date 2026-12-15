@@ -23,13 +23,15 @@ window.__ModuleLoader__.load({
       configured: '已配置',
       notConfigured: '未配置',
       cookieConfiguredDesc: '已配置 B 站 Cookie。插件会用它访问你有权限的内容，已保存的值不会显示在界面上。',
-      cookieGuideIntro: '首次使用可按下列步骤复制 Cookie（只保存在本机 DSH 凭据库）：',
+      cookieGuideIntro: '首次使用按下列步骤获取两个值（只保存在本机 DSH 凭据库）：',
       cookieStep1: '在浏览器打开 bilibili.com 并登录。',
-      cookieStep2: '按 F12 打开开发者工具，切到“网络”（Network），刷新页面，点开任意一个 api.bilibili.com 请求。',
-      cookieStep3: '在“请求标头”（Headers）里找到 Cookie，复制冒号后面的整段值（形如 SESSDATA=...; bili_jct=...）。',
-      cookieStep4: '粘贴到下面并保存。至少需要 SESSDATA；如果只复制了它的值（没有 SESSDATA=），也可以直接粘贴，保存时会自动补上名称。整段 Cookie 最可靠。',
-      cookieFieldLabel: '粘贴 Cookie',
-      cookiePlaceholder: 'SESSDATA=...; bili_jct=...; ...（整段 Cookie）',
+      cookieStep2: '按 F12 打开开发者工具，切到“应用”（Application）→ Cookies → https://www.bilibili.com。',
+      cookieStep3: '找到 SESSDATA 和 bili_jct，分别复制它们的“值”（Value）。',
+      cookieStep4: '把两个值分别粘贴到下面两行：SESSDATA 必填，bili_jct 可选但推荐一起填。只粘贴值本身，不用写名称或分号。',
+      cookieSessdataLabel: 'SESSDATA（必填）',
+      cookieSessdataPlaceholder: '粘贴 SESSDATA 的值',
+      cookieBiliJctLabel: 'bili_jct（可选，推荐）',
+      cookieBiliJctPlaceholder: '粘贴 bili_jct 的值（可以留空）',
       cookieSave: '保存 Cookie',
       cookieReplace: '更换 Cookie',
       cookieCancel: '取消',
@@ -37,7 +39,7 @@ window.__ModuleLoader__.load({
       cookieSkip: '暂不配置，仅使用公开访问',
       cookieSetup: '配置 B 站账号',
       cookieSkipped: '未配置 B 站账号，当前按公开访问处理。',
-      cookieEmptyError: '请先粘贴 Cookie。',
+      cookieEmptyError: '请先填写 SESSDATA 的值。',
       cookieSaved: 'B 站 Cookie 已保存。',
       cookieCleared: 'B 站 Cookie 已清除。',
       cookieClearConfirm: '清除已保存的 B 站 Cookie？清除后将按公开访问处理。',
@@ -90,13 +92,15 @@ window.__ModuleLoader__.load({
       configured: 'Configured',
       notConfigured: 'Not configured',
       cookieConfiguredDesc: 'A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.',
-      cookieGuideIntro: 'First-time setup — copy the Cookie following these steps (it is stored only in the local DSH credential store):',
+      cookieGuideIntro: 'First-time setup — get the two values using these steps (stored only in the local DSH credential store):',
       cookieStep1: 'Open bilibili.com in your browser and sign in.',
-      cookieStep2: 'Press F12 to open DevTools, choose Network, reload the page, and open any api.bilibili.com request.',
-      cookieStep3: 'Under Request Headers find Cookie and copy everything after the colon (for example SESSDATA=...; bili_jct=...).',
-      cookieStep4: 'Paste it below and save. If you copied only the SESSDATA value (without the SESSDATA= name), that also works: the name is added on save. The full Cookie is most reliable.',
-      cookieFieldLabel: 'Paste Cookie',
-      cookiePlaceholder: 'SESSDATA=...; bili_jct=...; ... (the whole Cookie)',
+      cookieStep2: 'Press F12 to open DevTools, then choose Application → Cookies → https://www.bilibili.com.',
+      cookieStep3: 'Find SESSDATA and bili_jct and copy each Value.',
+      cookieStep4: 'Paste the two values into the two fields below. SESSDATA is required; bili_jct is optional but recommended. Paste only the values — no cookie names or semicolons.',
+      cookieSessdataLabel: 'SESSDATA (required)',
+      cookieSessdataPlaceholder: 'Paste the SESSDATA Value',
+      cookieBiliJctLabel: 'bili_jct (optional, recommended)',
+      cookieBiliJctPlaceholder: 'Paste the bili_jct Value (can be left blank)',
       cookieSave: 'Save Cookie',
       cookieReplace: 'Replace Cookie',
       cookieCancel: 'Cancel',
@@ -104,7 +108,7 @@ window.__ModuleLoader__.load({
       cookieSkip: 'Skip for now — public access only',
       cookieSetup: 'Set up Bilibili account',
       cookieSkipped: 'No Bilibili account configured; currently using public access.',
-      cookieEmptyError: 'Paste a Cookie first.',
+      cookieEmptyError: 'Enter the SESSDATA value first.',
       cookieSaved: 'Bilibili Cookie saved.',
       cookieCleared: 'Bilibili Cookie cleared.',
       cookieClearConfirm: 'Clear the saved Bilibili Cookie? Public access will be used afterwards.',
@@ -172,11 +176,11 @@ window.__ModuleLoader__.load({
 .bili-recap-steps{margin:0;padding-left:22px;color:var(--dsw-alias-label-secondary)}
 .bili-recap-steps li{margin:3px 0}
 .bili-recap-label{display:block;font-weight:600;margin:2px 0 0}
+.bili-recap-cookie-field{margin-top:10px}
 .bili-recap-field{display:flex;flex-direction:column;gap:6px}
 .bili-recap-field-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bili-recap-input{box-sizing:border-box;min-width:0;flex:none;width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;resize:vertical}
 .bili-recap-field-row .bili-recap-input{flex:1 1 320px}
-.bili-recap-textarea{min-height:84px}
 .bili-recap-input::placeholder{color:var(--dsw-alias-state-idle-primary)}
 .bili-recap-input:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .bili-recap-kv{margin:0;display:flex;flex-direction:column;gap:4px}
@@ -255,7 +259,8 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState('')
-      const [cookieDraft, setCookieDraft] = useState('')
+      const [sessdataDraft, setSessdataDraft] = useState('')
+      const [biliJctDraft, setBiliJctDraft] = useState('')
       const [showCookieForm, setShowCookieForm] = useState(false)
       const [skipped, setSkipped] = useState(readSkipped)
       const [pathDraft, setPathDraft] = useState('')
@@ -338,14 +343,14 @@ window.__ModuleLoader__.load({
       }
 
       function saveCookie() {
-        const value = cookieDraft.trim()
-        if (value === '') {
+        if (sessdataDraft.trim() === '') {
           setError(tr('cookieEmptyError'))
           return
         }
         run('cookie', async () => {
-          const result = await api('/cookie', { cookie: value })
-          setCookieDraft('')
+          const result = await api('/cookie', { sessdata: sessdataDraft.trim(), biliJct: biliJctDraft.trim() })
+          setSessdataDraft('')
+          setBiliJctDraft('')
           setShowCookieForm(false)
           setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous)
           setNotice(tr('cookieSaved'))
@@ -356,7 +361,8 @@ window.__ModuleLoader__.load({
         if (!window.confirm(tr('cookieClearConfirm'))) return
         run('clear-cookie', async () => {
           const result = await api('/cookie/clear', {})
-          setCookieDraft('')
+          setSessdataDraft('')
+          setBiliJctDraft('')
           setShowCookieForm(false)
           setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous)
           setNotice(tr('cookieCleared'))
@@ -366,7 +372,8 @@ window.__ModuleLoader__.load({
       function skipCookie() {
         setSkipped(true)
         writeSkipped(true)
-        setCookieDraft('')
+        setSessdataDraft('')
+        setBiliJctDraft('')
       }
 
       function setupCookie() {
@@ -456,17 +463,23 @@ window.__ModuleLoader__.load({
               h('li', null, tr('cookieStep3')),
               h('li', null, tr('cookieStep4'))))
           }
-          children.push(h('label', { className: 'bili-recap-label', htmlFor: 'bili-recap-cookie' }, tr('cookieFieldLabel')))
-          children.push(h('textarea', {
-            id: 'bili-recap-cookie', className: 'bili-recap-input bili-recap-textarea', rows: 4,
-            value: cookieDraft, placeholder: tr('cookiePlaceholder'),
-            spellCheck: false, autoComplete: 'off',
-            onChange: (event) => setCookieDraft(event.target.value),
-          }))
+          for (const field of [
+            { id: 'bili-recap-sessdata', label: 'cookieSessdataLabel', placeholder: 'cookieSessdataPlaceholder', value: sessdataDraft, set: setSessdataDraft },
+            { id: 'bili-recap-bili-jct', label: 'cookieBiliJctLabel', placeholder: 'cookieBiliJctPlaceholder', value: biliJctDraft, set: setBiliJctDraft },
+          ]) {
+            children.push(h('div', { className: 'bili-recap-cookie-field' },
+              h('label', { className: 'bili-recap-label', htmlFor: field.id }, tr(field.label)),
+              h('input', {
+                id: field.id, className: 'bili-recap-input', type: 'password',
+                value: field.value, placeholder: tr(field.placeholder),
+                spellCheck: false, autoComplete: 'off',
+                onChange: (event) => field.set(event.target.value),
+              })))
+          }
           children.push(h('div', { className: 'bili-recap-actions' },
             button(tr('cookieSave'), saveCookie, { primary: true }),
             configured
-              ? button(tr('cookieCancel'), () => { setShowCookieForm(false); setCookieDraft('') })
+              ? button(tr('cookieCancel'), () => { setShowCookieForm(false); setSessdataDraft(''); setBiliJctDraft('') })
               : button(tr('cookieSkip'), skipCookie)))
         }
 

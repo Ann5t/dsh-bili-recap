@@ -14,6 +14,7 @@ import { dirname } from 'node:path'
 export const BILI_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 export const BILI_REFERER = 'https://www.bilibili.com/'
+const COOKIE_VALUE_RE = /^[A-Za-z0-9%._~+/*-]+$/
 const API_ORIGIN = 'https://api.bilibili.com'
 const TRUSTED_SUFFIXES = [
   'bilibili.com',
@@ -92,6 +93,38 @@ export function cleanCookie(raw) {
     .join('; ')
 }
 
+/** @param {unknown} raw @param {string} name */
+function cleanCookieField(raw, name) {
+  let value = String(raw ?? '').trim()
+  if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
+    value = value.slice(1, -1).trim()
+  }
+  value = value.replace(new RegExp(`^${name}\\s*=\\s*`, 'i'), '').trim()
+  return value.replace(/;+\s*$/, '').trim()
+}
+
+/**
+ * Build a Cookie header from the two settings-page fields. This is the normal
+ * UI path: users paste plain values rather than a raw Cookie header. Values
+ * may still include their leading `SESSDATA=` / `bili_jct=` by accident.
+ *
+ * @param {{sessdata?: unknown, biliJct?: unknown}} input
+ */
+export function cookieFromFields(input) {
+  const sessdata = cleanCookieField(input?.sessdata, 'SESSDATA')
+  const biliJct = cleanCookieField(input?.biliJct, 'bili_jct')
+  if (sessdata === '') {
+    return { ok: false, error: '请填写 SESSDATA 的值（在第一行粘贴 Cookie 里的 Value，不需要写 SESSDATA=）。' }
+  }
+  if (sessdata.length < 16 || !COOKIE_VALUE_RE.test(sessdata)) {
+    return { ok: false, error: 'SESSDATA 的值格式不对。请只粘贴值本身，不要带空格、分号或整段 Cookie。' }
+  }
+  if (biliJct !== '' && (biliJct.length < 8 || !COOKIE_VALUE_RE.test(biliJct))) {
+    return { ok: false, error: 'bili_jct 的值格式不对。请只粘贴值本身（不需要写 bili_jct= 或分号）；不用它时可以留空。' }
+  }
+  return validateCookie(`SESSDATA=${sessdata}${biliJct === '' ? '' : `; bili_jct=${biliJct}`}`)
+}
+
 /**
  * @param {unknown} raw
  * @returns {{ok: true, cookie: string} | {ok: false, error: string}}
@@ -104,7 +137,7 @@ export function validateCookie(raw) {
   // that the user cannot easily tell apart from a Cookie header.
   if (!cookie.includes('=')) {
     const value = cookie.replace(/[\s;]+/g, '')
-    if (value.length < 16 || !/^[A-Za-z0-9%._~+/*-]+$/.test(value)) {
+    if (value.length < 16 || !COOKIE_VALUE_RE.test(value)) {
       return { ok: false, error: '未能识别 Cookie。请粘贴请求头里的整段 Cookie（形如 SESSDATA=...; bili_jct=...），或只粘贴 SESSDATA 的值。' }
     }
     cookie = `SESSDATA=${value}`

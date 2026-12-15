@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BiliClient, cleanCookie, orderSubtitleTracks, subtitleBodyToSegments, validateCookie } from '../src/bilibili.js'
+import { BiliClient, cleanCookie, cookieFromFields, orderSubtitleTracks, subtitleBodyToSegments, validateCookie } from '../src/bilibili.js'
 
 const BV = 'BV1GJ411x7h7'
 const sampleView = {
@@ -31,6 +31,21 @@ test('cookie helpers accept a bare SESSDATA value and normalize whitespace/case'
   assert.deepEqual(validateCookie('Cookie：SESSDATA=abc; b=2'), { ok: true, cookie: 'SESSDATA=abc; b=2' })
   assert.equal(validateCookie('too-short').ok, false)
   assert.equal(validateCookie('SESSDATA=').ok, false)
+})
+
+test('two-field cookie input builds a normalized Cookie header', () => {
+  const sessdata = 'abcdef0123456789%2C1234567890%2Cabcd'
+  const biliJct = 'abcdef0123456789abcdef0123456789'
+  assert.deepEqual(cookieFromFields({ sessdata, biliJct }), {
+    ok: true, cookie: `SESSDATA=${sessdata}; bili_jct=${biliJct}`,
+  })
+  assert.deepEqual(cookieFromFields({ sessdata: `SESSDATA = ${sessdata}`, biliJct: `bili_jct=${biliJct};` }), {
+    ok: true, cookie: `SESSDATA=${sessdata}; bili_jct=${biliJct}`,
+  })
+  assert.deepEqual(cookieFromFields({ sessdata }), { ok: true, cookie: `SESSDATA=${sessdata}` })
+  assert.equal(cookieFromFields({}).ok, false)
+  assert.equal(cookieFromFields({ sessdata: 'short', biliJct }).ok, false)
+  assert.equal(cookieFromFields({ sessdata, biliJct: 'bad value' }).ok, false)
 })
 
 test('prefers human Chinese subtitles, then AI Chinese, then English', () => {

@@ -248,7 +248,7 @@ export class FfmpegRuntime {
     this._setState({ status: 'downloading', source: 'managed', error: null, progress: { received: 0, total: null }, checkedAt: new Date().toISOString() })
     try {
       const response = await this.fetchImpl(this.download.url, {
-        headers: { 'User-Agent': 'dsh-bili-recap/0.1.2 (+https://github.com/Ann5t/dsh-bili-recap)' },
+        headers: { 'User-Agent': 'dsh-bili-recap/0.1.3 (+https://github.com/Ann5t/dsh-bili-recap)' },
         redirect: 'follow',
       })
       if (!response.ok || response.body === null) throw new Error(`下载 FFmpeg 失败：HTTP ${response.status}`)
@@ -275,7 +275,7 @@ export class FfmpegRuntime {
       }
 
       const checksumResponse = await this.fetchImpl(this.download.checksumUrl, {
-        headers: { 'User-Agent': 'dsh-bili-recap/0.1.2' },
+        headers: { 'User-Agent': 'dsh-bili-recap/0.1.3' },
       })
       if (!checksumResponse.ok) throw new Error(`下载 FFmpeg 校验值失败：HTTP ${checksumResponse.status}`)
       const checksumText = await checksumResponse.text()

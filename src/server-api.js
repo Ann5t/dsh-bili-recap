@@ -5,7 +5,7 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
-import { validateCookie } from './bilibili.js'
+import { cookieFromFields, validateCookie } from './bilibili.js'
 
 export const COOKIE_RECORD_KEY = 'dsh-bili-recap/cookie'
 
@@ -58,7 +58,9 @@ export function registerWebApi(ctx, { ffmpeg, settings, version, dataDir }) {
     route('/api/bili-recap/cookie', ['POST'], async (request) => {
       try {
         const input = await readObject(request)
-        const result = validateCookie(input.cookie)
+        const result = ('sessdata' in input || 'biliJct' in input)
+          ? cookieFromFields(input)
+          : validateCookie(input.cookie)
         if (!result.ok) return json({ ok: false, error: result.error }, 400)
         await credentials.modifyRecord(COOKIE_RECORD_KEY, async () => ({
           kind: 'grant',
