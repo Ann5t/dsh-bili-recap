@@ -1,0 +1,572 @@
+/**
+ * Bilibili metadata, subtitle, and play-info client.
+ *
+ * This file has no DSH imports, which keeps the parsing and API logic easy to
+ * test with Node's built-in test runner. All outbound requests pass through
+ * one PoliteQueue: one at a time, with a configurable quiet interval.
+ */
+
+import { extractBilibiliReference, parseBilibiliVideoUrl } from './url.js'
+import { PoliteQueue, sleep } from './polite.js'
+import { mkdir, open } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+export const BILI_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+export const BILI_REFERER = 'https://www.bilibili.com/'
+const API_ORIGIN = 'https://api.bilibili.com'
+const TRUSTED_SUFFIXES = [
+  'bilibili.com',
+  'b23.tv',
+  'bili2233.cn',
+  'hdslb.com',
+  'bilivideo.com',
+  'bilivideo.cn',
+  'biliapi.net',
+]
+
+const RISK_API_CODES = new Set([-352, -412, -799])
+const RISK_HTTP = new Set([412, 429])
+const RETRYABLE_API_CODES = new Set([-509])
+const RETRYABLE_HTTP = new Set([408, 425, 500, 502, 503, 504])
+
+export class BiliApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {{code?: number, status?: number, path?: string}} [info]
+   */
+  constructor(message, info = {}) {
+    super(message)
+    this.name = 'BiliApiError'
+    this.code = info.code
+    this.status = info.status
+    this.path = info.path
+  }
+}
+
+export class BiliInputError extends Error {
+  constructor(message) {
+    super(message)
+    this.name = 'BiliInputError'
+  }
+}
+
+/** @param {string} host */
+function isTrustedHost(host) {
+  const normalized = host.toLowerCase()
+  return TRUSTED_SUFFIXES.some((suffix) => normalized === suffix || normalized.endsWith(`.${suffix}`))
+}
+
+/** @param {string} raw */
+function toHttpsUrl(raw) {
+  const value = String(raw ?? '').trim()
+  if (value === '') return ''
+  if (value.startsWith('//')) return `https:${value}`
+  return value
+}
+
+/**
+ * Clean a pasted browser Cookie header. The stored record is a full Cookie
+ * string; the service's own cookie record is never logged or sent elsewhere.
+ *
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function cleanCookie(raw) {
+  return String(raw ?? '')
+    .trim()
+    .replace(/^cookie\s*:\s*/i, '')
+    .replace(/\r?\n+/g, '; ')
+    .replace(/;\s*;+/g, ';')
+    .trim()
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {{ok: true, cookie: string} | {ok: false, error: string}}
+ */
+export function validateCookie(raw) {
+  const cookie = cleanCookie(raw)
+  if (cookie === '') return { ok: false, error: 'Cookie 不能为空。' }
+  if (!/(?:^|;\s*)SESSDATA=/.test(cookie)) {
+    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请复制 B 站请求头里的整段 Cookie，至少包含 SESSDATA。' }
+  }
+  if (cookie.length > 32768) return { ok: false, error: 'Cookie 太长（超过 32 KiB），请只复制请求头里的 Cookie 值。' }
+  return { ok: true, cookie }
+}
+
+/** @param {string} text */
+export function textFromMessageContent(content) {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((block) => (block && typeof block === 'object' && block.type === 'text' ? String(block.text ?? '') : ''))
+    .join('\n')
+}
+
+/**
+ * @param {string} url
+ * @returns {string}
+ */
+function normalizedSubtitleUrl(url) {
+  return toHttpsUrl(url)
+}
+
+/**
+ * Pick the most useful subtitle track. Human Chinese first, then AI Chinese,
+ * then human English, then AI English, then anything else.
+ *
+ * @param {any[]} subtitles
+ */
+export function orderSubtitleTracks(subtitles) {
+  const score = (track) => {
+    const lan = String(track?.lan ?? '').toLowerCase()
+    let value = 10
+    if (['zh-cn', 'zh-hans', 'zh', 'zh-sg'].includes(lan)) value = 100
+    else if (['zh-tw', 'zh-hant', 'zh-hk', 'zh-mo'].includes(lan)) value = 85
+    else if (lan === 'ai-zh' || lan.startsWith('ai-zh-')) value = 75
+    else if (lan.startsWith('en') && !lan.startsWith('ai-')) value = 65
+    else if (lan.startsWith('ai-en')) value = 55
+    if ((track?.type === 0) && value < 100) value += 1
+    if (track?.is_lock === true) value -= 4
+    return value
+  }
+  return [...subtitles].sort((a, b) => score(b) - score(a))
+}
+
+/**
+ * @param {any[]} body
+ */
+export function subtitleBodyToSegments(body) {
+  if (!Array.isArray(body)) return []
+  const segments = []
+  for (const item of body) {
+    if (!item || typeof item !== 'object') continue
+    const text = String(item.content ?? '').trim()
+    const start = Number(item.from)
+    const end = Number(item.to)
+    if (text === '' || !Number.isFinite(start) || !Number.isFinite(end)) continue
+    segments.push({
+      start: Math.max(0, start),
+      end: Math.max(start, end),
+      text,
+    })
+  }
+  segments.sort((a, b) => a.start - b.start)
+  return segments
+}
+
+/**
+ * @param {number} attempt zero-based retry number
+ * @param {string | null} retryAfter
+ */
+function retryDelay(attempt, retryAfter) {
+  if (retryAfter !== null && retryAfter !== undefined) {
+    const seconds = Number(retryAfter)
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 60_000)
+    const date = Date.parse(retryAfter)
+    if (Number.isFinite(date)) return Math.max(0, Math.min(date - Date.now(), 60_000))
+  }
+  return Math.min(60_000, 2500 * (2 ** attempt))
+}
+
+export class BiliClient {
+  /**
+   * @param {{getCookie?: () => Promise<string | undefined | null>, minIntervalMs?: number,
+   *   maxRetries?: number, fetchImpl?: typeof fetch}} [options]
+   */
+  constructor({ getCookie = async () => undefined, minIntervalMs = 1500, maxRetries = 2, fetchImpl = globalThis.fetch } = {}) {
+    this.getCookie = getCookie
+    this.maxRetries = maxRetries
+    this.fetchImpl = fetchImpl
+    this.queue = new PoliteQueue({ minIntervalMs })
+    this.cooldownUntil = 0
+  }
+
+  /**
+   * @param {string} url
+   * @param {{auth?: boolean}} [options]
+   */
+  async _headers(url, { auth = true } = {}) {
+    const host = new URL(url).hostname.toLowerCase()
+    if (!isTrustedHost(host)) throw new BiliInputError(`拒绝访问非 B 站域名：${host}`)
+    const headers = {
+      'User-Agent': BILI_UA,
+      Referer: BILI_REFERER,
+      Origin: 'https://www.bilibili.com',
+      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+      Accept: 'application/json, text/plain, */*',
+    }
+    // SESSDATA only ever goes to the API host. Media and subtitle CDN URLs
+    // are signed by the API response; credentials must not travel to them.
+    if (auth && host === 'api.bilibili.com') {
+      let cookie = ''
+      try {
+        cookie = cleanCookie(await this.getCookie())
+      } catch {
+        cookie = ''
+      }
+      if (cookie !== '') headers.Cookie = cookie
+    }
+    return headers
+  }
+
+  /**
+   * One queued HTTP request. Returns a Buffer so callers can decide whether
+   * the body is JSON, text, or binary.
+   *
+   * @param {string} url
+   * @param {{auth?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
+   */
+  async _request(url, options = {}) {
+    const { auth = true, method = 'GET', redirect = 'follow', extraHeaders, signal } = /** @type {any} */ (options)
+    const remaining = this.cooldownUntil - Date.now()
+    if (remaining > 0) throw new BiliApiError(`B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`)
+    const headers = await this._headers(url, { auth })
+    if (extraHeaders) Object.assign(headers, extraHeaders)
+    return this.queue.run(async () => {
+      const response = await this.fetchImpl(url, { method, headers, redirect, signal })
+      const body = Buffer.from(await response.arrayBuffer())
+      return { status: response.status, headers: response.headers, body }
+    }, signal)
+  }
+
+  /**
+   * @param {string} path
+   * @param {Record<string, string | number>} params
+   * @param {{signal?: AbortSignal, auth?: boolean}} [options]
+   */
+  async _getJson(path, params = {}, { signal, auth = true } = {}) {
+    const url = new URL(path, API_ORIGIN)
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value))
+    let lastFailure
+    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+      signal?.throwIfAborted?.()
+      let response
+      try {
+        response = await this._request(url.href, { auth, signal })
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason ?? error
+        if (error?.name === 'BiliInputError' || this.cooldownUntil > Date.now()) throw error
+        lastFailure = error
+        if (attempt >= this.maxRetries) break
+        await sleep(retryDelay(attempt, null), signal)
+        continue
+      }
+      let payload
+      try {
+        payload = JSON.parse(response.body.toString('utf8'))
+      } catch {
+        payload = null
+      }
+      const code = payload && typeof payload === 'object' ? payload.code : undefined
+      if (response.status >= 200 && response.status < 300 && payload && code === 0) return payload.data
+      const message =
+        (payload && typeof payload.message === 'string' && payload.message.trim()) ||
+        `HTTP ${response.status}`
+      if (RISK_HTTP.has(response.status) || RISK_API_CODES.has(Number(code))) {
+        const waitMs = Math.max(60_000, retryDelay(0, response.headers.get('retry-after')))
+        this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + waitMs)
+        throw new BiliApiError(
+          `B 站接口限流/风控（code ${code ?? '未知'}）：${message}。插件已暂停后续 B 站请求约 ${Math.ceil(waitMs / 1000)} 秒，请稍候再试，不要连续重试。`,
+          { code: Number.isFinite(Number(code)) ? Number(code) : undefined, status: response.status, path },
+        )
+      }
+      const retryable = RETRYABLE_HTTP.has(response.status) || RETRYABLE_API_CODES.has(Number(code))
+      if (retryable && attempt < this.maxRetries) {
+        await sleep(retryDelay(attempt, response.headers.get('retry-after')), signal)
+        continue
+      }
+      let friendly = `B 站接口返回错误（${path}，code ${code ?? '未知'}）：${message}`
+      if (code === -101) {
+        friendly += '。B 站账号未登录，可能需要在“B站视频设置”中重新粘贴 Cookie。'
+      }
+      throw new BiliApiError(friendly, { code: Number.isFinite(Number(code)) ? Number(code) : undefined, status: response.status, path })
+    }
+    if (lastFailure) throw lastFailure
+    throw new BiliApiError(`B 站接口请求失败：${path}`)
+  }
+
+  /**
+   * Follow b23.tv redirects to a Bilibili video URL.
+   *
+   * @param {string} shortUrl
+   * @param {AbortSignal=} signal
+   */
+  async resolveShortLink(shortUrl, signal) {
+    let current = toHttpsUrl(shortUrl)
+    for (let hop = 0; hop < 6; hop += 1) {
+      const response = await this._request(current, { auth: false, redirect: 'manual', signal })
+      const location = response.headers.get('location')
+      if ([301, 302, 303, 307, 308].includes(response.status) && location) {
+        current = new URL(location, current).href
+        continue
+      }
+      break
+    }
+    // A non-redirect 200 (for example b23.tv's JSON "-404") is invalid; do not
+    // mine arbitrary page text for a link.
+    const direct = parseBilibiliVideoUrl(current)
+    if (direct === null) {
+      throw new BiliInputError('这个 b23 短链没有指向受支持的 B 站普通视频投稿（可能是番剧、专栏或已失效链接）。')
+    }
+    return { url: current, ref: direct }
+  }
+
+  /**
+   * Resolve any supported user input (URL, share blob, BV/av id) to a video
+   * view and one concrete page.
+   *
+   * @param {string} input
+   * @param {AbortSignal=} signal
+   */
+  async resolveVideo(input, signal) {
+    let ref = extractBilibiliReference(input)
+    if (ref === null) throw new BiliInputError('没有找到 B 站视频链接。请发送一个 bilibili.com/video/BV… 或 b23.tv 链接。')
+    if (ref.kind === 'short') {
+      const resolved = await this.resolveShortLink(ref.url, signal)
+      ref = resolved.ref
+    }
+    if (ref.pageInvalid === true) throw new BiliInputError('分 P 参数 p 无效，请使用正整数（例如 ?p=2）。')
+    const view = await this.getView(ref, signal)
+    if (view && typeof view.redirect_url === 'string' && view.redirect_url !== '') {
+      throw new BiliInputError('这个链接指向番剧/影视等非普通投稿内容，v0.1 暂不支持。')
+    }
+    if (view?.premiere !== null && view?.premiere !== undefined) {
+      throw new BiliInputError('这是首映/预约类内容，v0.1 暂不支持。')
+    }
+    if (Number.isFinite(Number(view?.state)) && Number(view.state) < 0) {
+      throw new BiliInputError(`这个视频当前不可访问（B 站状态 ${view.state}）。`)
+    }
+    if (view?.rights?.is_stein_gate === 1) {
+      throw new BiliInputError('这是互动视频，v0.1 暂不作线性总结。')
+    }
+    if ((view?.is_upower_exclusive === true || view?.is_upower_exclusive_with_qa === true) && view?.is_upower_play !== true) {
+      throw new BiliInputError('这是充电专属视频，当前账号没有观看整片的权限。请在“B站视频设置”中配置有权限的 B 站 Cookie 后再试；不会拿试看片段冒充完整视频。')
+    }
+    const bvid = String(view?.bvid ?? ref.bvid ?? '')
+    if (!/^BV[0-9A-Za-z]{10}$/.test(bvid)) throw new BiliInputError('B 站接口没有返回有效的 BV 号。')
+
+    const pages = Array.isArray(view.pages) && view.pages.length > 0 ? view.pages : null
+    const pageNo = ref.page ?? 1
+    if (pages !== null) {
+      if (!Number.isInteger(pageNo) || pageNo < 1 || pageNo > pages.length) {
+        throw new BiliInputError(`视频只有 ${pages.length} 个分 P，找不到第 ${pageNo} P。`)
+      }
+    } else if (pageNo !== 1) {
+      throw new BiliInputError('这个视频没有分 P 信息，无法选择指定的分 P。')
+    }
+    const page = pages === null
+      ? { cid: view.cid, duration: view.duration, part: view.title, page: 1 }
+      : pages.find((item) => Number(item.page) === pageNo) ?? pages[pageNo - 1]
+    if (!Number.isFinite(Number(page?.cid))) throw new BiliInputError('B 站接口没有返回有效的 cid，视频可能不可访问。')
+    const duration = Number(page.duration ?? view.duration ?? 0)
+    if (!(duration > 0)) throw new BiliInputError('视频时长无效，无法处理。')
+
+    const title = String(view.title ?? '').trim() || bvid
+    const pageTitle = String(page.part ?? '').trim() || title
+    const pageCount = pages?.length ?? 1
+    return {
+      bvid,
+      aid: view.aid,
+      cid: Number(page.cid),
+      page: pageNo,
+      pageCount,
+      title,
+      pageTitle,
+      owner: String(view.owner?.name ?? ''),
+      ownerMid: view.owner?.mid,
+      duration,
+      description: String(view.desc ?? '').slice(0, 1000),
+      cover: typeof view.pic === 'string' ? toHttpsUrl(view.pic) : undefined,
+      watchUrl: `https://www.bilibili.com/video/${bvid}${pageNo > 1 ? `?p=${pageNo}` : ''}`,
+      timeLinkTemplate: `https://www.bilibili.com/video/${bvid}?p=${pageNo}&t={seconds}`,
+      raw: view,
+    }
+  }
+
+  /** @param {{bvid?: string, aid?: number}} ref @param {AbortSignal=} signal */
+  async getView(ref, signal) {
+    const params = ref.bvid ? { bvid: ref.bvid } : { aid: ref.aid }
+    const view = await this._getJson('/x/web-interface/view', params, { signal })
+    if (!view || typeof view !== 'object') throw new BiliApiError('B 站没有返回视频信息。')
+    return view
+  }
+
+  /**
+   * Fetch player metadata (subtitle list lives there) for one page.
+   *
+   * @param {string} bvid
+   * @param {number} cid
+   * @param {AbortSignal=} signal
+   */
+  async getPlayer(bvid, cid, signal) {
+    let firstError
+    for (const path of ['/x/player/wbi/v2', '/x/player/v2']) {
+      try {
+        const player = await this._getJson(path, { bvid, cid }, { signal })
+        if (player && typeof player === 'object') return { player, error: undefined }
+      } catch (error) {
+        firstError ??= error
+        if (signal?.aborted) throw signal.reason ?? error
+      }
+    }
+    return { player: null, error: firstError }
+  }
+
+  /**
+   * Try every available subtitle track in preference order. A missing or
+   * locked track is not fatal; the caller falls back to DeepSeek ASR.
+   *
+   * @param {string} bvid
+   * @param {number} cid
+   * @param {AbortSignal=} signal
+   */
+  async getSubtitles(bvid, cid, signal) {
+    const { player, error } = await this.getPlayer(bvid, cid, signal)
+    if (player === null) {
+      return { status: 'error', language: null, languageLabel: null, segments: null,
+        warning: `字幕列表不可用，已转用 ASR：${error?.message ?? '未知错误'}` }
+    }
+    const tracks = Array.isArray(player?.subtitle?.subtitles) ? player.subtitle.subtitles : []
+    if (tracks.length === 0) {
+      return { status: 'none', language: null, languageLabel: null, segments: null,
+        warning: 'B 站没有返回可用的字幕（未登录时常见），已转用 DeepSeek ASR。' }
+    }
+    const attempts = []
+    for (const track of orderSubtitleTracks(tracks)) {
+      const subtitleUrl = normalizedSubtitleUrl(track?.subtitle_url)
+      if (subtitleUrl === '') continue
+      try {
+        const response = await this._request(subtitleUrl, { auth: false, signal })
+        if (response.status < 200 || response.status >= 300) throw new Error(`HTTP ${response.status}`)
+        const json = JSON.parse(response.body.toString('utf8'))
+        const segments = subtitleBodyToSegments(json?.body)
+        if (segments.length === 0) {
+          attempts.push(`${track.lan_doc || track.lan || '字幕'}为空`)
+          continue
+        }
+        return {
+          status: 'ok',
+          language: String(track.lan ?? ''),
+          languageLabel: String(track.lan_doc ?? track.lan ?? ''),
+          segments,
+          warning: undefined,
+        }
+      } catch (error2) {
+        attempts.push(`${track.lan_doc || track.lan || '字幕'}：${error2?.message ?? error2}`)
+      }
+    }
+    return { status: 'error', language: null, languageLabel: null, segments: null,
+      warning: `字幕轨道无法读取（${attempts.join('；')}），已转用 DeepSeek ASR。` }
+  }
+
+  /**
+   * Fetch a playable DASH stream for one page. Audio and video are chosen for
+   * speech recognition and still-frame capture, not for downloading a movie.
+   *
+   * @param {string} bvid
+   * @param {number} cid
+   * @param {AbortSignal=} signal
+   */
+  async getPlayInfo(bvid, cid, signal) {
+    const data = await this._getJson('/x/player/playurl', {
+      bvid,
+      cid,
+      qn: 80,
+      fnval: 4048,
+      fnver: 0,
+      fourk: 1,
+      try_look: 1,
+      platform: 'pc',
+    }, { signal })
+    const dash = data?.dash
+    if (dash && typeof dash === 'object') {
+      const audioList = Array.isArray(dash.audio) ? dash.audio : []
+      const videoList = Array.isArray(dash.video) ? dash.video : []
+      const playableAudio = audioList.filter((item) => pickUrl(item) !== '')
+      const aacAudio = playableAudio.filter((item) =>
+        /^audio\/mp4/i.test(String(item.mimeType ?? '')) && /^mp4a\./i.test(String(item.codecs ?? '')))
+      const audio = [...(aacAudio.length > 0 ? aacAudio : playableAudio)]
+        .sort((a, b) => (Number(a.bandwidth) || 0) - (Number(b.bandwidth) || 0))[0]
+      const videoPool = videoList.filter((item) => pickUrl(item) !== '')
+      const avc = videoPool.filter((item) => Number(item.codecid) === 7 || /(?:^|[.\s])avc1/i.test(String(item.codecs ?? '')))
+      const preferred = avc.length > 0 ? avc : videoPool
+      const under1080 = preferred.filter((item) => !Number(item.height) || Number(item.height) <= 1080)
+      const chosenPool = under1080.length > 0 ? under1080 : preferred
+      const video = [...chosenPool].sort((a, b) => {
+        const byHeight = (Number(b.height) || 0) - (Number(a.height) || 0)
+        return byHeight !== 0 ? byHeight : (Number(b.bandwidth) || 0) - (Number(a.bandwidth) || 0)
+      })[0]
+      if (!audio && !video) throw new BiliApiError('这个视频没有可用的音视频流（可能需要登录、会员权限，或视频不可访问）。')
+      return {
+        audioUrl: audio ? pickUrl(audio) : '',
+        audioCodecs: String(audio?.codecs ?? ''),
+        audioBandwidth: Number(audio?.bandwidth) || 0,
+        videoUrl: video ? pickUrl(video) : '',
+        videoCodecs: String(video?.codecs ?? ''),
+        videoWidth: Number(video?.width) || 0,
+        videoHeight: Number(video?.height) || 0,
+        videoBandwidth: Number(video?.bandwidth) || 0,
+        muxed: false,
+      }
+    }
+    const durl = Array.isArray(data?.durl) ? data.durl.find((item) => pickUrl(item) !== '') : undefined
+    if (durl) {
+      const url = pickUrl(durl)
+      return { audioUrl: '', audioCodecs: '', audioBandwidth: 0, videoUrl: url, videoCodecs: '', videoWidth: 0, videoHeight: 0, videoBandwidth: 0, muxed: true }
+    }
+    throw new BiliApiError('这个视频没有可用的播放流（可能需要登录、会员权限，或视频不可访问）。')
+  }
+
+  /**
+   * Download a Bilibili CDN resource into a local file, staying in the same
+   * rate-limited queue as the JSON calls. The audio files used by ASR are
+   * typically only a few to tens of MiB; the cap is just a runaway guard.
+   *
+   * @param {string} url
+   * @param {string} destination
+   * @param {{signal?: AbortSignal, maxBytes?: number, onProgress?: (received: number, total: number | null) => void}} [options]
+   */
+  async downloadToFile(url, destination, { signal, maxBytes = 1024 * 1024 * 1024, onProgress } = {}) {
+    await mkdir(dirname(destination), { recursive: true })
+    return this.queue.run(async () => {
+      // CDN URLs are signed by the API; never attach the account Cookie here.
+      const headers = await this._headers(url, { auth: false })
+      const response = await this.fetchImpl(url, { headers, redirect: 'follow', signal })
+      if (!response.ok || response.body === null) {
+        throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
+      }
+      const headerLength = Number(response.headers.get('content-length'))
+      const total = Number.isFinite(headerLength) && headerLength >= 0 ? headerLength : null
+      if (total !== null && total > maxBytes) throw new BiliApiError(`媒体文件过大（${total} 字节），已停止下载。`)
+      const handle = await open(destination, 'w')
+      let received = 0
+      try {
+        const reader = response.body.getReader()
+        while (true) {
+          signal?.throwIfAborted?.()
+          const { done, value } = await reader.read()
+          if (done) break
+          if (value === undefined) continue
+          received += value.byteLength
+          if (received > maxBytes) {
+            try { await reader.cancel() } catch { /* ignore */ }
+            throw new BiliApiError(`媒体文件超过 ${maxBytes} 字节的安全上限，已停止下载。`)
+          }
+          await handle.write(value)
+          onProgress?.(received, total)
+        }
+      } finally {
+        await handle.close()
+      }
+      return { bytes: received, total }
+    }, signal)
+  }
+}
+
+/** @param {any} stream */
+function pickUrl(stream) {
+  const value = stream?.baseUrl ?? stream?.base_url ?? stream?.url ?? ''
+  return typeof value === 'string' ? value : ''
+}

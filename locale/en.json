@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bili Recap",
+    "description": "Send a Bilibili video link in chat to get a timestamped, image-rich recap automatically: subtitles are tried first and the built-in DeepSeek ASR is the fallback; a child agent captures only frames worth checking or showing, verifies them with deepseek-flash, and writes the summary. It reuses the current DeepSeek account, optionally uses a Bilibili Cookie for content your account can access, and can find or download FFmpeg. Artifacts include summary.md, images/, and a single-file summary.html. Supports ordinary Bilibili video posts only."
+  }
+}

@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { extractBilibiliReference, formatTime, parseTimestamp, timeSlug } from '../src/url.js'
+
+test('extracts a Bilibili video URL with page and strips trailing Chinese punctuation', () => {
+  assert.deepEqual(
+    extractBilibiliReference('看看这个 https://www.bilibili.com/video/BV1GJ411x7h7/?p=2&spm_id_from=333。'),
+    { kind: 'video', bvid: 'BV1GJ411x7h7', page: 2 },
+  )
+})
+
+test('supports m.bilibili.com, protocol-relative URLs, av ids, bare ids and b23 short links', () => {
+  assert.deepEqual(extractBilibiliReference('https://m.bilibili.com/video/BV1GJ411x7h7'), { kind: 'video', bvid: 'BV1GJ411x7h7' })
+  assert.deepEqual(extractBilibiliReference('//www.bilibili.com/video/BV1GJ411x7h7'), { kind: 'video', bvid: 'BV1GJ411x7h7' })
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/av80433022'), { kind: 'video', aid: 80433022 })
+  assert.equal(extractBilibiliReference('BV1GJ411x7h7').kind, 'video')
+  assert.deepEqual(extractBilibiliReference('https://b23.tv/BmGrD3M'), { kind: 'short', url: 'https://b23.tv/BmGrD3M' })
+})
+
+test('ignores non-Bilibili links and flags invalid p instead of silently using page 1', () => {
+  assert.equal(extractBilibiliReference('https://www.youtube.com/watch?v=abc'), null)
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=0'), { kind: 'video', bvid: 'BV1GJ411x7h7', pageInvalid: true })
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=abc'), { kind: 'video', bvid: 'BV1GJ411x7h7', pageInvalid: true })
+})
+
+test('formats and parses timestamps', () => {
+  assert.equal(formatTime(0), '00:00')
+  assert.equal(formatTime(754), '12:34')
+  assert.equal(formatTime(3723), '1:02:03')
+  assert.equal(parseTimestamp('12:34'), 754)
+  assert.equal(parseTimestamp('1:02:03'), 3723)
+  assert.equal(parseTimestamp('125'), 125)
+  assert.equal(parseTimestamp('12:60'), null)
+  assert.equal(parseTimestamp(-1), null)
+  assert.equal(timeSlug(75), '01m15s')
+})

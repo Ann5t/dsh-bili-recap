@@ -1,0 +1,67 @@
+{
+  "name": "dsh-bili-recap",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness plugin that turns a Bilibili video link into a timestamped, image-rich recap.",
+  "license": "MIT",
+  "author": "Ann5t",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "GLOSSARY.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "marked": "^18.4.2"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check index.js && node --check client.js && node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ann5t/dsh-bili-recap.git"
+  },
+  "homepage": "https://github.com/Ann5t/dsh-bili-recap#readme",
+  "bugs": {
+    "url": "https://github.com/Ann5t/dsh-bili-recap/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "bilibili",
+    "video-summary",
+    "deepseek-asr"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
