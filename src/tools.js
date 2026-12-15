@@ -1,3 +1,4 @@
+import {sessionTools,begin,prepared,finish} from './session.js'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
@@ -17,7 +18,7 @@ const jsonRender = (_args, value) => [{ type: 'text', text: JSON.stringify(value
  * @param {{engine: import('./engine.js').RecapEngine, store: import('./work-store.js').WorkStore}} options
  */
 export function registerTools(ctx, { engine, store }) {
-  const disposers = []
+  const disposers = sessionTools(ctx,engine,store)
   const keep = (disposer) => { if (typeof disposer === 'function') disposers.push(disposer) }
 
   keep(ctx.tools.register({
@@ -33,7 +34,10 @@ export function registerTools(ctx, { engine, store }) {
     },
     output: { schema: { type: 'object' }, render: jsonRender },
     async execute(args, exec) {
-      return engine.prepare(requiredString(args, 'url'), { signal: exec?.signal })
+      begin(exec)
+      const result=await engine.prepare(requiredString(args, 'url'), { signal: exec?.signal })
+      prepared(exec,result)
+      return result
     },
   }))
 
@@ -74,6 +78,8 @@ export function registerTools(ctx, { engine, store }) {
           items: {
             type: 'object',
             properties: {
+              height:{type:'integer',enum:[480,720,1080]},
+              crop:{type:'array',items:{type:'number'},description:'归一化 [x,y,宽,高]'},
               at: { type: 'string', description: '时间点，可用秒数（如 "125"）或 mm:ss（如 "02:05"）。' },
               reason: { type: 'string', description: '抽这一帧的用途：要核验什么，或为何值得展示。' },
             },
@@ -135,6 +141,13 @@ export function registerTools(ctx, { engine, store }) {
       type: 'object',
       properties: {
         workId: { type: 'string', description: 'bili_recap_prepare 返回的 workId。' },
+        analysis:{type:'object',properties:{
+          mode:{type:'string',enum:['all','L1','L2','L3','L4','L5']},
+          L1:{type:'string'},L2:{type:'string'}, draft:{type:'boolean'},
+          chapters:{type:'array',items:{type:'object',properties:{
+            at:{type:'number'},title:{type:'string'},brief:{type:'string'},detail:{type:'string'},evidence:{type:'array',items:{type:'string'}}
+          },required:['at','title','brief']}}
+        }},
         markdown: { type: 'string', description: '摘要正文（中文 Markdown；导出工具会自动加视频标题、原视频链接、UP 主、时长与来源）。' },
       },
       required: ['workId', 'markdown'],
@@ -142,7 +155,8 @@ export function registerTools(ctx, { engine, store }) {
     },
     output: { schema: { type: 'object' }, render: jsonRender },
     async execute(args, exec) {
-      return engine.saveSummary(requiredString(args, 'workId'), requiredString(args, 'markdown'), { signal: exec?.signal })
+      await finish(exec,store,args.workId)
+      return engine.saveSummary(requiredString(args, 'workId'), requiredString(args, 'markdown'), { analysis:args.analysis, signal: exec?.signal })
     },
   }))
 

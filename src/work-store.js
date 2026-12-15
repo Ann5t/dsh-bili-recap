@@ -67,7 +67,8 @@ export class WorkStore {
   /** @param {string} workId */
   dirFor(workId) {
     if (!isValidWorkId(workId)) throw new Error(`无效的工作 ID：${String(workId ?? '')}`)
-    const dir = resolve(this.root, workId)
+    const match = /^([A-Za-z0-9_-]+-p\d+)__([0-9]+-\d+)$/.exec(workId)
+    const dir = match ? resolve(this.root, match[1], 'versions', match[2]) : resolve(this.root, workId)
     if (dir !== this.root && !dir.startsWith(this.root + sep)) throw new Error('工作路径越界')
     return dir
   }
@@ -139,5 +140,10 @@ export class WorkStore {
 
 /** @param {any} video */
 export function workIdFor(video) {
+  if (!Number.isSafeInteger(+video.cid) || +video.cid <= 0 || !(video.duration > 0)) throw Error('片源信息不完整')
+  return baseId(video) + '__' + video.cid + '-' + Math.round(video.duration * 1000)
+}
+
+export function baseId(video) {
   return `${video.bvid}-p${Number(video.page) || 1}`
 }

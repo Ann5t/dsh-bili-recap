@@ -525,7 +525,7 @@ export class BiliClient {
    * @param {number} cid
    * @param {AbortSignal=} signal
    */
-  async getPlayInfo(bvid, cid, signal) {
+  async getPlayInfo(bvid, cid, signal, height = 1080) {
     const data = await this._getJson('/x/player/playurl', {
       bvid,
       cid,
@@ -548,8 +548,8 @@ export class BiliClient {
       const videoPool = videoList.filter((item) => pickUrl(item) !== '')
       const avc = videoPool.filter((item) => Number(item.codecid) === 7 || /(?:^|[.\s])avc1/i.test(String(item.codecs ?? '')))
       const preferred = avc.length > 0 ? avc : videoPool
-      const under1080 = preferred.filter((item) => !Number(item.height) || Number(item.height) <= 1080)
-      const chosenPool = under1080.length > 0 ? under1080 : preferred
+      const under1080 = preferred.filter((item) => !Number(item.height) || Number(item.height) <= height)
+      const chosenPool = under1080.length > 0 ? under1080 : [...preferred].sort((a,b) => a.height-b.height).slice(0,1)
       const video = [...chosenPool].sort((a, b) => {
         const byHeight = (Number(b.height) || 0) - (Number(a.height) || 0)
         return byHeight !== 0 ? byHeight : (Number(b.bandwidth) || 0) - (Number(a.bandwidth) || 0)

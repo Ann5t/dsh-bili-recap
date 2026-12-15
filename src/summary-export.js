@@ -33,6 +33,7 @@ function formatGeneratedAt(value) {
 
 export function transcriptSourceLabel(transcript) {
   if (!transcript) return '未知'
+  if (transcript.source === 'visual') return '视觉分析 · ' + transcript.reason
   if (transcript.source === 'subtitle') {
     return `站方字幕${transcript.languageLabel ? `（${transcript.languageLabel}）` : ''}`
   }

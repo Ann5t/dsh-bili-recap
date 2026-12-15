@@ -5,6 +5,8 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
+import {history} from './library.js'
+import {readFile} from 'node:fs/promises'
 import { cookieFromFields, validateCookie } from './bilibili.js'
 
 export const COOKIE_RECORD_KEY = 'dsh-bili-recap/cookie'
@@ -28,7 +30,7 @@ async function readObject(request) {
  * @param {any} ctx
  * @param {{ffmpeg: import('./ffmpeg.js').FfmpegRuntime, settings: import('./settings-store.js').SettingsStore, version: string, dataDir: string}} options
  */
-export function registerWebApi(ctx, { ffmpeg, settings, version, dataDir }) {
+export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir }) {
   ctx.inject(['connection', 'credentials'], (scope) => {
     const credentials = scope.credentials
 
@@ -53,6 +55,13 @@ export function registerWebApi(ctx, { ffmpeg, settings, version, dataDir }) {
       scope.connection.fetch.register({ path, methods, requestBody: 'buffered', fetch })
     }
 
+    route('/api/bili-recap/history',['GET'],async()=>json({ok:true,items:await history(store)}))
+    route('/api/bili-recap/reader',['POST'],async request=>{
+      try{
+        const {id}=await readObject(request)
+        return json({ok:true,html:await readFile(store.pathsFor(id).summaryHtml,'utf8')})
+      }catch{return json({ok:false,error:'尚无阅读文档，请查看分析进度'},404)}
+    })
     route('/api/bili-recap/state', ['GET'], async () => json(await state()))
 
     route('/api/bili-recap/cookie', ['POST'], async (request) => {

@@ -21,7 +21,7 @@ import { WorkStore } from './src/work-store.js'
 export const name = 'dsh-bili-recap'
 export const inject = ['tools', 'skills', 'attachments']
 
-const VERSION = '0.1.6'
+const VERSION = '0.2.0'
 
 export function apply(ctx, config = {}) {
   const paths = pluginPaths()
@@ -82,7 +82,7 @@ export function apply(ctx, config = {}) {
     console.error('[dsh-bili-recap] failed to register pre-step trigger:', error?.message ?? error)
   }
 
-  registerWebApi(ctx, { ffmpeg, settings, version: VERSION, dataDir: paths.data })
+  registerWebApi(ctx, { store, ffmpeg, settings, version: VERSION, dataDir: paths.data })
 
   // Warm the runtime state without blocking plugin activation. No network is
   // touched here; this only looks for an existing executable.
