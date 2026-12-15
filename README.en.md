@@ -32,10 +32,16 @@ By default, analysis finishes before the first explanation appears. Chat highlig
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.1/dsh-bili-recap-0.3.1.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.2/dsh-bili-recap-0.3.2.tgz
 ```
 
-Or install from the repository/local directory with plugin manager / Add plugin. Then open the plugin settings in **Plugins** to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
+Enable the plugin and confirm that version 0.3.2 is running. Restart Harness after upgrading. For a source installation, update the existing directory to avoid a duplicate plugin.
+
+1. Sign in to DeepSeek and check that Flash is available. For videos without subtitles, enable voice input and configure DeepSeek ASR. For public videos, leave the Bilibili cookie blank initially. Keep any SESSDATA value private.
+2. On Windows x64, leave the FFmpeg path empty for automatic download and verification. To use your own installation, save the full executable path before your first video, then reopen settings to check the detected version. Clear and save to restore automatic detection.
+3. Send the [sample video URL](https://www.bilibili.com/video/BV1JHJD6fEU8) in a new chat. Model charges may apply. Open the chapters and check the images in the offline HTML. Sending the same link again should reuse a complete recap if the source is unchanged.
+
+If saving the path gave ENOENT on an older version, upgrade and save again. If detection fails, verify that the path points to an executable file. For transcription failures, check voice input and DeepSeek authorization.
 
 ## Use
 
@@ -59,7 +65,7 @@ The plugin settings page contains:
 - Anonymous Bilibili requests often return no subtitle body. Those videos use DeepSeek ASR; timestamps are per ~60 s chunk, not per sentence. ASR may mishear homophones and proper nouns.
 - Frames are selected by the child agent without a default total cap; token usage for images therefore depends on the video.
 - Audio chunks and frames are sent to the configured DeepSeek model through the current DSH account. The Bilibili Cookie is only sent to `api.bilibili.com`, never to CDNs.
-- The Windows x64 auto-download is the only managed runtime in v0.1. FFmpeg is third-party software under its own license; this repository does not redistribute it.
+- The Windows x64 auto-download is the only managed runtime. FFmpeg is third-party software under its own license; this repository does not redistribute it.
 - Bilibili APIs are community-reverse-engineered and may change; updates may be needed.
 
 ## Development

@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { readJson, writeJson } from './work-store.js'
 
 /**
@@ -24,6 +25,7 @@ export class SettingsStore {
   /** @param {unknown} value */
   async setFfmpegPath(value) {
     const ffmpegPath = typeof value === 'string' ? value.trim() : ''
+    await mkdir(dirname(this.file), { recursive: true })
     await writeJson(this.file, { ffmpegPath, updatedAt: new Date().toISOString() })
     return ffmpegPath
   }

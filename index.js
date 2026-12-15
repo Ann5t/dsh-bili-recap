@@ -7,6 +7,7 @@
  * authenticated HTTP routes behind the "B站视频设置" sidebar page.
  */
 
+import manifest from './package.json' with { type: 'json' }
 import { BiliClient } from './src/bilibili.js'
 import { RecapEngine } from './src/engine.js'
 import { FfmpegRuntime } from './src/ffmpeg.js'
@@ -22,7 +23,7 @@ import { WorkStore } from './src/work-store.js'
 export const name = 'dsh-bili-recap'
 export const inject = ['tools', 'skills', 'attachments']
 
-const VERSION = '0.3.0'
+const VERSION = manifest.version
 
 export function apply(ctx, config = {}) {
   const paths = pluginPaths()

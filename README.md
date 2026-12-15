@@ -40,13 +40,20 @@
 2. 粘贴 GitHub Release 的预构建 `.tgz` 地址（或本仓库地址）：
 
    ```text
-   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.1/dsh-bili-recap-0.3.1.tgz
+   https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.2/dsh-bili-recap-0.3.2.tgz
    ```
 
-3. 启用插件，在 **插件** 中打开本插件的设置：
-   - B 站账号：可选，按页面步骤粘贴 SESSDATA 的值；
-   - FFmpeg 运行时：显示自动检测结果、版本与路径，可填手动路径，也可下载便携版。
-4. 首次真正需要 ASR 或抽帧时，如果 FFmpeg 仍不可用，插件会自动尝试下载；设置页也会显示下载进度。
+3. 启用插件，打开「插件 → B站视频回顾」，确认版本为 0.3.2 且状态为运行中。升级后重启 Harness。已用本地源码安装的用户请更新原目录，避免重复安装。
+4. 确认 Harness 已登录 DeepSeek 且能使用 Flash。没有可用字幕时需要启用语音输入并配置 DeepSeek ASR。公开视频可先不填 B 站 Cookie。若需要登录权限，只在本地设置页填写 SESSDATA，切勿在聊天或问题报告中粘贴。
+5. 在插件设置里检查 FFmpeg。Windows x64 可留空，首次需要时会自动下载并校验。已有 FFmpeg 的用户可在第一次分析前直接填可执行文件的完整路径，例如 `C:\Tools\ffmpeg\bin\ffmpeg.exe`。保存后重新打开设置，核对路径与版本。清空路径并保存可恢复自动检测。
+
+### 第一次使用与排错
+
+新建会话，直接发送 [TextFold 示例视频](https://www.bilibili.com/video/BV1JHJD6fEU8) 的链接。首次分析会产生模型费用。收到讲解后，点击「查看完整图文」展开章节，再打开 summary.html 检查离线图片。再次发送相同链接，若片源未变且完整成品可用，应提示复用。
+
+- 手动路径无法识别时，请确认填写的是可运行的程序文件，且当前用户有执行权限。自动下载失败时可改用本机 FFmpeg。
+- 提示转写不可用时，先在 Harness 检查语音输入和账号授权。配置 B 站 Cookie 无法替代 DeepSeek 授权。
+- 旧版首次保存路径出现 ENOENT 时，升级至 0.3.2 并重新保存即可，无需预先分析视频。
 
 ### 从源码或本地目录
 
