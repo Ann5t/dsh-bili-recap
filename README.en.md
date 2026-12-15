@@ -14,7 +14,7 @@
 - **Demand-driven frames**: frames are captured only where they are needed for understanding or for making the recap illustrated. There is no default per-video frame cap.
 - **One content source, two artifacts**: `summary.md` + `images/` for editing, and a single-file `summary.html` with embedded images for sharing.
 - **Uses the current DeepSeek account**: no separate DeepSeek API key.
-- **Optional Bilibili account**: paste the `SESSDATA` value in the sidebar settings page to access login-only videos, higher quality, or content your account can view. Skipping it keeps public access only.
+- **Optional Bilibili account**: paste the `SESSDATA` value in the plugin settings to access login-only videos, higher quality, or content your account can view. Skipping it keeps public access only.
 - **Managed FFmpeg**: prefers a manual path or PATH installation; if absent, downloads a portable build into the DSH cache and verifies its SHA-256.
 - **Polite to Bilibili**: serialized requests, default 1.5 s spacing, caching, cooldown on rate limiting; only the requested video is fetched, no batch crawling.
 
@@ -30,14 +30,14 @@
 In DSH, open **Plugins → Add plugin** and paste the prebuilt release tarball:
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.2.0/dsh-bili-recap-0.2.0.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.0/dsh-bili-recap-0.3.0.tgz
 ```
 
-Or install from the repository/local directory with plugin manager / Add plugin. Then open **Bilibili video settings** in the left sidebar to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
+Or install from the repository/local directory with plugin manager / Add plugin. Then open the plugin settings in **Plugins** to optionally configure your Bilibili Cookie and review the FFmpeg runtime.
 
 ## Use
 
-Send a Bilibili URL. On a cache miss the main agent offers a five-second choice. The default generates all levels, with Overview selected. Specify a level or ask a question directly to skip the prompt. Use the sidebar to revisit local material. The reader offers a sentence, overview, outline, detailed notes and source material. The client and standalone HTML use the same reader.
+Send a Bilibili URL for a short answer in chat. Open the side reader to expand chapters, enlarge frames or quote text into your draft. Frame references provide source locations. Find previous notes under Bilibili videos. Print the standalone HTML to expand chapters. The planning tool asks before proceeding when the estimated additional cost exceeds CNY 1. Estimates use prior usage or extrapolate from a short sample and can understate actual charges.
 
 ## Output
 
@@ -45,7 +45,7 @@ Versioned output lives in `work/<BV>-p<page>/versions/<cid>-<durationMs>/`. Orig
 
 ## Settings
 
-The sidebar page **Bilibili video settings** contains:
+The plugin settings page contains:
 
 - **Bilibili account (optional)**: short instructions for finding the `SESSDATA` value on first use. The page has a single masked field, with a note explaining its role: `SESSDATA` is the login-session credential used to read login-only content as your account. Paste just its cookie value (no `SESSDATA=` name or semicolon needed, and no need to copy a whole Cookie header). `bili_jct` is Bilibili's anti-CSRF token for write actions such as liking or commenting; this read-only plugin does not need it and does not expose a field for it. The plugin assembles and normalizes the Cookie on save. It is stored as a DSH credential record (`dsh-bili-recap/cookie`), never in the plugin config or logs. You may skip it; public access is still available. No QR login.
 - **FFmpeg runtime**: detected version/path/source; recheck; manual path; managed download with progress. Managed binary path: `<DSH_HOME>/cache/dsh-bili-recap/bin/ffmpeg.exe`.

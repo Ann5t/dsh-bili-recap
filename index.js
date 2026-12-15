@@ -22,7 +22,7 @@ import { WorkStore } from './src/work-store.js'
 export const name = 'dsh-bili-recap'
 export const inject = ['tools', 'skills', 'attachments']
 
-const VERSION = '0.2.0'
+const VERSION = '0.3.0'
 
 export function apply(ctx, config = {}) {
   const paths = pluginPaths()

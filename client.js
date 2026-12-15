@@ -5,34 +5,56 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useEffect, useRef, useState } = React
 
-        function Reader({ id, mode }) {
+        let side, layout;
+    function Tab({ useTabInfo, inputActions, sessionId }) {
+      const { tab } = useTabInfo();
+      const k = "bili-tab:" + sessionId + ":" + tab.id;
+      const id = tab.navigation.params?.id || localStorage.getItem(k);
+      useEffect(() => {
+        if (id) localStorage.setItem(k, id);
+      }, [id]);
+      return id ? /* @__PURE__ */ React.createElement(Reader, { key: id, id, inputActions, full: true }) : /* @__PURE__ */ React.createElement(History, null);
+    }
+    function Reader({ id, inputActions, full = false }) {
+      const [manual, copy] = useState("");
       const [html, set] = useState("");
       const [error, fail] = useState("");
       const frame = useRef(null);
       const key = "bili:" + id;
       useEffect(() => {
         let active = true;
-        api("/reader", { id }).then((r) => {
-          if (active) set(r.html);
-        }).catch((e) => fail(e.message));
+        let title = "";
+        const fetchReader = async () => {
+          try {
+            const r = await api("/reader", { id });
+            if (!active) return;
+            title = r.title || "";
+            if (r.html) set(r.html);
+          } catch (e) {
+            if (active) fail(e.message);
+          }
+        };
+        fetchReader();
         const save = (e) => {
-          if (e.source === frame.current?.contentWindow && e.data?.key === key)
-            localStorage.setItem(key, JSON.stringify(e.data.state));
+          if (e.source !== frame.current?.contentWindow || e.data?.key !== key) return;
+          if (typeof e.data.quote === "string") {
+            const text = (title || "B\u7AD9\u89C6\u9891\u8D44\u6599") + " \xB7 " + e.data.quote + " [" + id + "]";
+            if (!inputActions?.insertQuote?.(text)) copy(text);
+            return;
+          }
+          if (e.data.state) localStorage.setItem(key, JSON.stringify(e.data.state));
         };
         window.addEventListener("message", save);
         return () => {
           active = false;
           window.removeEventListener("message", save);
         };
-      }, [id]);
+      }, [id, inputActions]);
       function restore() {
         const state = JSON.parse(localStorage.getItem(key) || "null");
-        frame.current?.contentWindow?.postMessage(
-          { key, state: mode && mode !== "L2" ? { level: mode } : state },
-          "*"
-        );
+        frame.current?.contentWindow?.postMessage({ key, state }, "*");
       }
-      return error ? /* @__PURE__ */ React.createElement("p", null, error) : html ? /* @__PURE__ */ React.createElement(
+      return error ? /* @__PURE__ */ React.createElement("p", null, error) : html ? /* @__PURE__ */ React.createElement("div", { style: { height: full ? "100%" : "72vh", display: "flex", flexDirection: "column" } }, manual && /* @__PURE__ */ React.createElement("div", null, "\u590D\u5236\u5230\u9700\u8981\u7684\u4F1A\u8BDD", /* @__PURE__ */ React.createElement("input", { readOnly: true, onFocus: (e) => e.target.select(), value: manual }), /* @__PURE__ */ React.createElement("button", { onClick: () => copy("") }, "\u5173\u95ED")), /* @__PURE__ */ React.createElement(
         "iframe",
         {
           ref: frame,
@@ -40,16 +62,57 @@ window.__ModuleLoader__.load({
           sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox",
           onLoad: restore,
           srcDoc: html,
-          style: { width: "100%", height: "min(70vh,720px)", border: 0, borderRadius: 12 }
+          style: { width: "100%", flex: 1, minHeight: 0, border: 0, borderRadius: 12 }
         }
-      ) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
+      )) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
     }
-    function Card({ code, streaming, children }) {
-      const [id, mode] = String(code).trim().split(/\s+/);
+    function Card({ code, streaming, children, inputActions }) {
+      const [id, mode, reuse] = String(code).trim().split(/\s+/);
       if (streaming || !/^BV\w+-p\d+__\d+-\d+$/.test(id)) return children;
-      return /* @__PURE__ */ React.createElement(Reader, { key: id, id, mode });
+      return /* @__PURE__ */ React.createElement(Preview, { key: id, id, cached: reuse === "cached", mode, inputActions });
     }
-    function History() {
+    const link = {
+      color: "#4776db",
+      background: "transparent",
+      cursor: "pointer",
+      border: 0,
+      padding: "6px 0",
+      font: "inherit"
+    };
+    function Preview({ id, cached, mode, inputActions }) {
+      const [info, set] = useState(null), [inline, show] = useState(false);
+      useEffect(() => {
+        let stop = false, timer;
+        async function load(n = 0) {
+          try {
+            const r = await api("/reader", { id, preview: true });
+            if (stop) return;
+            set(r);
+            if (!cached && r.waiting && n < 12) timer = setTimeout(() => load(n + 1), 2500);
+          } catch {
+            if (!stop) set({});
+          }
+        }
+        load();
+        return () => {
+          stop = true;
+          clearTimeout(timer);
+        };
+      }, [id, cached]);
+      function open() {
+        try {
+          if (side) {
+            side.openTab("biliReading", { params: { id } });
+            return;
+          }
+        } catch {
+        }
+        show(!inline);
+      }
+      const b = info?.briefs || [], s = info?.stats;
+      return /* @__PURE__ */ React.createElement("div", { style: { lineHeight: 1.85, overflowWrap: "anywhere" } }, info ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, info.lead || (!b.length ? info.summary : "")), mode !== "L1" && b.slice(0, 2).map((v, i) => /* @__PURE__ */ React.createElement("p", { key: i }, v)), mode !== "L1" && b.length > 2 && /* @__PURE__ */ React.createElement("details", null, /* @__PURE__ */ React.createElement("summary", { style: link }, "\u8FD8\u6709\u54EA\u4E9B\u5185\u5BB9\uFF1F"), b.slice(2).map((v, i) => /* @__PURE__ */ React.createElement("p", { key: i }, v)))) : "\u6B63\u5728\u8BFB\u53D6\u89C6\u9891\u8D44\u6599\u2026", /* @__PURE__ */ React.createElement("button", { style: link, onClick: open }, inline ? "\u6536\u8D77\u56FE\u6587" : "\u67E5\u770B\u5B8C\u6574\u56FE\u6587 \u2197"), cached ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "\u5DF2\u590D\u7528\u5386\u53F2\u8D44\u6599 \xB7 \u672A\u91CD\u65B0\u5206\u6790\u89C6\u9891")) : s && /* @__PURE__ */ React.createElement("details", { style: { fontSize: 13, opacity: 0.78 } }, /* @__PURE__ */ React.createElement("summary", { style: { cursor: "pointer" } }, s.combined ? "" : "\u5B50\u4EE3\u7406\u5C0F\u8BA1 \xB7 ", s.seconds, " \u79D2 \xB7 ", s.price || "\u8D39\u7528\u672A\u77E5"), s.tokens ?? "\u672A\u77E5", " Token \xB7 \u4E3B\u4F1A\u8BDD ", s.main?.tokens ?? "\u2014", " \xB7 \u5B50\u4EE3\u7406 ", s.worker?.tokens ?? "\u2014", /* @__PURE__ */ React.createElement("br", null), "ASR ", s.audio ?? "\u2014", " \u79D2 \xB7 ", s.asrPrice, "\u3000\u6A21\u578B ", s.modelPrice, "\uFF08\u542B\u753B\u9762\uFF09", /* @__PURE__ */ React.createElement("br", null), s.basis), inline && /* @__PURE__ */ React.createElement(Reader, { id, inputActions }));
+    }
+    function History({ inputActions } = {}) {
       const [items, set] = useState([]);
       const [query, search] = useState("");
       const [selected, show] = useState("");
@@ -70,7 +133,33 @@ window.__ModuleLoader__.load({
           fail(e.message);
         }
       }
-      return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("h2", null, "\u9605\u8BFB\u8BB0\u5F55"), /* @__PURE__ */ React.createElement("input", { placeholder: "\u6807\u9898\u3001UP \u4E3B\u6216 BV \u53F7", value: query, onChange: (e) => search(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: reload }, "\u5237\u65B0\u8FDB\u5EA6"), /* @__PURE__ */ React.createElement("p", null, err), items.filter((r) => [r.id, r.title, r.owner].join(" ").toLowerCase().includes(query.toLowerCase())).map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, style: { padding: "10px 0" } }, /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => show(selected === r.id ? "" : r.id) }, r.title), /* @__PURE__ */ React.createElement("div", null, r.owner, " \xB7 ", r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.levels.join(" "), " \xB7 ", r.status, " \xB7 ", formatBytes(r.bytes), " \xB7", " ", r.id), selected === r.id && !r.legacy && r.status === "\u5B8C\u6210" && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id }) : null)));
+      return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("h2", null, "\u89C6\u9891\u8D44\u6599"), /* @__PURE__ */ React.createElement("input", { placeholder: "\u6807\u9898\u3001\u4E3B\u9898\u3001UP \u4E3B\u6216 BV \u53F7", value: query, onChange: (e) => search(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: reload }, "\u5237\u65B0\u8FDB\u5EA6"), /* @__PURE__ */ React.createElement("p", null, err), items.filter(
+        (r) => [r.id, r.title, r.owner, r.topic, r.headings].join(" ").toLowerCase().includes(query.toLowerCase())
+      ).map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, style: { padding: "10px 0" } }, /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => show(selected === r.id ? "" : r.id) }, r.title), /* @__PURE__ */ React.createElement("div", null, r.owner, " \xB7 ", r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : "\u56FE\u6587\u8D44\u6599", " \xB7 ", r.status, " \xB7 ", formatBytes(r.bytes)), r.topic && /* @__PURE__ */ React.createElement("p", null, r.topic), !r.legacy && side && layout && /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          style: link,
+          onClick: () => {
+            try {
+              layout.selectPanel(null);
+              const openWhenMounted = (remaining) => {
+                if (!side) return;
+                try {
+                  side.openTab("biliReading", { params: { id: r.id } });
+                } catch {
+                  if (remaining > 0) requestAnimationFrame(() => openWhenMounted(remaining - 1));
+                  else layout?.selectPanel(PANEL_ID);
+                }
+              };
+              requestAnimationFrame(() => openWhenMounted(12));
+            } catch {
+              show(r.id);
+              fail("\u8BF7\u5728\u4F1A\u8BDD\u4E2D\u6253\u5F00\u4FA7\u680F\uFF0C\u5F53\u524D\u5DF2\u5C55\u5F00\u6B63\u6587");
+            }
+          }
+        },
+        "\u5728\u5F53\u524D\u4F1A\u8BDD\u9605\u8BFB \u2197"
+      ), selected === r.id && !r.legacy && r.status === "\u5B8C\u6210" && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id, inputActions }) : null)));
     }
     const NS = 'bili-recap'
     const PANEL_ID = 'bili-recap-settings'
@@ -78,7 +167,7 @@ window.__ModuleLoader__.load({
     const SKIP_KEY = 'dsh-bili-recap:skip-cookie-guide'
 
     const zh = {
-      nav: 'B站视频设置',
+      nav: 'B站视频',
       eyebrow: 'Bili Recap',
       title: 'B站视频设置',
       subtitle: '管理 B 站登录凭据与 FFmpeg 运行时。在聊天里发一个 B 站视频链接或说“总结这个视频”就会自动开始。',
@@ -146,7 +235,7 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      nav: 'Bilibili video settings',
+      nav: 'Bilibili videos',
       eyebrow: 'Bili Recap',
       title: 'Bilibili video settings',
       subtitle: 'Manage Bilibili sign-in credentials and the FFmpeg runtime. Send a Bilibili video link in chat or say "summarize this video" to start automatically.',
@@ -654,7 +743,7 @@ window.__ModuleLoader__.load({
         content = [
           error ? h('div', { className: 'bili-recap-error-box', role: 'alert' }, error) : null,
           notice ? h('div', { className: 'bili-recap-notice', role: 'status' }, notice) : null,
-          h(History,{key:"history"}), cookieCard(),
+          cookieCard(),
           ffmpegCard(),
           dataCard(),
         ]
@@ -676,13 +765,21 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
         const t = ctx.locale.bind(NS)
+        ctx.inject(['sidebarRightTabs','sidebarRight','layout'], c=>{
+          const id='dsh-bili-recap/article'
+          c.effect(()=>c.sidebarRightTabs.register({id,kind:'biliReading',priority:'builtin',title:()=> '视频阅读'}))
+          c.slots.inject('sidebar.right.pane.tab',()=>c.slots.register({name:'sidebar.right.pane.tab',key:id},Tab))
+          layout=c.layout;side=c.sidebarRight
+          c.on('dispose',()=>{side=layout=undefined})
+        })
+        ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bili-recap',locale:NS},BiliRecapPage))
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({name:'conversation.chat.markdown.fence',key:'bili-recap',id:'dsh-bili-recap/reader'},Card))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: PANEL_ID, order: 30, label: () => t('nav'),
         }, BiliRecapIcon))
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID, locale: NS,
-        }, BiliRecapPage))
+        }, props=>h('div',{className:'bili-recap-page',style:{height:'100%',overflow:'auto'}},h('style',null,CSS),h('div',{className:'bili-recap-inner'},h(History,props)))))
       },
     }
   },

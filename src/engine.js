@@ -341,7 +341,7 @@ export class RecapEngine {
         warnings,
         coverageCount: (await checkpoint(paths)).read.length,
         hasDraft: await fileExists(join(paths.dir, 'draft.json')),
-        gaps: transcript.gaps,
+        gaps: transcript.gaps ?? [],
         nextStep:
           transcript.source === 'visual'
             ? '必须在全片均匀采样，再对不确定区间递归细分，标明无语音或转写失败。'
@@ -628,7 +628,9 @@ export class RecapEngine {
       const selections = new Map()
       const staleIds = new Set()
       for (const request of wanted) {
-        const existing = byAt.get(request.key)
+        const existing =
+          byAt.get(request.key) ||
+          frames.find((f) => !request.crop && !f.crop && f.at === request.at && f.height >= request.height)
         if (existing) {
           const absolute = join(paths.dir, existing.file)
           if (await fileExists(absolute)) {
@@ -752,7 +754,8 @@ export class RecapEngine {
    * @param {{signal?: AbortSignal}} [options]
    */
   async saveSummary(workId, markdown, { signal, analysis } = {}) {
-    if (typeof markdown !== 'string' || markdown.trim() === '') throw new Error('markdown 摘要正文不能为空。')
+    if (typeof markdown !== 'string' || (!analysis && markdown.trim() === ''))
+      throw new Error('markdown 摘要正文不能为空。')
     return this._withLock(workId, async () => {
       signal?.throwIfAborted?.()
       const meta = await this.store.readMeta(workId)

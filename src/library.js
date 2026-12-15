@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { atomicWriteFile, readJson, writeJson, baseId, workIdFor } from './work-store.js'
 import { buildSummaryMarkdown, buildSummaryFileLinks, markdownToStaticHtml } from './summary-export.js'
 import { formatTime } from './url.js'
+import { compose, mergeAnalysis } from './compose.js'
 import { reader } from './reader.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
@@ -62,6 +63,8 @@ export async function history(store) {
         owner,
         watchUrl,
         fetchedAt,
+        topic: book?.levels?.L1?.slice(0, 160),
+        headings: book?.chapters?.map((c) => c.title).join(' '),
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
         status: (await readJson(file(p, 'progress')))?.status,
@@ -107,13 +110,15 @@ export async function cached(store, video, mode) {
   if (meta.title !== video.title || meta.cover !== video.cover || meta.owner !== video.owner) {
     Object.assign(meta, { title: video.title, cover: video.cover, owner: video.owner })
     await store.writeMeta(id, meta)
-    await atomicWriteFile(p.summaryHtml, reader(p, meta, book, mode === 'all' ? 'L2' : mode))
   }
   for (const k of Object.keys(book.levels)) {
     if (!/^L[1-5]$/.test(k) || !(await exists(join(p.dir, 'levels', k, 'summary.md')))) return
   }
   for (const frame of book.images || []) if (!validImage(frame) || !(await exists(join(p.dir, frame)))) return
-  return reply(p, id, mode === 'all' ? 'L2' : mode)
+  await atomicWriteFile(p.summaryHtml, reader(p, meta, book, book.initial || 'L2'))
+  const result = reply(p, id, mode === 'all' ? 'L2' : mode)
+  result.chatMarkdown = result.chatMarkdown.replace('\n```', ' cached\n```')
+  return result
 }
 
 export async function publish(store, meta, t, body, a = {}) {
@@ -121,10 +126,26 @@ export async function publish(store, meta, t, body, a = {}) {
     p = store.pathsFor(id),
     cp = await checkpoint(p)
   const frames = await store.readFrames(id)
-  const mode = a.mode || 'L4',
-    chapters = a.chapters || []
+  const old = await readJson(file(p, 'book')).catch(() => null)
+  if (a.incremental) {
+    const draft = await readJson(file(p, 'draft'))
+    a = mergeAnalysis(draft?.a || old?.analysis, a)
+    body = ''
+  }
+  const mode = a.mode || 'L4'
   const link = (at) => meta.watchUrl + (meta.watchUrl.includes('?') ? '&' : '?') + 't=' + Math.floor(at)
+  const composed = compose(meta, a, frames, link)
+  const { chapters } = composed
+  if (!body) body = composed.L4
   const issues = []
+  for (const c of chapters) {
+    if (!c.title?.trim() || !c.brief?.trim()) issues.push('章节缺少标题或简介 ' + c.at)
+    if (a.structured && ['all', 'L4'].includes(mode) && !c.detail?.trim()) issues.push('章节缺少精读 ' + c.at)
+  }
+  if (a.structured && ['all', 'L4'].includes(mode) && !chapters.length) issues.push('需要章节')
+  if (a.structured && ['all', 'L4'].includes(mode) && frames.length && !chapters.some((c) => c.figure))
+    issues.push('请在章节 evidence 引用有效截图')
+
   const structured = chapters.map((c) => {
     if (!Number.isFinite(c.at) || c.at < 0 || c.at >= meta.duration) issues.push('章节时间越界')
     for (const ref of c.evidence || []) {
@@ -137,8 +158,8 @@ export async function publish(store, meta, t, body, a = {}) {
     return '### [' + formatTime(c.at) + '](' + link(c.at) + ') ' + c.title + '\n\n' + c.brief
   })
   const all = {
-    L1: a.L1,
-    L2: a.L2,
+    L1: composed.L1,
+    L2: composed.L2,
     L3: structured.join('\n\n'),
     L4: body,
     L5:
@@ -166,12 +187,16 @@ export async function publish(store, meta, t, body, a = {}) {
   if (issues.length || a.draft) {
     await writeJson(file(p, 'draft'), { a, body, issues })
     await progress(p, '草稿 · ' + issues.join(' '))
-    return { draft: true, issues, path: file(p, 'draft') }
+    return {
+      draft: true,
+      issues,
+      next: '只提交 analysis.incremental=true 和需要修改的 chapters（按 at 定位），无需重传其他字段或正文。',
+    }
   }
-  const old = await readJson(file(p, 'book')).catch(() => null)
   const levels = mode === 'all' ? selected : { ...old?.levels, ...selected }
   const book = {
     levels,
+    analysis: a,
     chapters: chapters.length ? chapters : old?.chapters || [],
     images: [...new Set([...(mode === 'all' ? [] : old?.images || []), ...images])],
     legacy: !!old?.legacy && !selected.L4,
@@ -185,7 +210,13 @@ export async function publish(store, meta, t, body, a = {}) {
   }
   const initial = mode === 'all' ? 'L2' : mode
   book.initial = initial
-  await atomicWriteFile(p.summaryMd, md(selected.L4 || selected[initial]))
+  if (old && !old.draft && (await exists(p.summaryHtml)) && (await exists(p.summaryMd))) {
+    const prev = join(p.dir, 'previous')
+    await mkdir(prev, { recursive: true })
+    for (const name of ['summary.html', 'summary.md', 'book.json'])
+      await copyFile(join(p.dir, name), join(prev, name))
+  }
+  await atomicWriteFile(p.summaryMd, md(levels.L4 || selected[initial]))
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   await writeJson(file(p, 'book'), book)
   await rm(file(p, 'draft'), { force: true })

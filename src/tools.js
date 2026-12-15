@@ -19,12 +19,20 @@ const jsonRender = (_args, value) => [{ type: 'text', text: JSON.stringify(value
  */
 export function registerTools(ctx, { engine, store }) {
   const disposers = sessionTools(ctx, engine, store)
+  const register = (spec) =>
+    ctx.tools.register({
+      ...spec,
+      async execute(...args) {
+        const value = await spec.execute(...args)
+        return JSON.parse(JSON.stringify(value))
+      },
+    })
   const keep = (disposer) => {
     if (typeof disposer === 'function') disposers.push(disposer)
   }
 
   keep(
-    ctx.tools.register({
+    register({
       name: 'bili_recap_prepare',
       description:
         '【B 站视频总结子代理工具】解析 B 站视频链接，获取元数据与转写稿。优先站方字幕；无可用字幕时用 DSH 的 deepseek-asr 转写（音频按约 60 秒切片）。返回 workId 与转写统计，不会把完整转写稿塞进结果。',
@@ -44,13 +52,21 @@ export function registerTools(ctx, { engine, store }) {
         begin(exec)
         const result = await engine.prepare(requiredString(args, 'url'), { signal: exec?.signal })
         prepared(exec, result)
-        return result
+        const frames = await store.readFrames(result.workId)
+        return {
+          ...result,
+          cachedSeconds: frames
+            .filter((f) => !f.crop)
+            .slice(0, 40)
+            .map((f) => f.at),
+          nextStep: result.source === 'visual' ? result.nextStep : '分页读取转写，按内容缺口选择关键帧。',
+        }
       },
     }),
   )
 
   keep(
-    ctx.tools.register({
+    register({
       name: 'bili_recap_read_transcript',
       description:
         '【B 站视频总结子代理工具】分页读取已准备好的转写稿。每次返回若干行（n、at 秒数、atLabel、end、endLabel、text），可能因字符预算少于 limit 行；用 nextOffset 继续，直到 hasMore=false。',
@@ -77,7 +93,7 @@ export function registerTools(ctx, { engine, store }) {
   )
 
   keep(
-    ctx.tools.register({
+    register({
       name: 'bili_recap_capture_frames',
       description:
         '【B 站视频总结子代理工具】按时间点从视频抽帧并返回图片给子代理看。不设每视频总帧预算：由子代理按“理解必需”或“图文并茂”判断需要抽哪些时刻；一次建议不超过 8 张，可按需多调几次。结果含每帧的 file 路径，可在摘要 Markdown 中引用。',
@@ -154,10 +170,10 @@ export function registerTools(ctx, { engine, store }) {
   )
 
   keep(
-    ctx.tools.register({
+    register({
       name: 'bili_recap_save_summary',
       description:
-        '【B 站视频总结子代理工具】把摘要正文保存为该视频的 summary.md，并用同一份内容自动生成内嵌图片的单文件 summary.html；同时返回 chatMarkdown（图片已改为 DSH 聊天可预览的绝对路径，主代理回传时应原样使用）。只提交一次已完成的内容，无需操作文件。正文不要写视频大标题；默认章节为“一句话结论”“分章要点”“视觉核验记录”“不确定或未覆盖项”。summary.md 里的图片用 capture_frames 返回的 images/... 相对路径。',
+        '只提交一次结构化章节。程序自动生成五层阅读、图文 Markdown 和 HTML。all 提交 L1、chapters、limits，每章 at 秒、title、brief、detail、evidence 数组，截图 frame-001 和转写 line:1。不要重复写 markdown 或 L2。保存后直接返回 chatMarkdown。',
       parameters: {
         type: 'object',
         properties: {
@@ -170,6 +186,8 @@ export function registerTools(ctx, { engine, store }) {
               L1: { type: 'string' },
               L2: { type: 'string' },
               draft: { type: 'boolean' },
+              limits: { type: 'string', description: '不确定或尚未演示的内容' },
+              incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },
               chapters: {
                 type: 'array',
                 items: {
@@ -181,25 +199,24 @@ export function registerTools(ctx, { engine, store }) {
                     detail: { type: 'string' },
                     evidence: { type: 'array', items: { type: 'string' } },
                   },
-                  required: ['at', 'title', 'brief'],
+                  required: ['at'],
                 },
               },
             },
           },
           markdown: {
             type: 'string',
-            description:
-              '摘要正文（中文 Markdown；导出工具会自动加视频标题、原视频链接、UP 主、时长与来源）。',
+            description: '仅旧版兼容。新版不填写此字段。',
           },
         },
-        required: ['workId', 'markdown', 'analysis'],
+        required: ['workId', 'analysis'],
         additionalProperties: false,
       },
       output: { schema: { type: 'object' }, render: jsonRender },
       async execute(args, exec) {
         await finish(exec, store, args.workId)
-        return engine.saveSummary(requiredString(args, 'workId'), requiredString(args, 'markdown'), {
-          analysis: args.analysis,
+        return engine.saveSummary(requiredString(args, 'workId'), args.markdown || '', {
+          analysis: { ...args.analysis, structured: !args.markdown },
           signal: exec?.signal,
         })
       },

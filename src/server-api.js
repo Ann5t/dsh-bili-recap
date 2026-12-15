@@ -5,7 +5,10 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
+import { reader } from './reader.js'
 import { clearExploration, history } from './library.js'
+import { join } from 'node:path'
+import { readJson } from './work-store.js'
 import { readFile } from 'node:fs/promises'
 import { cookieFromFields, validateCookie } from './bilibili.js'
 
@@ -72,8 +75,31 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
     route('/api/bili-recap/history', ['GET'], async () => json({ ok: true, items: await history(store) }))
     route('/api/bili-recap/reader', ['POST'], async (request) => {
       try {
-        const { id } = await readObject(request)
-        return json({ ok: true, html: await readFile(store.pathsFor(id).summaryHtml, 'utf8') })
+        const { id, statusOnly, preview } = await readObject(request)
+        const p = store.pathsFor(id)
+        const book = await readJson(join(p.dir, 'book.json')).catch(() => null)
+        const stats = book?.stats
+        const waiting = !!stats?.started && !stats.combined && Date.now() - stats.started < 3600000
+        if (statusOnly && waiting) return json({ ok: true, waiting })
+        if (preview)
+          return json({
+            ok: true,
+            waiting,
+            stats,
+            lead: book?.levels?.L1,
+            briefs: book?.chapters?.map((c) => c.brief).filter(Boolean),
+            summary: book?.levels?.L2?.slice(0, 600),
+          })
+        const meta = await store.readMeta(id)
+        return json({
+          ok: true,
+          waiting,
+          title: meta?.title,
+          html:
+            book?.levels && meta && !book.legacy
+              ? reader(p, meta, book, book.initial || 'L2')
+              : await readFile(p.summaryHtml, 'utf8'),
+        })
       } catch {
         return json({ ok: false, error: '尚无阅读文档，请查看分析进度' }, 404)
       }

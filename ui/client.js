@@ -12,7 +12,7 @@ window.__ModuleLoader__.load({
     const SKIP_KEY = 'dsh-bili-recap:skip-cookie-guide'
 
     const zh = {
-      nav: 'B站视频设置',
+      nav: 'B站视频',
       eyebrow: 'Bili Recap',
       title: 'B站视频设置',
       subtitle: '管理 B 站登录凭据与 FFmpeg 运行时。在聊天里发一个 B 站视频链接或说“总结这个视频”就会自动开始。',
@@ -80,7 +80,7 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      nav: 'Bilibili video settings',
+      nav: 'Bilibili videos',
       eyebrow: 'Bili Recap',
       title: 'Bilibili video settings',
       subtitle: 'Manage Bilibili sign-in credentials and the FFmpeg runtime. Send a Bilibili video link in chat or say "summarize this video" to start automatically.',
@@ -588,7 +588,7 @@ window.__ModuleLoader__.load({
         content = [
           error ? h('div', { className: 'bili-recap-error-box', role: 'alert' }, error) : null,
           notice ? h('div', { className: 'bili-recap-notice', role: 'status' }, notice) : null,
-          h(History,{key:"history"}), cookieCard(),
+          cookieCard(),
           ffmpegCard(),
           dataCard(),
         ]
@@ -610,13 +610,21 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
         const t = ctx.locale.bind(NS)
+        ctx.inject(['sidebarRightTabs','sidebarRight','layout'], c=>{
+          const id='dsh-bili-recap/article'
+          c.effect(()=>c.sidebarRightTabs.register({id,kind:'biliReading',priority:'builtin',title:()=> '视频阅读'}))
+          c.slots.inject('sidebar.right.pane.tab',()=>c.slots.register({name:'sidebar.right.pane.tab',key:id},Tab))
+          layout=c.layout;side=c.sidebarRight
+          c.on('dispose',()=>{side=layout=undefined})
+        })
+        ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bili-recap',locale:NS},BiliRecapPage))
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({name:'conversation.chat.markdown.fence',key:'bili-recap',id:'dsh-bili-recap/reader'},Card))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: PANEL_ID, order: 30, label: () => t('nav'),
         }, BiliRecapIcon))
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID, locale: NS,
-        }, BiliRecapPage))
+        }, props=>h('div',{className:'bili-recap-page',style:{height:'100%',overflow:'auto'}},h('style',null,CSS),h('div',{className:'bili-recap-inner'},h(History,props)))))
       },
     }
   },

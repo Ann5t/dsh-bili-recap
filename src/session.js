@@ -3,41 +3,57 @@ import { reader } from './reader.js'
 import { readJson, writeJson, workIdFor, atomicWriteFile } from './work-store.js'
 import { join } from 'node:path'
 
-export async function choose(service, exec, ms = 5000) {
-  if (!service?.ask) return 'all'
-  const timer = AbortSignal.timeout(ms)
-  const signal = exec.signal ? AbortSignal.any([exec.signal, timer]) : timer
-  const options = ['全部生成', '快速总览', '章节结构', '图文精读', '仅原始材料']
-  try {
-    const r = await service.ask({
-      agent: exec.agent,
-      signal,
-      questions: [
-        {
-          id: 'mode',
-          question: '如何阅读？5 秒后自动生成全部层级',
-          multiSelect: false,
-          options: options.map((label) => ({ label })),
-        },
-      ],
-    })
-    const label = r.answers[0]?.selected[0]
-    if (!options.includes(label)) throw Error('未选择有效层级，请按用户要求继续或停止')
-    return ['all', 'L2', 'L3', 'L4', 'L5'][options.indexOf(label)]
-  } catch (e) {
-    exec.signal?.throwIfAborted()
-    if (timer.aborted) return 'all'
-    throw e
-  }
+function isOffPeak(start, end) {
+  // A holiday can only make a peak interval cheaper. Quote a range when
+  // any part of the job could overlap a peak period.
+  const cnStart = new Date(start + 8 * 3600000),
+    cnEnd = new Date(end + 8 * 3600000)
+  const h = cnStart.getUTCHours(),
+    h2 = cnEnd.getUTCHours()
+  return (
+    cnStart.toISOString().slice(0, 10) === cnEnd.toISOString().slice(0, 10) &&
+    ([0, 6].includes(cnStart.getUTCDay()) || h >= 18 || h2 < 9 || (h >= 12 && h2 < 14))
+  )
 }
-export function meter(events, start, audio) {
+// Use the last measured run when available. Otherwise scale the measured
+// 297 s sample by duration; this is a warning estimate, not a billing cap.
+export function estimate(video, prior, reused) {
+  const seconds = Math.max(0, Number(video.duration) || 0)
+  const model =
+    prior?.input >= 0 && prior?.output >= 0
+      ? (prior.input + (prior.cache || 0) * 0.02 + prior.output * 4) / 1e6
+      : (seconds * 0.1799) / 297
+  const audio = reused ? 0 : (seconds * 0.39) / 3600
+  const now = Date.now()
+  return (model + audio) * (isOffPeak(now, now) ? 1 : 2)
+}
+export async function confirmCost(service, exec, amount) {
+  if (!(amount > 1)) return
+  if (!service?.ask) throw Error('预计超过 1 元，无法取得确认，已停止')
+  const result = await service.ask({
+    agent: exec.agent,
+    signal: exec.signal,
+    questions: [
+      {
+        id: 'cost',
+        question: '本次分析预计约 ¥' + amount.toFixed(2) + '，实际费用取决于画面和模型用量。继续吗？',
+        multiSelect: false,
+        options: [{ label: '继续分析' }, { label: '取消' }],
+      },
+    ],
+  })
+  if (result.answers?.[0]?.selected?.[0] !== '继续分析') throw Error('未确认费用，已停止，禁止继续委派')
+}
+export function meter(events, start, audio, end = Date.now()) {
   const messages = events.filter((e) => e.type === 'assistant/message')
   const stats = {
-    seconds: Math.ceil((Date.now() - start) / 1000),
+    seconds: Math.ceil((end - start) / 1000),
     audio,
     basis: '2026-12-15 DeepSeek Flash 公开价区间，非实付',
   }
-  const money = (n) => '约 ¥' + n.toFixed(4) + '–' + (2 * n).toFixed(4)
+  const offPeak = isOffPeak(start, end)
+  if (offPeak) stats.basis = '2026-12-15 DeepSeek Flash 空闲时段公开价估算，非实付'
+  const money = (n) => '约 ¥' + n.toFixed(4) + (offPeak || n === 0 ? '' : '–' + (2 * n).toFixed(4))
   const asr = (audio * 0.39) / 3600
   if (Number.isFinite(asr)) stats.asrPrice = money(asr)
   if (
@@ -56,16 +72,13 @@ export function meter(events, start, audio) {
   const total = messages.reduce(
     (n, { data: { usage: u } }) =>
       n +
-      (u.totalTokens ??
-        u.inputTokens + u.outputTokens + (u.cacheReadTokens || 0) + (u.cacheWriteTokens || 0)),
+      (u.totalTokens ?? u.inputTokens + u.outputTokens + (u.cacheReadTokens || 0) + (u.cacheWriteTokens || 0)),
     0,
   )
   if (Number.isFinite(total)) stats.tokens = total
   if (
     total === input + output + cache &&
-    messages.every((e) =>
-      /deepseek.*flash/i.test(e.data.source?.model || e.data.message?.source?.model || ''),
-    )
+    messages.every((e) => /deepseek.*flash/i.test(e.data.source?.model || e.data.message?.source?.model || ''))
   ) {
     const cost = (input + cache * 0.02 + output * 4) / 1e6
     stats.modelPrice = money(cost)
@@ -74,6 +87,17 @@ export function meter(events, start, audio) {
   return stats
 }
 const pending = new WeakMap()
+// DSH emits assistant/message before executing the tool that starts tracking.
+// Include the entire active turn, never a previous user turn or inherited context.
+function boundary(session) {
+  if (session?.eventAt)
+    for (let i = session.seq - 1; i >= 0; i--) {
+      const e = session.eventAt(i)
+      if (e?.type === 'turn/start') return { seq: i, start: typeof e.time === 'number' ? e.time : Date.now() }
+    }
+  return { seq: 0, start: Date.now() }
+}
+
 function counters(e) {
   return { type: e.type, data: { usage: e.data.usage, source: e.data.message?.source } }
 }
@@ -93,15 +117,27 @@ export function account(store, engine, session, event) {
   if (!task) return
   if (
     Date.now() - task.start > 86400000 ||
-    (event.type === 'user/message' && event.data?.message?.source?.kind === 'user')
+    (event.type === 'user/message' &&
+      (event.data?.source?.kind ?? event.data?.message?.source?.kind) === 'user')
   ) {
     pending.delete(session)
     return
   }
-  if (!['assistant/message', 'assistant/attempt'].includes(event.type)) return
-  task.events.push(counters(event))
-  const blocks = event.data.message?.content
-  if (!Array.isArray(blocks) || !blocks.some((b) => b.type === 'text' && b.text?.includes(task.id))) return
+  if (['assistant/message', 'assistant/attempt'].includes(event.type)) {
+    task.events.push(counters(event))
+    const blocks = event.data.message?.content
+    if (
+      Array.isArray(blocks) &&
+      !blocks.some((b) => b.type === 'tool-call') &&
+      blocks.some((b) => b.type === 'text' && b.text?.includes(task.id))
+    )
+      task.delivered = true
+    return
+  }
+  // The root can finish its delegation turn before the worker responds. A second
+  // inbox notification may arrive after the card but before this turn closes.
+  if (event.type !== 'turn/end' || !task.delivered) return
+  const end = event.time ?? Date.now()
   pending.delete(session)
   return engine._withLock(task.id, async () => {
     const p = store.pathsFor(task.id),
@@ -109,8 +145,8 @@ export function account(store, engine, session, event) {
     const book = await readJson(path)
     if (!book?.stats?.started || (book.stats.started < task.start - 1000 && task.role === 'main')) return
     const { stats } = book
-    stats[task.role] = meter(task.events, task.start, 0)
-    stats.seconds = Math.ceil((Date.now() - Math.min(task.start, stats.started)) / 1000)
+    stats[task.role] = meter(task.events, task.start, 0, end)
+    stats.seconds = Math.ceil((end - Math.min(task.start, stats.started)) / 1000)
     if (stats.worker && stats.main) {
       const sum = (k) => stats.worker[k] + stats.main[k]
       if (Number.isFinite(sum('tokens'))) {
@@ -123,19 +159,23 @@ export function account(store, engine, session, event) {
         const source = { model: stats.worker.modelPrice && stats.main.modelPrice ? 'deepseek-flash' : '' }
         const combined = meter(
           [{ type: 'assistant/message', data: { usage, source } }],
-          Date.now() - stats.seconds * 1000,
+          Math.min(task.start, stats.started),
           stats.audio,
+          end,
         )
-        Object.assign(stats, { price: undefined, modelPrice: undefined }, combined, { combined: true })
+        Object.assign(stats, { price: undefined, modelPrice: undefined }, combined, {
+          combined: true,
+          seconds: stats.seconds,
+        })
       }
     }
-    await writeJson(path, book)
     await atomicWriteFile(p.summaryHtml, reader(p, await store.readMeta(task.id), book, book.initial || 'L2'))
+    await writeJson(path, book)
   })
 }
 const tasks = new WeakMap()
 export function begin(exec) {
-  if (exec?.agent) tasks.set(exec.agent, { start: Date.now(), seq: exec.agent.session?.seq || 0 })
+  if (exec?.agent) tasks.set(exec.agent, boundary(exec.agent.session))
 }
 export function prepared(exec, result) {
   const task = tasks.get(exec?.agent)
@@ -161,31 +201,35 @@ export function sessionTools(ctx, engine, store) {
       description,
       parameters: { type: 'object', properties, additionalProperties: false },
       output: { schema: { type: 'object' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
-      execute,
+      execute: async (...args) => JSON.parse(JSON.stringify(await execute(...args))),
     })
   return [
     tool(
       'bili_recap_plan',
-      '主代理先检查片源和缓存。裸链接省略 mode，未命中时限时提问。明确要求传 mode。',
+      '主代理先检查片源和缓存。裸链接省略 mode，预计超过 1 元才确认。明确要求传 mode。',
       {
         url: { type: 'string' },
         mode: { type: 'string', enum: ['all', 'L1', 'L2', 'L3', 'L4', 'L5', 'question'] },
         refresh: { type: 'boolean' },
       },
       async (args, exec) => {
-        const start = Date.now()
+        const { start, seq } = boundary(exec.agent?.session)
         const video = await engine.client.resolveVideo(args.url, exec.signal)
         const hit = !args.refresh && (await cached(store, video, args.mode || 'all'))
         if (hit) return hit
-        if (args.mode !== 'question')
-          track(
-            exec.agent?.session,
-            workIdFor(video),
-            'main',
-            start,
-            Math.max(0, (exec.agent?.session?.seq || 0) - 100),
-          )
-        return { mode: args.mode || (await choose(ctx.get?.('userQuestions') || ctx.userQuestions, exec)) }
+        const id = workIdFor(video)
+        const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
+        const transcript = await store.readTranscript(id).catch(() => null)
+        await confirmCost(
+          ctx.get?.('userQuestions') || ctx.userQuestions,
+          exec,
+          estimate(video, prior?.stats, transcript?.complete && +transcript.cid === +video.cid),
+        )
+        if (args.mode !== 'question') track(exec.agent?.session, workIdFor(video), 'main', start, seq)
+        return {
+          mode: args.mode || 'all',
+          next: '立即委派一次 subagent 并结束本轮，等待异步完成通知。不要轮询、查文件、查会话或验收。完成通知直接原样转交 chatMarkdown。',
+        }
       },
     ),
     tool(
@@ -198,15 +242,17 @@ export function sessionTools(ctx, engine, store) {
       },
       async ({ workId, level, includeDraft }) => {
         if (!workId)
-          return { items: (await history(store)).map(({ id, title, owner }) => ({ id, title, owner })) }
+          return {
+            items: (await history(store)).map(({ id, title, owner, topic }) => ({ id, title, owner, topic })),
+          }
         const p = store.pathsFor(workId),
           book = await readJson(join(p.dir, 'book.json'))
         return {
           meta: await store.readMeta(workId),
-          summary: book?.levels[level || 'L2'],
+          summary: book?.levels[level || 'L2'] ?? null,
           dir: p.dir,
           progress: await readJson(join(p.dir, 'progress.json')),
-          draft: includeDraft ? await readJson(join(p.dir, 'draft.json')) : undefined,
+          draft: includeDraft ? await readJson(join(p.dir, 'draft.json')) : null,
         }
       },
     ),
