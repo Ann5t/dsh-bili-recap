@@ -15,7 +15,8 @@ window.__ModuleLoader__.load({
       nav: 'B站视频',
       eyebrow: 'Bili Recap',
       title: 'B站视频设置',
-      subtitle: '管理 B 站登录凭据与 FFmpeg 运行时。在聊天里发一个 B 站视频链接或说“总结这个视频”就会自动开始。',
+      subtitle:
+        '管理 B 站登录凭据与 FFmpeg 运行时。在聊天里发一个 B 站视频链接或说“总结这个视频”就会自动开始。',
       loading: '正在读取插件状态…',
       loadFailed: '无法读取插件状态。',
       retryLoad: '重新读取',
@@ -30,7 +31,8 @@ window.__ModuleLoader__.load({
       cookieStep3: '找到 SESSDATA，复制它的“值”（Value）。',
       cookieStep4: '把值粘贴到下面这一行：不用写 SESSDATA=，也不用带分号。',
       cookieSessdataLabel: 'SESSDATA（必填，登录凭证）',
-      cookieSessdataDesc: 'B 站的登录会话 Cookie：插件用它代表你的账号读取登录可见内容。它是唯一需要填写的字段。',
+      cookieSessdataDesc:
+        'B 站的登录会话 Cookie：插件用它代表你的账号读取登录可见内容。它是唯一需要填写的字段。',
       cookieSessdataPlaceholder: '粘贴 SESSDATA 的值',
       cookieSave: '保存 Cookie',
       cookieReplace: '更换 Cookie',
@@ -44,7 +46,8 @@ window.__ModuleLoader__.load({
       cookieCleared: 'B 站 Cookie 已清除。',
       cookieClearConfirm: '清除已保存的 B 站 Cookie？清除后将按公开访问处理。',
       ffmpegTitle: 'FFmpeg 运行时',
-      ffmpegDesc: '用来把音轨切成 ASR 分片，以及按时间点抽帧。优先用本机已有版本；没有时自动下载托管版本到 DSH 缓存并校验。',
+      ffmpegDesc:
+        '用来把音轨切成 ASR 分片，以及按时间点抽帧。优先用本机已有版本；没有时自动下载托管版本到 DSH 缓存并校验。',
       ffmpegStatusOk: '可用',
       ffmpegStatusMissing: '未找到',
       ffmpegStatusDownloading: '下载中',
@@ -74,7 +77,8 @@ window.__ModuleLoader__.load({
       downloadStarted: '已开始下载 FFmpeg。',
       ffmpegManualNotUsed: '已保存的手动路径当前未被使用，正在使用自动检测到的版本。',
       dataTitle: '输出与数据',
-      dataDesc: '每个视频会生成一个本地文件夹：summary.md、images/ 和自动导出的单文件 summary.html。完整转写也会保存在同目录的 transcript.txt，不进入主对话上下文。',
+      dataDesc:
+        '每个视频会生成一个本地文件夹：summary.md、images/ 和自动导出的单文件 summary.html。完整转写也会保存在同目录的 transcript.txt，不进入主对话上下文。',
       dataDirLabel: '数据目录',
       versionLabel: '版本',
     }
@@ -83,22 +87,28 @@ window.__ModuleLoader__.load({
       nav: 'Bilibili videos',
       eyebrow: 'Bili Recap',
       title: 'Bilibili video settings',
-      subtitle: 'Manage Bilibili sign-in credentials and the FFmpeg runtime. Send a Bilibili video link in chat or say "summarize this video" to start automatically.',
+      subtitle:
+        'Manage Bilibili sign-in credentials and the FFmpeg runtime. Send a Bilibili video link in chat or say "summarize this video" to start automatically.',
       loading: 'Reading plugin state…',
       loadFailed: 'Could not read plugin state.',
       retryLoad: 'Try again',
       cookieTitle: 'Bilibili account (optional)',
-      cookieDesc: 'Configure it to access login-only videos, higher quality, or uploads your account can view. Public videos work without it.',
+      cookieDesc:
+        'Configure it to access login-only videos, higher quality, or uploads your account can view. Public videos work without it.',
       configured: 'Configured',
       notConfigured: 'Not configured',
-      cookieConfiguredDesc: 'A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.',
-      cookieGuideIntro: 'First-time setup — get the SESSDATA value using these steps (stored only in the local DSH credential store):',
+      cookieConfiguredDesc:
+        'A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.',
+      cookieGuideIntro:
+        'First-time setup — get the SESSDATA value using these steps (stored only in the local DSH credential store):',
       cookieStep1: 'Open bilibili.com in your browser and sign in.',
-      cookieStep2: 'Press F12 to open DevTools, then choose Application → Cookies → https://www.bilibili.com.',
+      cookieStep2:
+        'Press F12 to open DevTools, then choose Application → Cookies → https://www.bilibili.com.',
       cookieStep3: 'Find SESSDATA and copy its Value.',
       cookieStep4: 'Paste the value into the single field below. No cookie name or semicolon is needed.',
       cookieSessdataLabel: 'SESSDATA (required, session credential)',
-      cookieSessdataDesc: 'Bilibili login-session cookie. The plugin uses it to read login-only content as your account; it is the only field you need to fill in.',
+      cookieSessdataDesc:
+        'Bilibili login-session cookie. The plugin uses it to read login-only content as your account; it is the only field you need to fill in.',
       cookieSessdataPlaceholder: 'Paste the SESSDATA Value',
       cookieSave: 'Save Cookie',
       cookieReplace: 'Replace Cookie',
@@ -112,7 +122,8 @@ window.__ModuleLoader__.load({
       cookieCleared: 'Bilibili Cookie cleared.',
       cookieClearConfirm: 'Clear the saved Bilibili Cookie? Public access will be used afterwards.',
       ffmpegTitle: 'FFmpeg runtime',
-      ffmpegDesc: 'Used to split audio for ASR and to extract frames at timestamps. An existing local FFmpeg is preferred; otherwise the plugin downloads and verifies a managed copy in the DSH cache.',
+      ffmpegDesc:
+        'Used to split audio for ASR and to extract frames at timestamps. An existing local FFmpeg is preferred; otherwise the plugin downloads and verifies a managed copy in the DSH cache.',
       ffmpegStatusOk: 'Available',
       ffmpegStatusMissing: 'Not found',
       ffmpegStatusDownloading: 'Downloading',
@@ -127,7 +138,8 @@ window.__ModuleLoader__.load({
       ffmpegSourceManaged: 'Managed by plugin',
       ffmpegDownloadingText: 'Downloading the portable FFmpeg build from gyan.dev (about 119 MB)…',
       ffmpegExtractingText: 'Download finished. Verifying SHA-256 and extracting…',
-      ffmpegMissingText: 'FFmpeg was not found. The plugin will download the portable build (about 119 MB), verify it, and place it in the DSH cache.',
+      ffmpegMissingText:
+        'FFmpeg was not found. The plugin will download the portable build (about 119 MB), verify it, and place it in the DSH cache.',
       ffmpegRetryDownload: 'Retry download',
       ffmpegDownload: 'Download FFmpeg',
       ffmpegRedetect: 'Check again',
@@ -140,9 +152,11 @@ window.__ModuleLoader__.load({
       ffmpegRedetected: 'FFmpeg checked again.',
       ffmpegPathEmptyError: 'Enter the ffmpeg executable path first.',
       downloadStarted: 'FFmpeg download started.',
-      ffmpegManualNotUsed: 'The saved manual path is not currently used; the automatically detected version is active.',
+      ffmpegManualNotUsed:
+        'The saved manual path is not currently used; the automatically detected version is active.',
       dataTitle: 'Output and data',
-      dataDesc: 'Each video gets a local folder with summary.md, images/, and an automatically exported single-file summary.html. The full transcript is saved next to them as transcript.txt and stays out of the main conversation context.',
+      dataDesc:
+        'Each video gets a local folder with summary.md, images/, and an automatically exported single-file summary.html. The full transcript is saved next to them as transcript.txt and stays out of the main conversation context.',
       dataDirLabel: 'Data directory',
       versionLabel: 'Version',
     }
@@ -200,11 +214,19 @@ window.__ModuleLoader__.load({
 `.trim()
 
     function readSkipped() {
-      try { return window.localStorage.getItem(SKIP_KEY) === '1' } catch { return false }
+      try {
+        return window.localStorage.getItem(SKIP_KEY) === '1'
+      } catch {
+        return false
+      }
     }
 
     function writeSkipped(value) {
-      try { window.localStorage.setItem(SKIP_KEY, value ? '1' : '0') } catch { /* local storage may be unavailable */ }
+      try {
+        window.localStorage.setItem(SKIP_KEY, value ? '1' : '0')
+      } catch {
+        /* local storage may be unavailable */
+      }
     }
 
     async function api(path, payload) {
@@ -220,7 +242,11 @@ window.__ModuleLoader__.load({
         throw new Error(String(error?.message ?? error))
       }
       let data = null
-      try { data = await response.json() } catch { /* not JSON */ }
+      try {
+        data = await response.json()
+      } catch {
+        /* not JSON */
+      }
       if (!response.ok || data?.ok === false) {
         throw new Error(String(data?.error || `HTTP ${response.status}`))
       }
@@ -234,11 +260,20 @@ window.__ModuleLoader__.load({
     }
 
     function BiliRecapIcon({ size = 18, active = false }) {
-      return h('svg', {
-        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
-        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
-        'aria-hidden': true, style: { display: 'block', opacity: active ? 1 : 0.82 },
-      },
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': true,
+          style: { display: 'block', opacity: active ? 1 : 0.82 },
+        },
         h('rect', { x: 2.8, y: 5.2, width: 18.4, height: 13.6, rx: 3 }),
         h('path', { d: 'M9.8 9.1l4.7 3.3-4.7 3.3z', fill: 'currentColor', stroke: 'none' }),
         h('path', { d: 'M6.3 2.9l2 2.3M17.7 2.9l-2 2.3' }),
@@ -250,7 +285,9 @@ window.__ModuleLoader__.load({
         try {
           const translated = typeof t === 'function' ? t(key) : ''
           if (typeof translated === 'string' && translated !== '' && translated !== key) return translated
-        } catch { /* fall through */ }
+        } catch {
+          /* fall through */
+        }
         return zh[key] ?? en[key] ?? key
       }
 
@@ -268,14 +305,18 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         let alive = true
-        api('/state').then((data) => {
-          if (!alive) return
-          setState(data)
-          setLoadError('')
-        }).catch((reason) => {
-          if (alive) setLoadError(String(reason?.message ?? reason))
-        })
-        return () => { alive = false }
+        api('/state')
+          .then((data) => {
+            if (!alive) return
+            setState(data)
+            setLoadError('')
+          })
+          .catch((reason) => {
+            if (alive) setLoadError(String(reason?.message ?? reason))
+          })
+        return () => {
+          alive = false
+        }
       }, [])
 
       useEffect(() => {
@@ -290,11 +331,13 @@ window.__ModuleLoader__.load({
         if (ffmpegStatus !== 'downloading' && ffmpegStatus !== 'extracting') return undefined
         let alive = true
         const timer = window.setInterval(() => {
-          api('/state').then((data) => {
-            if (alive) setState(data)
-          }).catch((reason) => {
-            if (alive) setError(String(reason?.message ?? reason))
-          })
+          api('/state')
+            .then((data) => {
+              if (alive) setState(data)
+            })
+            .catch((reason) => {
+              if (alive) setError(String(reason?.message ?? reason))
+            })
         }, 1000)
         return () => {
           alive = false
@@ -305,11 +348,14 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (ffmpegStatus === 'missing' && !autoAttempted.current) {
           autoAttempted.current = true
-          api('/ffmpeg/download', {}).then((data) => {
-            if (data?.ffmpeg) setState((previous) => (previous ? { ...previous, ffmpeg: data.ffmpeg } : previous))
-          }).catch((reason) => {
-            setError(String(reason?.message ?? reason))
-          })
+          api('/ffmpeg/download', {})
+            .then((data) => {
+              if (data?.ffmpeg)
+                setState((previous) => (previous ? { ...previous, ffmpeg: data.ffmpeg } : previous))
+            })
+            .catch((reason) => {
+              setError(String(reason?.message ?? reason))
+            })
         }
       }, [ffmpegStatus])
 
@@ -334,11 +380,15 @@ window.__ModuleLoader__.load({
       }
 
       function mergeFfmpegResult(data) {
-        setState((previous) => previous ? {
-          ...previous,
-          ffmpeg: data.ffmpeg ?? previous.ffmpeg,
-          manualFfmpegPath: data.manualFfmpegPath ?? previous.manualFfmpegPath,
-        } : previous)
+        setState((previous) =>
+          previous
+            ? {
+                ...previous,
+                ffmpeg: data.ffmpeg ?? previous.ffmpeg,
+                manualFfmpegPath: data.manualFfmpegPath ?? previous.manualFfmpegPath,
+              }
+            : previous,
+        )
       }
 
       function saveCookie() {
@@ -350,7 +400,9 @@ window.__ModuleLoader__.load({
           const result = await api('/cookie', { sessdata: sessdataDraft.trim() })
           setSessdataDraft('')
           setShowCookieForm(false)
-          setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous)
+          setState((previous) =>
+            previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous,
+          )
           setNotice(tr('cookieSaved'))
         })
       }
@@ -361,7 +413,9 @@ window.__ModuleLoader__.load({
           const result = await api('/cookie/clear', {})
           setSessdataDraft('')
           setShowCookieForm(false)
-          setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous)
+          setState((previous) =>
+            previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous,
+          )
           setNotice(tr('cookieCleared'))
         })
       }
@@ -419,60 +473,110 @@ window.__ModuleLoader__.load({
       const disabled = busy !== ''
 
       function button(label, onClick, options = {}) {
-        return h('button', {
-          type: 'button',
-          className: `bili-recap-btn${options.primary ? ' bili-recap-btn--primary' : ''}`,
-          onClick,
-          disabled: disabled || options.disabled === true,
-          ...(options.title ? { title: options.title } : {}),
-        }, label)
+        return h(
+          'button',
+          {
+            type: 'button',
+            className: `bili-recap-btn${options.primary ? ' bili-recap-btn--primary' : ''}`,
+            onClick,
+            disabled: disabled || options.disabled === true,
+            ...(options.title ? { title: options.title } : {}),
+          },
+          label,
+        )
       }
 
       function cookieCard() {
         const configured = state?.cookie?.configured === true
         const editing = showCookieForm || (!configured && !skipped)
         const children = [
-          h('div', { className: 'bili-recap-card-head' },
+          h(
+            'div',
+            { className: 'bili-recap-card-head' },
             h('h2', { className: 'bili-recap-h2' }, tr('cookieTitle')),
-            h('span', { className: `bili-recap-badge ${configured ? 'bili-recap-badge--ok' : 'bili-recap-badge--idle'}` }, configured ? tr('configured') : tr('notConfigured'))),
+            h(
+              'span',
+              {
+                className: `bili-recap-badge ${configured ? 'bili-recap-badge--ok' : 'bili-recap-badge--idle'}`,
+              },
+              configured ? tr('configured') : tr('notConfigured'),
+            ),
+          ),
           h('p', { className: 'bili-recap-desc' }, tr('cookieDesc')),
         ]
 
         if (configured) {
           children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieConfiguredDesc')))
           if (!showCookieForm) {
-            children.push(h('div', { className: 'bili-recap-actions' },
-              button(tr('cookieReplace'), () => setShowCookieForm(true)),
-              button(tr('cookieClear'), clearCookie)))
+            children.push(
+              h(
+                'div',
+                { className: 'bili-recap-actions' },
+                button(tr('cookieReplace'), () => setShowCookieForm(true)),
+                button(tr('cookieClear'), clearCookie),
+              ),
+            )
           }
         } else if (skipped && !showCookieForm) {
           children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieSkipped')))
-          children.push(h('div', { className: 'bili-recap-actions' }, button(tr('cookieSetup'), setupCookie, { primary: true })))
+          children.push(
+            h(
+              'div',
+              { className: 'bili-recap-actions' },
+              button(tr('cookieSetup'), setupCookie, { primary: true }),
+            ),
+          )
         }
 
         if (editing) {
           if (!configured) {
             children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieGuideIntro')))
-            children.push(h('ol', { className: 'bili-recap-steps' },
-              h('li', null, tr('cookieStep1')),
-              h('li', null, tr('cookieStep2')),
-              h('li', null, tr('cookieStep3')),
-              h('li', null, tr('cookieStep4'))))
+            children.push(
+              h(
+                'ol',
+                { className: 'bili-recap-steps' },
+                h('li', null, tr('cookieStep1')),
+                h('li', null, tr('cookieStep2')),
+                h('li', null, tr('cookieStep3')),
+                h('li', null, tr('cookieStep4')),
+              ),
+            )
           }
-          children.push(h('div', { className: 'bili-recap-cookie-field' },
-            h('label', { className: 'bili-recap-label', htmlFor: 'bili-recap-sessdata' }, tr('cookieSessdataLabel')),
-            h('input', {
-              id: 'bili-recap-sessdata', className: 'bili-recap-input', type: 'password',
-              value: sessdataDraft, placeholder: tr('cookieSessdataPlaceholder'),
-              spellCheck: false, autoComplete: 'off',
-              onChange: (event) => setSessdataDraft(event.target.value),
-            }),
-            h('p', { className: 'bili-recap-muted bili-recap-cookie-hint' }, tr('cookieSessdataDesc'))))
-          children.push(h('div', { className: 'bili-recap-actions' },
-            button(tr('cookieSave'), saveCookie, { primary: true }),
-            configured
-              ? button(tr('cookieCancel'), () => { setShowCookieForm(false); setSessdataDraft('') })
-              : button(tr('cookieSkip'), skipCookie)))
+          children.push(
+            h(
+              'div',
+              { className: 'bili-recap-cookie-field' },
+              h(
+                'label',
+                { className: 'bili-recap-label', htmlFor: 'bili-recap-sessdata' },
+                tr('cookieSessdataLabel'),
+              ),
+              h('input', {
+                id: 'bili-recap-sessdata',
+                className: 'bili-recap-input',
+                type: 'password',
+                value: sessdataDraft,
+                placeholder: tr('cookieSessdataPlaceholder'),
+                spellCheck: false,
+                autoComplete: 'off',
+                onChange: (event) => setSessdataDraft(event.target.value),
+              }),
+              h('p', { className: 'bili-recap-muted bili-recap-cookie-hint' }, tr('cookieSessdataDesc')),
+            ),
+          )
+          children.push(
+            h(
+              'div',
+              { className: 'bili-recap-actions' },
+              button(tr('cookieSave'), saveCookie, { primary: true }),
+              configured
+                ? button(tr('cookieCancel'), () => {
+                    setShowCookieForm(false)
+                    setSessdataDraft('')
+                  })
+                : button(tr('cookieSkip'), skipCookie),
+            ),
+          )
         }
 
         return h('section', { className: 'bili-recap-card' }, ...children)
@@ -502,88 +606,193 @@ window.__ModuleLoader__.load({
         const ff = state?.ffmpeg || { status: 'unchecked' }
         const status = ff.status || 'unchecked'
         const children = [
-          h('div', { className: 'bili-recap-card-head' },
+          h(
+            'div',
+            { className: 'bili-recap-card-head' },
             h('h2', { className: 'bili-recap-h2' }, tr('ffmpegTitle')),
-            ffmpegBadge(ff)),
+            ffmpegBadge(ff),
+          ),
           h('p', { className: 'bili-recap-desc' }, tr('ffmpegDesc')),
         ]
 
         if (status === 'ok') {
-          children.push(h('dl', { className: 'bili-recap-kv' },
-            h('div', { className: 'bili-recap-kv-row' },
-              h('dt', null, tr('ffmpegVersion')), h('dd', null, ff.version || '—')),
-            h('div', { className: 'bili-recap-kv-row' },
-              h('dt', null, tr('ffmpegSourceLabel')), h('dd', null, sourceLabel(ff.source))),
-            h('div', { className: 'bili-recap-kv-row' },
-              h('dt', null, tr('ffmpegPathLabel')), h('dd', null, h('code', { className: 'bili-recap-path' }, ff.path || '—')))))
-          if (state.manualFfmpegPath && ff.source !== 'manual') children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegManualNotUsed')))
+          children.push(
+            h(
+              'dl',
+              { className: 'bili-recap-kv' },
+              h(
+                'div',
+                { className: 'bili-recap-kv-row' },
+                h('dt', null, tr('ffmpegVersion')),
+                h('dd', null, ff.version || '—'),
+              ),
+              h(
+                'div',
+                { className: 'bili-recap-kv-row' },
+                h('dt', null, tr('ffmpegSourceLabel')),
+                h('dd', null, sourceLabel(ff.source)),
+              ),
+              h(
+                'div',
+                { className: 'bili-recap-kv-row' },
+                h('dt', null, tr('ffmpegPathLabel')),
+                h('dd', null, h('code', { className: 'bili-recap-path' }, ff.path || '—')),
+              ),
+            ),
+          )
+          if (state.manualFfmpegPath && ff.source !== 'manual')
+            children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegManualNotUsed')))
         } else if (status === 'downloading') {
           children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegDownloadingText')))
           const progress = ff.progress || {}
           const received = Number(progress.received) || 0
           const total = Number(progress.total) || 0
           const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((received / total) * 100))) : null
-          children.push(h('div', {
-            className: 'bili-recap-progress', role: 'progressbar', 'aria-label': tr('ffmpegStatusDownloading'),
-            'aria-valuemin': 0, 'aria-valuemax': 100, ...(percent === null ? {} : { 'aria-valuenow': percent }),
-          }, h('div', {
-            className: `bili-recap-progress-bar${percent === null ? ' bili-recap-progress-bar--indeterminate' : ''}`,
-            ...(percent === null ? {} : { style: { width: `${percent}%` } }),
-          })))
-          children.push(h('p', { className: 'bili-recap-muted' }, total > 0 ? `${formatBytes(received)} / ${formatBytes(total)} · ${percent}%` : formatBytes(received)))
+          children.push(
+            h(
+              'div',
+              {
+                className: 'bili-recap-progress',
+                role: 'progressbar',
+                'aria-label': tr('ffmpegStatusDownloading'),
+                'aria-valuemin': 0,
+                'aria-valuemax': 100,
+                ...(percent === null ? {} : { 'aria-valuenow': percent }),
+              },
+              h('div', {
+                className: `bili-recap-progress-bar${percent === null ? ' bili-recap-progress-bar--indeterminate' : ''}`,
+                ...(percent === null ? {} : { style: { width: `${percent}%` } }),
+              }),
+            ),
+          )
+          children.push(
+            h(
+              'p',
+              { className: 'bili-recap-muted' },
+              total > 0
+                ? `${formatBytes(received)} / ${formatBytes(total)} · ${percent}%`
+                : formatBytes(received),
+            ),
+          )
         } else if (status === 'extracting') {
           children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegExtractingText')))
-          children.push(h('div', { className: 'bili-recap-progress', role: 'progressbar', 'aria-label': tr('ffmpegStatusExtracting') },
-            h('div', { className: 'bili-recap-progress-bar bili-recap-progress-bar--indeterminate' })))
+          children.push(
+            h(
+              'div',
+              {
+                className: 'bili-recap-progress',
+                role: 'progressbar',
+                'aria-label': tr('ffmpegStatusExtracting'),
+              },
+              h('div', { className: 'bili-recap-progress-bar bili-recap-progress-bar--indeterminate' }),
+            ),
+          )
         } else if (status === 'missing') {
           children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegMissingText')))
-          children.push(h('div', { className: 'bili-recap-actions' },
-            button(tr('ffmpegDownload'), downloadFfmpeg, { primary: true }),
-            button(tr('ffmpegRedetect'), redetectFfmpeg)))
+          children.push(
+            h(
+              'div',
+              { className: 'bili-recap-actions' },
+              button(tr('ffmpegDownload'), downloadFfmpeg, { primary: true }),
+              button(tr('ffmpegRedetect'), redetectFfmpeg),
+            ),
+          )
         } else if (status === 'error') {
           children.push(h('p', { className: 'bili-recap-error' }, ff.error || tr('ffmpegStatusError')))
-          children.push(h('div', { className: 'bili-recap-actions' },
-            button(tr('ffmpegRetryDownload'), downloadFfmpeg, { primary: true }),
-            button(tr('ffmpegRedetect'), redetectFfmpeg)))
+          children.push(
+            h(
+              'div',
+              { className: 'bili-recap-actions' },
+              button(tr('ffmpegRetryDownload'), downloadFfmpeg, { primary: true }),
+              button(tr('ffmpegRedetect'), redetectFfmpeg),
+            ),
+          )
         } else {
           children.push(h('p', { className: 'bili-recap-muted' }, tr('loading')))
         }
 
-        children.push(h('div', { className: 'bili-recap-field' },
-          h('label', { className: 'bili-recap-label', htmlFor: 'bili-recap-ffmpeg-path' }, tr('ffmpegManualLabel')),
-          h('div', { className: 'bili-recap-field-row' },
-            h('input', {
-              id: 'bili-recap-ffmpeg-path', className: 'bili-recap-input', type: 'text',
-              value: pathDraft, placeholder: tr('ffmpegManualPlaceholder'), spellCheck: false,
-              onChange: (event) => setPathDraft(event.target.value),
-            }),
-            button(tr('ffmpegSavePath'), savePath, { disabled: pathDraft.trim() === '' }),
-            button(tr('ffmpegClearPath'), clearPath, { disabled: pathDraft.trim() === '' && !state.manualFfmpegPath }))))
+        children.push(
+          h(
+            'div',
+            { className: 'bili-recap-field' },
+            h(
+              'label',
+              { className: 'bili-recap-label', htmlFor: 'bili-recap-ffmpeg-path' },
+              tr('ffmpegManualLabel'),
+            ),
+            h(
+              'div',
+              { className: 'bili-recap-field-row' },
+              h('input', {
+                id: 'bili-recap-ffmpeg-path',
+                className: 'bili-recap-input',
+                type: 'text',
+                value: pathDraft,
+                placeholder: tr('ffmpegManualPlaceholder'),
+                spellCheck: false,
+                onChange: (event) => setPathDraft(event.target.value),
+              }),
+              button(tr('ffmpegSavePath'), savePath, { disabled: pathDraft.trim() === '' }),
+              button(tr('ffmpegClearPath'), clearPath, {
+                disabled: pathDraft.trim() === '' && !state.manualFfmpegPath,
+              }),
+            ),
+          ),
+        )
 
         return h('section', { className: 'bili-recap-card' }, ...children)
       }
 
       function dataCard() {
-        return h('section', { className: 'bili-recap-card' },
+        return h(
+          'section',
+          { className: 'bili-recap-card' },
           h('h2', { className: 'bili-recap-h2' }, tr('dataTitle')),
           h('p', { className: 'bili-recap-desc' }, tr('dataDesc')),
           h('p', { className: 'bili-recap-muted' }, `${tr('dataDirLabel')}：`),
-          h('code', { className: 'bili-recap-path' }, state?.dataDir || '—'))
+          h('code', { className: 'bili-recap-path' }, state?.dataDir || '—'),
+        )
       }
 
-      const header = h('header', null,
+      const header = h(
+        'header',
+        null,
         h('div', { className: 'bili-recap-eyebrow' }, tr('eyebrow')),
         h('h1', { className: 'bili-recap-title' }, tr('title')),
-        h('p', { className: 'bili-recap-subtitle' }, tr('subtitle')))
+        h('p', { className: 'bili-recap-subtitle' }, tr('subtitle')),
+      )
 
       let content
       if (!state) {
-        content = h('div', { className: 'bili-recap-card' },
-          h('p', { className: loadError ? 'bili-recap-error' : 'bili-recap-muted' }, loadError ? `${tr('loadFailed')} ${loadError}` : tr('loading')),
-          loadError ? h('div', { className: 'bili-recap-actions' }, h('button', {
-            type: 'button', className: 'bili-recap-btn',
-            onClick: () => { setLoadError(''); api('/state').then(setState).catch((reason) => setLoadError(String(reason?.message ?? reason))) },
-          }, tr('retryLoad'))) : null)
+        content = h(
+          'div',
+          { className: 'bili-recap-card' },
+          h(
+            'p',
+            { className: loadError ? 'bili-recap-error' : 'bili-recap-muted' },
+            loadError ? `${tr('loadFailed')} ${loadError}` : tr('loading'),
+          ),
+          loadError
+            ? h(
+                'div',
+                { className: 'bili-recap-actions' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'bili-recap-btn',
+                    onClick: () => {
+                      setLoadError('')
+                      api('/state')
+                        .then(setState)
+                        .catch((reason) => setLoadError(String(reason?.message ?? reason)))
+                    },
+                  },
+                  tr('retryLoad'),
+                ),
+              )
+            : null,
+        )
       } else {
         content = [
           error ? h('div', { className: 'bili-recap-error-box', role: 'alert' }, error) : null,
@@ -594,15 +803,27 @@ window.__ModuleLoader__.load({
         ]
       }
 
-      return h(React.Fragment, null,
+      return h(
+        React.Fragment,
+        null,
         h('style', null, CSS),
-        h('section', { className: 'bili-recap-page' },
-          h('div', { className: 'bili-recap-inner' },
+        h(
+          'section',
+          { className: 'bili-recap-page' },
+          h(
+            'div',
+            { className: 'bili-recap-inner' },
             header,
             ...(Array.isArray(content) ? content : [content]),
-            h('div', { className: 'bili-recap-footer' },
+            h(
+              'div',
+              { className: 'bili-recap-footer' },
               h('span', null, `${tr('versionLabel')} ${state?.version ? `v${state.version}` : ''}`),
-              h('span', null, 'dsh-bili-recap')))))
+              h('span', null, 'dsh-bili-recap'),
+            ),
+          ),
+        ),
+      )
     }
 
     return {
@@ -610,26 +831,75 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
         const t = ctx.locale.bind(NS)
-        ctx.inject(['sidebarRightTabs','sidebarRight','layout'], c=>{
-          const id='dsh-bili-recap/article'
-          c.effect(()=>c.sidebarRightTabs.register({id,kind:'biliReading',priority:'builtin',title:()=> '视频阅读'}))
-          c.slots.inject('sidebar.right.pane.tab',()=>c.slots.register({name:'sidebar.right.pane.tab',key:id},Tab))
-          layout=c.layout;side=c.sidebarRight
-          c.on('dispose',()=>{side=layout=undefined})
+        ctx.inject(['sidebarRightTabs', 'sidebarRight', 'layout'], (c) => {
+          const id = 'dsh-bili-recap/article'
+          c.effect(() =>
+            c.sidebarRightTabs.register({
+              id,
+              kind: 'biliReading',
+              priority: 'builtin',
+              title: () => '视频阅读',
+            }),
+          )
+          c.slots.inject('sidebar.right.pane.tab', () =>
+            c.slots.register({ name: 'sidebar.right.pane.tab', key: id }, Tab),
+          )
+          layout = c.layout
+          side = c.sidebarRight
+          c.on('dispose', () => {
+            side = layout = undefined
+          })
         })
-        ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bili-recap',locale:NS},BiliRecapPage))
-        ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({name:'conversation.chat.markdown.fence',key:'bili-recap',id:'dsh-bili-recap/reader'},Card))
-        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
-          name: 'conversation.chat.turnTail', id: 'dsh-bili-recap/turn-recovery', order: 60,
-        }, RecapTail))
-        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist', id: PANEL_ID, order: 30, label: () => t('nav'),
-        }, BiliRecapIcon))
-        ctx.slots.inject('main', () => ctx.slots.register({
-          name: 'main', key: PANEL_ID, locale: NS,
-        }, props=>h('div',{className:'bili-recap-page',style:{height:'100%',overflow:'auto'}},h('style',null,CSS),h('div',{className:'bili-recap-inner'},h(History,props)))))
+        ctx.slots.inject('plugins.bundle.config', () =>
+          ctx.slots.register(
+            { name: 'plugins.bundle.config', key: 'dsh-bili-recap', locale: NS },
+            BiliRecapPage,
+          ),
+        )
+        ctx.slots.inject('conversation.chat.markdown.fence', () =>
+          ctx.slots.register(
+            { name: 'conversation.chat.markdown.fence', key: 'bili-recap', id: 'dsh-bili-recap/reader' },
+            Card,
+          ),
+        )
+        ctx.slots.inject('conversation.chat.turnTail', () =>
+          ctx.slots.register(
+            {
+              name: 'conversation.chat.turnTail',
+              id: 'dsh-bili-recap/turn-recovery',
+              order: 60,
+            },
+            RecapTail,
+          ),
+        )
+        ctx.slots.inject('sidebar.panellist', () =>
+          ctx.slots.register(
+            {
+              name: 'sidebar.panellist',
+              id: PANEL_ID,
+              order: 30,
+              label: () => t('nav'),
+            },
+            BiliRecapIcon,
+          ),
+        )
+        ctx.slots.inject('main', () =>
+          ctx.slots.register(
+            {
+              name: 'main',
+              key: PANEL_ID,
+              locale: NS,
+            },
+            (props) =>
+              h(
+                'div',
+                { className: 'bili-recap-page', style: { height: '100%', overflow: 'auto' } },
+                h('style', null, CSS),
+                h('div', { className: 'bili-recap-inner' }, h(History, props)),
+              ),
+          ),
+        )
       },
     }
   },
 })
-

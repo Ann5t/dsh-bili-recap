@@ -1,5 +1,5 @@
-import {meter,estimate,requiresConfirmation} from './billing.js'
-export {meter,estimate,requiresConfirmation}
+import { meter, estimate, requiresConfirmation } from './billing.js'
+export { meter, estimate, requiresConfirmation }
 import { randomUUID } from 'node:crypto'
 import { textFromMessageContent } from './bilibili.js'
 import { history, cached, checkpoint } from './library.js'
@@ -35,21 +35,21 @@ function registry() {
 }
 const quotes = registry()
 const permits = new Map()
-async function quoteCost(store,video) {
- const id=workIdFor(video)
- const prior=await readJson(join(store.pathsFor(id).dir,'book.json')).catch(()=>null)
- const t=await store.readTranscript(id).catch(()=>null)
- return estimate(video,prior?.visualOnly ? null : prior?.stats,t?.complete && +t.cid===+video.cid)
+async function quoteCost(store, video) {
+  const id = workIdFor(video)
+  const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
+  const t = await store.readTranscript(id).catch(() => null)
+  return estimate(video, prior?.visualOnly ? null : prior?.stats, t?.complete && +t.cid === +video.cid)
 }
-export async function authorizePrepare(store,video,permit){
- const access=permits.get(permit)
- if(access?.id===workIdFor(video) && access.expires>Date.now()){
-   permits.delete(permit)
-   const amount=await quoteCost(store,video)
-   if(!requiresConfirmation(amount)||amount<=access.amount)return
- }
- if(permit || requiresConfirmation(await quoteCost(store,video)))
-   throw Error('未获得本片有效授权，停止并由主会话重新规划。')
+export async function authorizePrepare(store, video, permit) {
+  const access = permits.get(permit)
+  if (access?.id === workIdFor(video) && access.expires > Date.now()) {
+    permits.delete(permit)
+    const amount = await quoteCost(store, video)
+    if (!requiresConfirmation(amount) || amount <= access.amount) return
+  }
+  if (permit || requiresConfirmation(await quoteCost(store, video)))
+    throw Error('未获得本片有效授权，停止并由主会话重新规划。')
 }
 const pending = registry()
 // DSH emits assistant/message before executing the tool that starts tracking.
@@ -68,8 +68,12 @@ function counters(e) {
 }
 // Never constrain a mixed task, a follow-up question, or a different agent.
 export function standaloneRecap(text) {
-  const link = text.trim().replace(/^(?:请)?(?:重新分析这个视频[，,]不复用旧总结|重新分析|分析|总结|回顾)?[。\s：:]*/, '')
-  return /^(?:(?:https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/)?(?:BV[a-zA-Z0-9]{10}|av\d+)|https?:\/\/b23\.tv\/[a-zA-Z0-9]+)\/?(?:\?[a-zA-Z0-9%_.~&=+-]*)?[。\s]*$/i.test(link)
+  const link = text
+    .trim()
+    .replace(/^(?:请)?(?:重新分析这个视频[，,]不复用旧总结|重新分析|分析|总结|回顾)?[。\s：:]*/, '')
+  return /^(?:(?:https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/)?(?:BV[a-zA-Z0-9]{10}|av\d+)|https?:\/\/b23\.tv\/[a-zA-Z0-9]+)\/?(?:\?[a-zA-Z0-9%_.~&=+-]*)?[。\s]*$/i.test(
+    link,
+  )
 }
 export async function guardDelivery(exec, next) {
   const task = pending.get(exec.agent?.session)
@@ -85,9 +89,12 @@ function track(session, id, role, start, seq) {
       (e) => ['assistant/message', 'assistant/attempt'].includes(e.type) && e.data.turn === last?.data.turn,
     )
     .map(counters)
-  const users = log.filter(e => e.type === 'user/message' &&
-    (e.data.message ?? e.data).source?.kind === 'user')
-  const standalone = role === 'main' && users.length === 1 &&
+  const users = log.filter(
+    (e) => e.type === 'user/message' && (e.data.message ?? e.data).source?.kind === 'user',
+  )
+  const standalone =
+    role === 'main' &&
+    users.length === 1 &&
     standaloneRecap(textFromMessageContent((users[0].data.message ?? users[0].data).content))
   pending.set(session, { id, role, start, events, standalone })
 }
@@ -111,10 +118,15 @@ export function account(store, engine, session, event) {
     if (src?.kind === 'subagent-settled') {
       const worker = pending.get(src.senderSessionId)
       const card = worker?.savedCard
-      task.card = src.stopReason === 'completed' && worker?.role === 'worker' &&
-        worker.id === task.id && worker.start >= task.start && card &&
-        message.content?.some?.(block => block.type === 'text' && block.text?.trim() === card.trim())
-        ? card : undefined
+      task.card =
+        src.stopReason === 'completed' &&
+        worker?.role === 'worker' &&
+        worker.id === task.id &&
+        worker.start >= task.start &&
+        card &&
+        message.content?.some?.((block) => block.type === 'text' && block.text?.trim() === card.trim())
+          ? card
+          : undefined
     } else if (src?.form === 'notice') task.card = undefined
   }
   if (['assistant/message', 'assistant/attempt'].includes(event.type)) {
@@ -199,7 +211,10 @@ export function seal(exec, result) {
   if (!task || task.id !== result?.workId || !result?.chatMarkdown) return result
   const worker = pending.get(exec.agent.session)
   if (worker?.role === 'worker' && worker.id === task.id) worker.savedCard = result.chatMarkdown
-  task.delivery = { status:'已保存，任务结束。仅在最终回答中原样输出 chatMarkdown，禁止调用任何工具或发消息。', ...result }
+  task.delivery = {
+    status: '已保存，任务结束。仅在最终回答中原样输出 chatMarkdown，禁止调用任何工具或发消息。',
+    ...result,
+  }
   return task.delivery
 }
 export function begin(exec) {
@@ -229,7 +244,9 @@ export function sessionTools(ctx, engine, store) {
       description,
       parameters: { type: 'object', properties, additionalProperties: false },
       output: { schema: { type: 'object' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
-      execute: async (...args) => (name === "bili_recap_history" ? completed(args[1]) : undefined) ?? JSON.parse(JSON.stringify(await execute(...args))),
+      execute: async (...args) =>
+        (name === 'bili_recap_history' ? completed(args[1]) : undefined) ??
+        JSON.parse(JSON.stringify(await execute(...args))),
     })
   return [
     tool(
@@ -246,7 +263,7 @@ export function sessionTools(ctx, engine, store) {
         const hit = !args.refresh && (await cached(store, video, args.mode || 'all'))
         if (hit) return hit
         const id = workIdFor(video)
-        const amount = await quoteCost(store,video)
+        const amount = await quoteCost(store, video)
         const session = exec.agent?.session
         const key = JSON.stringify([id, args.mode || 'all', !!args.refresh])
         const quote = quotes.get(session)
@@ -319,7 +336,12 @@ export function sessionTools(ctx, engine, store) {
       async ({ workId, level, includeDraft }) => {
         if (!workId)
           return {
-            items: (await history(store,{sizes:false})).map(({ id, title, owner, topic }) => ({ id, title, owner, topic })),
+            items: (await history(store, { sizes: false })).map(({ id, title, owner, topic }) => ({
+              id,
+              title,
+              owner,
+              topic,
+            })),
           }
         const p = store.pathsFor(workId),
           book = await readJson(join(p.dir, 'book.json'))

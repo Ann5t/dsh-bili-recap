@@ -3,18 +3,32 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { buildChatMarkdown, buildSummaryFileLinks, buildSummaryMarkdown, buildSummaryHtml, inspectSummarySections } from '../src/summary-export.js'
+import {
+  buildChatMarkdown,
+  buildSummaryFileLinks,
+  buildSummaryMarkdown,
+  buildSummaryHtml,
+  inspectSummarySections,
+} from '../src/summary-export.js'
 
 const meta = {
-  title: '测试视频', owner: '测试 UP 主', duration: 213, pageCount: 1, page: 1,
+  title: '测试视频',
+  owner: '测试 UP 主',
+  duration: 213,
+  pageCount: 1,
+  page: 1,
   watchUrl: 'https://www.bilibili.com/video/BV1GJ411x7h7',
 }
 const transcript = { source: 'subtitle', languageLabel: '中文' }
 const goodBody = [
-  '## 一句话结论', '这是一段测试。',
-  '## 分章要点', '- [00:15](https://www.bilibili.com/video/BV1GJ411x7h7?t=15) 测试要点',
-  '## 视觉核验记录', '- 00:15 已核对',
-  '## 不确定或未覆盖项', '- 测试限制',
+  '## 一句话结论',
+  '这是一段测试。',
+  '## 分章要点',
+  '- [00:15](https://www.bilibili.com/video/BV1GJ411x7h7?t=15) 测试要点',
+  '## 视觉核验记录',
+  '- 00:15 已核对',
+  '## 不确定或未覆盖项',
+  '- 测试限制',
 ].join('\n')
 
 test('composed Markdown has title metadata, a blank line and the video link', () => {
@@ -29,7 +43,13 @@ test('HTML embeds local images, escapes raw HTML, removes javascript links and r
   const dir = await mkdtemp(join(tmpdir(), 'bili-recap-test-'))
   try {
     await mkdir(join(dir, 'images'), { recursive: true })
-    await writeFile(join(dir, 'images', 'a.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
+    await writeFile(
+      join(dir, 'images', 'a.png'),
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    )
     const md = `${goodBody}\n\n![图](images/a.png)\n\n![缺失](images/missing.png)\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1))`
     const { html, missingImages } = buildSummaryHtml({ markdown: md, outputDir: dir, title: meta.title })
     assert.ok(html.includes('data:image/png;base64,'))
@@ -70,8 +90,11 @@ test('chat Markdown uses absolute image paths that DSH resolves against the work
 
 test('summary file links are clickable Markdown links with normalized absolute paths', () => {
   const links = buildSummaryFileLinks('C:\\Users\\me\\work\\summary.md', 'C:\\Users\\me\\work\\summary.html')
-  assert.equal(links, [
-    '[打开图文版 summary.html](<C:/Users/me/work/summary.html>)',
-    '[查看 Markdown 原稿 summary.md](<C:/Users/me/work/summary.md>)',
-  ].join('\n'))
+  assert.equal(
+    links,
+    [
+      '[打开图文版 summary.html](<C:/Users/me/work/summary.html>)',
+      '[查看 Markdown 原稿 summary.md](<C:/Users/me/work/summary.md>)',
+    ].join('\n'),
+  )
 })

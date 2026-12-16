@@ -81,7 +81,10 @@ function toHttpsUrl(raw) {
  */
 export function cleanCookie(raw) {
   let text = String(raw ?? '').trim()
-  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+  if (
+    text.length >= 2 &&
+    ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))
+  ) {
     text = text.slice(1, -1).trim()
   }
   return text
@@ -102,7 +105,10 @@ export function cleanCookie(raw) {
 /** @param {unknown} raw @param {string} name */
 function cleanCookieField(raw, name) {
   let value = String(raw ?? '').trim()
-  if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+  ) {
     value = value.slice(1, -1).trim()
   }
   value = value.replace(new RegExp(`^${name}\\s*=\\s*`, 'i'), '').trim()
@@ -140,20 +146,30 @@ export function validateCookie(raw) {
   if (!cookie.includes('=')) {
     const value = cookie.replace(/[\s;]+/g, '')
     if (value.length < 16 || !COOKIE_VALUE_RE.test(value)) {
-      return { ok: false, error: '未能识别 Cookie。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。' }
+      return {
+        ok: false,
+        error: '未能识别 Cookie。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。',
+      }
     }
     cookie = `SESSDATA=${value}`
   }
-  const parts = cookie.split(';').map((part) => part.trim()).filter(Boolean)
+  const parts = cookie
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)
   const sessdataIndex = parts.findIndex((part) => /^sessdata\s*=/i.test(part))
   if (sessdataIndex < 0) {
-    return { ok: false, error: 'Cookie 中缺少 SESSDATA。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。' }
+    return {
+      ok: false,
+      error: 'Cookie 中缺少 SESSDATA。请粘贴包含 SESSDATA 的 Cookie 字符串，或只粘贴 SESSDATA 的值。',
+    }
   }
   const sessdataValue = parts[sessdataIndex].slice(parts[sessdataIndex].indexOf('=') + 1).trim()
   if (sessdataValue === '') return { ok: false, error: 'SESSDATA 的值为空。请重新复制 B 站 Cookie。' }
   parts[sessdataIndex] = `SESSDATA=${sessdataValue}`
   cookie = parts.join('; ')
-  if (cookie.length > 32768) return { ok: false, error: 'Cookie 太长（超过 32 KiB），请只复制请求头里的 Cookie 值。' }
+  if (cookie.length > 32768)
+    return { ok: false, error: 'Cookie 太长（超过 32 KiB），请只复制请求头里的 Cookie 值。' }
   return { ok: true, cookie }
 }
 
@@ -162,7 +178,9 @@ export function textFromMessageContent(content) {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content
-    .map((block) => (block && typeof block === 'object' && block.type === 'text' ? String(block.text ?? '') : ''))
+    .map((block) =>
+      block && typeof block === 'object' && block.type === 'text' ? String(block.text ?? '') : '',
+    )
     .join('\n')
 }
 
@@ -189,7 +207,7 @@ export function orderSubtitleTracks(subtitles) {
     else if (lan === 'ai-zh' || lan.startsWith('ai-zh-')) value = 75
     else if (lan.startsWith('en') && !lan.startsWith('ai-')) value = 65
     else if (lan.startsWith('ai-en')) value = 55
-    if ((track?.type === 0) && value < 100) value += 1
+    if (track?.type === 0 && value < 100) value += 1
     if (track?.is_lock === true) value -= 4
     return value
   }
@@ -229,7 +247,7 @@ function retryDelay(attempt, retryAfter) {
     const date = Date.parse(retryAfter)
     if (Number.isFinite(date)) return Math.max(0, Math.min(date - Date.now(), 60_000))
   }
-  return Math.min(60_000, 2500 * (2 ** attempt))
+  return Math.min(60_000, 2500 * 2 ** attempt)
 }
 
 export class BiliClient {
@@ -237,7 +255,12 @@ export class BiliClient {
    * @param {{getCookie?: () => Promise<string | undefined | null>, minIntervalMs?: number,
    *   maxRetries?: number, fetchImpl?: typeof fetch}} [options]
    */
-  constructor({ getCookie = async () => undefined, minIntervalMs = 1500, maxRetries = 2, fetchImpl = globalThis.fetch } = {}) {
+  constructor({
+    getCookie = async () => undefined,
+    minIntervalMs = 1500,
+    maxRetries = 2,
+    fetchImpl = globalThis.fetch,
+  } = {}) {
     this.getCookie = getCookie
     this.maxRetries = maxRetries
     this.fetchImpl = fetchImpl
@@ -281,9 +304,18 @@ export class BiliClient {
    * @param {{auth?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
    */
   async _request(url, options = {}) {
-    const { auth = true, method = 'GET', redirect = 'follow', extraHeaders, signal } = /** @type {any} */ (options)
+    const {
+      auth = true,
+      method = 'GET',
+      redirect = 'follow',
+      extraHeaders,
+      signal,
+    } = /** @type {any} */ (options)
     const remaining = this.cooldownUntil - Date.now()
-    if (remaining > 0) throw new BiliApiError(`B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`)
+    if (remaining > 0)
+      throw new BiliApiError(
+        `B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`,
+      )
     return this.queue.run(async () => {
       const response = await this.fetchTrusted(url, { method, auth, signal, extraHeaders, redirect })
       const body = Buffer.from(await response.arrayBuffer())
@@ -291,19 +323,20 @@ export class BiliClient {
     }, signal)
   }
 
-  async fetchTrusted(url, {method='GET',auth=false,signal,extraHeaders,redirect='follow'}={}) {
-    for (let hop=0; hop<=5; hop++) {
+  async fetchTrusted(url, { method = 'GET', auth = false, signal, extraHeaders, redirect = 'follow' } = {}) {
+    for (let hop = 0; hop <= 5; hop++) {
       if (!trustedMediaUrl(url)) throw new BiliInputError('请求域名不在允许范围')
-      const headers = await this._headers(url, {auth: auth && hop===0})
-      if (hop===0 && extraHeaders) Object.assign(headers,extraHeaders)
-      const response=await this.fetchImpl(url,{method,headers,signal,redirect:'manual'})
-      if (redirect==='manual' || ![301,302,303,307,308].includes(response.status)) return response
+      const headers = await this._headers(url, { auth: auth && hop === 0 })
+      if (hop === 0 && extraHeaders) Object.assign(headers, extraHeaders)
+      const response = await this.fetchImpl(url, { method, headers, signal, redirect: 'manual' })
+      if (redirect === 'manual' || ![301, 302, 303, 307, 308].includes(response.status)) return response
       await response.body?.cancel()
-      const target=response.headers.get('location')
-      if (!target || redirect==='error') throw new BiliInputError('无效跳转')
-      const next=new URL(target,url)
-      if (new URL(url).protocol==='https:' && next.protocol!=='https:') throw new BiliInputError('拒绝降级跳转')
-      url=next.href
+      const target = response.headers.get('location')
+      if (!target || redirect === 'error') throw new BiliInputError('无效跳转')
+      const next = new URL(target, url)
+      if (new URL(url).protocol === 'https:' && next.protocol !== 'https:')
+        throw new BiliInputError('拒绝降级跳转')
+      url = next.href
     }
     throw new BiliInputError('跳转次数过多')
   }
@@ -358,7 +391,11 @@ export class BiliClient {
       if (code === -101) {
         friendly += '。B 站账号未登录，可能需要在“B站视频设置”中重新粘贴 Cookie。'
       }
-      throw new BiliApiError(friendly, { code: Number.isFinite(Number(code)) ? Number(code) : undefined, status: response.status, path })
+      throw new BiliApiError(friendly, {
+        code: Number.isFinite(Number(code)) ? Number(code) : undefined,
+        status: response.status,
+        path,
+      })
     }
     if (lastFailure) throw lastFailure
     throw new BiliApiError(`B 站接口请求失败：${path}`)
@@ -385,7 +422,9 @@ export class BiliClient {
     // mine arbitrary page text for a link.
     const direct = parseBilibiliVideoUrl(current)
     if (direct === null) {
-      throw new BiliInputError('这个 b23 短链没有指向受支持的 B 站普通视频投稿（可能是番剧、专栏或已失效链接）。')
+      throw new BiliInputError(
+        '这个 b23 短链没有指向受支持的 B 站普通视频投稿（可能是番剧、专栏或已失效链接）。',
+      )
     }
     return { url: current, ref: direct }
   }
@@ -399,7 +438,8 @@ export class BiliClient {
    */
   async resolveVideo(input, signal) {
     let ref = extractBilibiliReference(input)
-    if (ref === null) throw new BiliInputError('没有找到 B 站视频链接。请发送一个 bilibili.com/video/BV… 或 b23.tv 链接。')
+    if (ref === null)
+      throw new BiliInputError('没有找到 B 站视频链接。请发送一个 bilibili.com/video/BV… 或 b23.tv 链接。')
     if (ref.kind === 'short') {
       const resolved = await this.resolveShortLink(ref.url, signal)
       ref = resolved.ref
@@ -418,8 +458,13 @@ export class BiliClient {
     if (view?.rights?.is_stein_gate === 1) {
       throw new BiliInputError('这是互动视频，v0.1 暂不作线性总结。')
     }
-    if ((view?.is_upower_exclusive === true || view?.is_upower_exclusive_with_qa === true) && view?.is_upower_play !== true) {
-      throw new BiliInputError('这是充电专属视频，当前账号没有观看整片的权限。请在“B站视频设置”中配置有权限的 B 站 Cookie 后再试；不会拿试看片段冒充完整视频。')
+    if (
+      (view?.is_upower_exclusive === true || view?.is_upower_exclusive_with_qa === true) &&
+      view?.is_upower_play !== true
+    ) {
+      throw new BiliInputError(
+        '这是充电专属视频，当前账号没有观看整片的权限。请在“B站视频设置”中配置有权限的 B 站 Cookie 后再试；不会拿试看片段冒充完整视频。',
+      )
     }
     const bvid = String(view?.bvid ?? ref.bvid ?? '')
     if (!/^BV[0-9A-Za-z]{10}$/.test(bvid)) throw new BiliInputError('B 站接口没有返回有效的 BV 号。')
@@ -433,10 +478,12 @@ export class BiliClient {
     } else if (pageNo !== 1) {
       throw new BiliInputError('这个视频没有分 P 信息，无法选择指定的分 P。')
     }
-    const page = pages === null
-      ? { cid: view.cid, duration: view.duration, part: view.title, page: 1 }
-      : pages.find((item) => Number(item.page) === pageNo) ?? pages[pageNo - 1]
-    if (!Number.isFinite(Number(page?.cid))) throw new BiliInputError('B 站接口没有返回有效的 cid，视频可能不可访问。')
+    const page =
+      pages === null
+        ? { cid: view.cid, duration: view.duration, part: view.title, page: 1 }
+        : (pages.find((item) => Number(item.page) === pageNo) ?? pages[pageNo - 1])
+    if (!Number.isFinite(Number(page?.cid)))
+      throw new BiliInputError('B 站接口没有返回有效的 cid，视频可能不可访问。')
     const duration = Number(page.duration ?? view.duration ?? 0)
     if (!(duration > 0)) throw new BiliInputError('视频时长无效，无法处理。')
 
@@ -502,13 +549,23 @@ export class BiliClient {
   async getSubtitles(bvid, cid, signal) {
     const { player, error } = await this.getPlayer(bvid, cid, signal)
     if (player === null) {
-      return { status: 'error', language: null, languageLabel: null, segments: null,
-        warning: `字幕列表不可用，已转用 ASR：${error?.message ?? '未知错误'}` }
+      return {
+        status: 'error',
+        language: null,
+        languageLabel: null,
+        segments: null,
+        warning: `字幕列表不可用，已转用 ASR：${error?.message ?? '未知错误'}`,
+      }
     }
     const tracks = Array.isArray(player?.subtitle?.subtitles) ? player.subtitle.subtitles : []
     if (tracks.length === 0) {
-      return { status: 'none', language: null, languageLabel: null, segments: null,
-        warning: 'B 站没有返回可用的字幕（未登录时常见），已转用 DeepSeek ASR。' }
+      return {
+        status: 'none',
+        language: null,
+        languageLabel: null,
+        segments: null,
+        warning: 'B 站没有返回可用的字幕（未登录时常见），已转用 DeepSeek ASR。',
+      }
     }
     const attempts = []
     for (const track of orderSubtitleTracks(tracks)) {
@@ -534,8 +591,13 @@ export class BiliClient {
         attempts.push(`${track.lan_doc || track.lan || '字幕'}：${error2?.message ?? error2}`)
       }
     }
-    return { status: 'error', language: null, languageLabel: null, segments: null,
-      warning: `字幕轨道无法读取（${attempts.join('；')}），已转用 DeepSeek ASR。` }
+    return {
+      status: 'error',
+      language: null,
+      languageLabel: null,
+      segments: null,
+      warning: `字幕轨道无法读取（${attempts.join('；')}），已转用 DeepSeek ASR。`,
+    }
   }
 
   /**
@@ -547,39 +609,54 @@ export class BiliClient {
    * @param {AbortSignal=} signal
    */
   async getPlayInfo(bvid, cid, signal, height = 1080, expectedSeconds) {
-    const data = await this._getJson('/x/player/playurl', {
-      bvid,
-      cid,
-      qn: 80,
-      fnval: 4048,
-      fnver: 0,
-      fourk: 1,
-      try_look: 0,
-      platform: 'pc',
-    }, { signal })
+    const data = await this._getJson(
+      '/x/player/playurl',
+      {
+        bvid,
+        cid,
+        qn: 80,
+        fnval: 4048,
+        fnver: 0,
+        fourk: 1,
+        try_look: 0,
+        platform: 'pc',
+      },
+      { signal },
+    )
     const seconds = Number(data?.timelength) / 1000
     if (Number(data?.is_preview) === 1) throw new BiliApiError('仅返回试看片段，停止分析。')
-    if (Number.isFinite(seconds) && expectedSeconds > 0 && seconds + Math.max(2, expectedSeconds * 0.01) < expectedSeconds)
+    if (
+      Number.isFinite(seconds) &&
+      expectedSeconds > 0 &&
+      seconds + Math.max(2, expectedSeconds * 0.01) < expectedSeconds
+    )
       throw new BiliApiError('媒体时长与原片不符，停止分析。')
     const dash = data?.dash
     if (dash && typeof dash === 'object') {
       const audioList = Array.isArray(dash.audio) ? dash.audio : []
       const videoList = Array.isArray(dash.video) ? dash.video : []
       const playableAudio = audioList.filter((item) => pickUrl(item) !== '')
-      const aacAudio = playableAudio.filter((item) =>
-        /^audio\/mp4/i.test(String(item.mimeType ?? '')) && /^mp4a\./i.test(String(item.codecs ?? '')))
-      const audio = [...(aacAudio.length > 0 ? aacAudio : playableAudio)]
-        .sort((a, b) => (Number(a.bandwidth) || 0) - (Number(b.bandwidth) || 0))[0]
+      const aacAudio = playableAudio.filter(
+        (item) =>
+          /^audio\/mp4/i.test(String(item.mimeType ?? '')) && /^mp4a\./i.test(String(item.codecs ?? '')),
+      )
+      const audio = [...(aacAudio.length > 0 ? aacAudio : playableAudio)].sort(
+        (a, b) => (Number(a.bandwidth) || 0) - (Number(b.bandwidth) || 0),
+      )[0]
       const videoPool = videoList.filter((item) => pickUrl(item) !== '')
-      const avc = videoPool.filter((item) => Number(item.codecid) === 7 || /(?:^|[.\s])avc1/i.test(String(item.codecs ?? '')))
+      const avc = videoPool.filter(
+        (item) => Number(item.codecid) === 7 || /(?:^|[.\s])avc1/i.test(String(item.codecs ?? '')),
+      )
       const preferred = avc.length > 0 ? avc : videoPool
       const under1080 = preferred.filter((item) => !Number(item.height) || Number(item.height) <= height)
-      const chosenPool = under1080.length > 0 ? under1080 : [...preferred].sort((a,b) => a.height-b.height).slice(0,1)
+      const chosenPool =
+        under1080.length > 0 ? under1080 : [...preferred].sort((a, b) => a.height - b.height).slice(0, 1)
       const video = [...chosenPool].sort((a, b) => {
         const byHeight = (Number(b.height) || 0) - (Number(a.height) || 0)
         return byHeight !== 0 ? byHeight : (Number(b.bandwidth) || 0) - (Number(a.bandwidth) || 0)
       })[0]
-      if (!audio && !video) throw new BiliApiError('这个视频没有可用的音视频流（可能需要登录、会员权限，或视频不可访问）。')
+      if (!audio && !video)
+        throw new BiliApiError('这个视频没有可用的音视频流（可能需要登录、会员权限，或视频不可访问）。')
       return {
         audioUrl: audio ? pickUrl(audio) : '',
         audioBackups: Array.isArray(audio?.backupUrl ?? audio?.backup_url)
@@ -598,7 +675,17 @@ export class BiliClient {
     const durl = Array.isArray(data?.durl) ? data.durl.find((item) => pickUrl(item) !== '') : undefined
     if (durl) {
       const url = pickUrl(durl)
-      return { audioUrl: '', audioCodecs: '', audioBandwidth: 0, videoUrl: url, videoCodecs: '', videoWidth: 0, videoHeight: 0, videoBandwidth: 0, muxed: true }
+      return {
+        audioUrl: '',
+        audioCodecs: '',
+        audioBandwidth: 0,
+        videoUrl: url,
+        videoCodecs: '',
+        videoWidth: 0,
+        videoHeight: 0,
+        videoBandwidth: 0,
+        muxed: true,
+      }
     }
     throw new BiliApiError('这个视频没有可用的播放流（可能需要登录、会员权限，或视频不可访问）。')
   }
@@ -616,14 +703,16 @@ export class BiliClient {
     await mkdir(dirname(destination), { recursive: true })
     return this.queue.run(async () => {
       // CDN URLs are signed by the API; never attach the account Cookie here.
-      if (!trustedMediaUrl(url)) throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
+      if (!trustedMediaUrl(url))
+        throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
       const response = await this.fetchTrusted(url, { signal })
       if (!response.ok || response.body === null) {
         throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
       }
       const headerLength = Number(response.headers.get('content-length'))
       const total = Number.isFinite(headerLength) && headerLength >= 0 ? headerLength : null
-      if (total !== null && total > maxBytes) throw new BiliApiError(`媒体文件过大（${total} 字节），已停止下载。`)
+      if (total !== null && total > maxBytes)
+        throw new BiliApiError(`媒体文件过大（${total} 字节），已停止下载。`)
       const handle = await open(destination, 'w')
       let received = 0
       try {
@@ -635,7 +724,11 @@ export class BiliClient {
           if (value === undefined) continue
           received += value.byteLength
           if (received > maxBytes) {
-            try { await reader.cancel() } catch { /* ignore */ }
+            try {
+              await reader.cancel()
+            } catch {
+              /* ignore */
+            }
             throw new BiliApiError(`媒体文件超过 ${maxBytes} 字节的安全上限，已停止下载。`)
           }
           await handle.write(value)

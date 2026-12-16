@@ -41,6 +41,8 @@ test('settings API reports the installed package version on a clean profile', as
       })
     },
   })
-  const response = await routes.get('/api/bili-recap/state')(new Request('http://localhost/api/bili-recap/state'))
+  const response = await routes.get('/api/bili-recap/state')(
+    new Request('http://localhost/api/bili-recap/state'),
+  )
   assert.equal((await response.json()).version, manifest.version)
 })

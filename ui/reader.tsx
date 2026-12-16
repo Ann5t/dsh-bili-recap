@@ -73,7 +73,7 @@ function Reader({ id, inputActions, full = false }) {
   )
 }
 function RecapTail({ turn, useChat, inputActions }) {
-  const code = useChat(snapshot => recapForTurn(snapshot, turn))
+  const code = useChat((snapshot) => recapForTurn(snapshot, turn))
   return code ? <Card code={code} streaming={false} inputActions={inputActions} /> : null
 }
 
@@ -130,7 +130,11 @@ function Preview({ id, cached, mode, inputActions }) {
           {mode !== 'L1' && info.intro?.text ? (
             <>
               <p style={{ whiteSpace: 'pre-line' }}>{info.intro.text}</p>
-              {info.intro.url && <a href={info.intro.url} target="_blank" rel="noreferrer">{info.intro.label}</a>}
+              {info.intro.url && (
+                <a href={info.intro.url} target="_blank" rel="noreferrer">
+                  {info.intro.label}
+                </a>
+              )}
             </>
           ) : (
             <p>{info.lead || info.summary || b[0]}</p>
@@ -176,9 +180,11 @@ function History({ inputActions } = {}) {
       .catch((e) => fail(e.message))
   useEffect(() => {
     reload()
-    const refresh = () => { if (!document.hidden) reload() }
-    document.addEventListener('visibilitychange',refresh)
-    return () => document.removeEventListener('visibilitychange',refresh)
+    const refresh = () => {
+      if (!document.hidden) reload()
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
   }, [])
   async function cleanup(r) {
     if (!window.confirm('仅清理当前版本未被文档或证据引用的探索截图？')) return

@@ -1,4 +1,4 @@
-import {checkAnalysis,checkEvidence} from './validation.js'
+import { checkAnalysis, checkEvidence } from './validation.js'
 import { mkdir, readdir, readFile, copyFile, stat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { atomicWriteFile, readJson, writeJson, baseId, workIdFor } from './work-store.js'
@@ -8,11 +8,12 @@ import { reader } from './reader.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
 export const checkpoint = (p) => readJson(file(p, 'checkpoint'), { read: [] })
-const historicalFinal = new Set(['完成','视觉版已交付 · 语音未核验'])
-export const progress = (p,status,phase) => writeJson(file(p,'progress'),{status,phase,time:Date.now()})
-async function canClean(p,id,book,state) {
- const delivered=state?.phase ? state.phase==='delivered' : historicalFinal.has(state?.status)
- return Boolean(delivered && id.includes('__') && book && !book.legacy && !(await exists(file(p,'draft'))))
+const historicalFinal = new Set(['完成', '视觉版已交付 · 语音未核验'])
+export const progress = (p, status, phase) =>
+  writeJson(file(p, 'progress'), { status, phase, time: Date.now() })
+async function canClean(p, id, book, state) {
+  const delivered = state?.phase ? state.phase === 'delivered' : historicalFinal.has(state?.status)
+  return Boolean(delivered && id.includes('__') && book && !book.legacy && !(await exists(file(p, 'draft'))))
 }
 const exists = (path) =>
   stat(path).then(
@@ -51,7 +52,7 @@ export async function migrate(store, video) {
   }
 }
 
-export async function history(store,{sizes=true}={}) {
+export async function history(store, { sizes = true } = {}) {
   const items = []
   for (const base of await entries(store.root)) {
     if (!/^BV[a-zA-Z0-9]+-p\d+$/.test(base)) continue
@@ -62,7 +63,7 @@ export async function history(store,{sizes=true}={}) {
       if (!meta) continue
       const { title, owner, watchUrl, fetchedAt } = meta
       const book = await readJson(file(p, 'book')).catch(() => null)
-      const state=await readJson(file(p,'progress')).catch(()=>null)
+      const state = await readJson(file(p, 'progress')).catch(() => null)
       items.push({
         id,
         title,
@@ -74,7 +75,7 @@ export async function history(store,{sizes=true}={}) {
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
         status: state?.status,
-        canClean: await canClean(p,id,book,state),
+        canClean: await canClean(p, id, book, state),
         bytes: sizes ? await usage(p.dir) : undefined,
       })
     }
@@ -107,7 +108,14 @@ export async function cached(store, video, mode) {
   const id = workIdFor(video),
     p = store.pathsFor(id)
   const book = await readJson(file(p, 'book')).catch(() => null)
-  if (!book || book.visualOnly || book.legacy || book.draft || !(await exists(p.summaryHtml)) || !(await exists(p.summaryMd)))
+  if (
+    !book ||
+    book.visualOnly ||
+    book.legacy ||
+    book.draft ||
+    !(await exists(p.summaryHtml)) ||
+    !(await exists(p.summaryMd))
+  )
     return
   if (!(mode === 'all' ? Object.keys(book.levels).length === 5 : book.levels[mode])) return
   const t = await store.readTranscript(id).catch(() => null)
@@ -129,10 +137,13 @@ export async function cached(store, video, mode) {
 }
 
 // Only pre-0.4 drafts used user-facing messages as identifiers.
-export function isSpeechDraft(draft){
- return draft?.code==='AUDIO_UNAVAILABLE'||(!draft?.code && draft?.issues?.length===1 && draft.issues[0]==='语音处理失败，视觉结果为草稿')
+export function isSpeechDraft(draft) {
+  return (
+    draft?.code === 'AUDIO_UNAVAILABLE' ||
+    (!draft?.code && draft?.issues?.length === 1 && draft.issues[0] === '语音处理失败，视觉结果为草稿')
+  )
 }
-async function normalizeAnalysis(p,meta,prior,visualOnly,a,body){
+async function normalizeAnalysis(p, meta, prior, visualOnly, a, body) {
   if (a.incremental) {
     const saved = await readJson(file(p, 'draft'))
     const draft = saved && Boolean(saved.visualOnly || isSpeechDraft(saved)) === visualOnly ? saved : null
@@ -143,19 +154,30 @@ async function normalizeAnalysis(p,meta,prior,visualOnly,a,body){
     body = ''
   }
   // Canonicalize model transport variants before validation, drafts and rendering.
-  if (Array.isArray(a.limits) && a.limits.every(x => typeof x === 'string'))
-    a = { ...a, limits: a.limits.map(x => x.trim()).filter(Boolean).join('\n\n') }
+  if (Array.isArray(a.limits) && a.limits.every((x) => typeof x === 'string'))
+    a = {
+      ...a,
+      limits: a.limits
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .join('\n\n'),
+    }
   if (a.limits != null && typeof a.limits !== 'string')
     return { draft: true, issues: ['limits 只接受文字或文字列表，请修正后重新提交完整内容'] }
   const mode = a.mode || 'L4'
   const link = (at) => meta.watchUrl + (meta.watchUrl.includes('?') ? '&' : '?') + 't=' + Math.floor(at)
   if (a.story?.trim() && !a.chapters?.length) {
-    a = {...a,chapters:[{at:a.focusAt??0,title:'完整讲解',brief:a.L1||a.L2,detail:a.story,evidence:a.evidence}]}
+    a = {
+      ...a,
+      chapters: [
+        { at: a.focusAt ?? 0, title: '完整讲解', brief: a.L1 || a.L2, detail: a.story, evidence: a.evidence },
+      ],
+    }
   }
-  return {analysis:a,body,link,mode}
+  return { analysis: a, body, link, mode }
 }
 
-async function persistBook({p,meta,t,book,old,selected,initial,levels}){
+async function persistBook({ p, meta, t, book, old, selected, initial, levels }) {
   const md = (content) => buildSummaryMarkdown({ meta, transcript: t, body: content })
   for (const [key, value] of Object.entries(selected)) {
     const dir = join(p.dir, 'levels', key)
@@ -182,18 +204,23 @@ export async function publish(store, meta, t, body, a = {}) {
   const visualOnly = t.source === 'visual' && t.complete === false && !t.segments.length
   const warning = '仅据画面整理，语音处理失败。口述内容未经核验，请回看原片。'
   const prior = !!old?.visualOnly === visualOnly ? old : null
-  const normalized=await normalizeAnalysis(p,meta,prior,visualOnly,a,body)
-  if(normalized.draft)return normalized
-  const {mode,link}=normalized
-  a=normalized.analysis
-  body=normalized.body
-  const issues = checkAnalysis(meta,a,t,mode)
+  const normalized = await normalizeAnalysis(p, meta, prior, visualOnly, a, body)
+  if (normalized.draft) return normalized
+  const { mode, link } = normalized
+  a = normalized.analysis
+  body = normalized.body
+  const issues = checkAnalysis(meta, a, t, mode)
   const composed = compose(meta, a, frames, link)
   const { chapters } = composed
-  if (a.chapters) a = { ...a, chapters: a.chapters.map((c,i) =>
-    Array.isArray(c.figures) ? { ...c, figures: chapters[i].figures } : c) }
+  if (a.chapters)
+    a = {
+      ...a,
+      chapters: a.chapters.map((c, i) =>
+        Array.isArray(c.figures) ? { ...c, figures: chapters[i].figures } : c,
+      ),
+    }
   if (!body) body = composed.L4
-  const structured=checkEvidence({meta,a,chapters,frames,mode,cp,link,issues})
+  const structured = checkEvidence({ meta, a, chapters, frames, mode, cp, link, issues })
   const all = {
     L1: composed.L1,
     L2: composed.L2,
@@ -210,7 +237,7 @@ export async function publish(store, meta, t, body, a = {}) {
   if (mode !== 'L5' && cp.read.length < t.segments.length) issues.push('转写未全部提供，请继续分页读取')
   if (!t.complete && !visualOnly) issues.push('转写不完整')
   if (visualOnly && !frames.length) issues.push('语音处理失败，请提供截图证据')
-  if (visualOnly && chapters.some(c => !c.evidence.some(id => frames.some(f => f.id === id))))
+  if (visualOnly && chapters.some((c) => !c.evidence.some((id) => frames.some((f) => f.id === id))))
     issues.push('视觉版每节都需要有效截图证据')
   if (!frames.length && /(已(?:经)?(?:核验|查看|检查)画面|画面(?:核验|确认)显示|截图显示)/.test(body))
     issues.push('未提供实际画面')
@@ -225,12 +252,21 @@ export async function publish(store, meta, t, body, a = {}) {
       issues.push('无效截图 ' + img)
   if (markdownToStaticHtml(text, { outputDir: p.dir }).missingImages.length) issues.push('存在不可用图片')
   if (issues.length || a.draft) {
-    await writeJson(file(p, 'draft'), { a, body, issues, visualOnly, code: a.draft ? 'IN_PROGRESS' : 'VALIDATION' })
+    await writeJson(file(p, 'draft'), {
+      a,
+      body,
+      issues,
+      visualOnly,
+      code: a.draft ? 'IN_PROGRESS' : 'VALIDATION',
+    })
     await progress(p, '草稿 · ' + issues.join(' '))
     return {
       draft: true,
       issues,
-      next: '传 analysis.mode=' + mode + '、analysis.incremental=true 和需修改的字段（章节按 at 定位），无需重传其他字段或正文。',
+      next:
+        '传 analysis.mode=' +
+        mode +
+        '、analysis.incremental=true 和需修改的字段（章节按 at 定位），无需重传其他字段或正文。',
     }
   }
   if (visualOnly) {
@@ -239,13 +275,17 @@ export async function publish(store, meta, t, body, a = {}) {
   }
   const levels = mode === 'all' ? selected : { ...prior?.levels, ...selected }
   const book = {
-    levels, visualOnly,
-    analysis: mode === 'all' ? a : {
-      ...a,
-      L2: mode === 'L2' ? a.L2 : prior?.analysis?.L2,
-      focusAt: mode === 'L2' ? a.focusAt : prior?.analysis?.focusAt,
-      limits: a.limits ?? prior?.analysis?.limits,
-    },
+    levels,
+    visualOnly,
+    analysis:
+      mode === 'all'
+        ? a
+        : {
+            ...a,
+            L2: mode === 'L2' ? a.L2 : prior?.analysis?.L2,
+            focusAt: mode === 'L2' ? a.focusAt : prior?.analysis?.focusAt,
+            limits: a.limits ?? prior?.analysis?.limits,
+          },
     chapters: chapters.length ? chapters : prior?.chapters || [],
     images: [...new Set([...(mode === 'all' ? [] : prior?.images || []), ...images])],
     legacy: !!prior?.legacy && !selected.L4,
@@ -253,9 +293,9 @@ export async function publish(store, meta, t, body, a = {}) {
   }
   const initial = mode === 'all' ? 'L2' : mode
   book.initial = initial
-  await persistBook({p,meta,t,book,old,selected,initial,levels})
+  await persistBook({ p, meta, t, book, old, selected, initial, levels })
   await rm(file(p, 'draft'), { force: true })
-  await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成','delivered')
+  await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成', 'delivered')
   return {
     ...reply(p, id, initial),
     kind: 'bili-recap-summary-saved',
@@ -268,9 +308,9 @@ export async function publish(store, meta, t, body, a = {}) {
 
 export async function clearExploration(store, id) {
   const p = store.pathsFor(id)
-  const state = await readJson(file(p,'progress'))
+  const state = await readJson(file(p, 'progress'))
   const book = await readJson(file(p, 'book'))
-  if (!await canClean(p,id,book,state)) return 0
+  if (!(await canClean(p, id, book, state))) return 0
   const saved = JSON.stringify(book)
   const frames = await store.readFrames(id)
   const keep = []

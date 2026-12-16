@@ -164,17 +164,9 @@ export async function hints(engine, id, start = 0, length = 150, signal, fine = 
   if (!play.videoUrl) throw Error('无视频')
   const duration = Math.min(length, meta.duration - start, fine ? 30 : 360)
   const tracker = fine ? null : overlayTracker()
-  const executable=await engine.ffmpeg.ensureAvailable({signal})
+  const executable = await engine.ffmpeg.ensureAvailable({ signal })
   await engine.client.queue?.gate(signal)
-  const events = await scan(
-    executable,
-    play.videoUrl,
-    start,
-    duration,
-    signal,
-    fine ? 10 : 5,
-    tracker,
-  )
+  const events = await scan(executable, play.videoUrl, start, duration, signal, fine ? 10 : 5, tracker)
   return {
     start,
     duration,

@@ -503,7 +503,8 @@
           if (ffmpegStatus === "missing" && !autoAttempted.current) {
             autoAttempted.current = true;
             api("/ffmpeg/download", {}).then((data) => {
-              if (data?.ffmpeg) setState((previous) => previous ? { ...previous, ffmpeg: data.ffmpeg } : previous);
+              if (data?.ffmpeg)
+                setState((previous) => previous ? { ...previous, ffmpeg: data.ffmpeg } : previous);
             }).catch((reason) => {
               setError(String(reason?.message ?? reason));
             });
@@ -528,11 +529,13 @@
           }
         }
         function mergeFfmpegResult(data) {
-          setState((previous) => previous ? {
-            ...previous,
-            ffmpeg: data.ffmpeg ?? previous.ffmpeg,
-            manualFfmpegPath: data.manualFfmpegPath ?? previous.manualFfmpegPath
-          } : previous);
+          setState(
+            (previous) => previous ? {
+              ...previous,
+              ffmpeg: data.ffmpeg ?? previous.ffmpeg,
+              manualFfmpegPath: data.manualFfmpegPath ?? previous.manualFfmpegPath
+            } : previous
+          );
         }
         function saveCookie() {
           if (sessdataDraft.trim() === "") {
@@ -543,7 +546,9 @@
             const result = await api("/cookie", { sessdata: sessdataDraft.trim() });
             setSessdataDraft("");
             setShowCookieForm(false);
-            setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous);
+            setState(
+              (previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous
+            );
             setNotice(tr("cookieSaved"));
           });
         }
@@ -553,7 +558,9 @@
             const result = await api("/cookie/clear", {});
             setSessdataDraft("");
             setShowCookieForm(false);
-            setState((previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous);
+            setState(
+              (previous) => previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous
+            );
             setNotice(tr("cookieCleared"));
           });
         }
@@ -603,13 +610,17 @@
         }
         const disabled = busy !== "";
         function button(label, onClick, options = {}) {
-          return h("button", {
-            type: "button",
-            className: `bili-recap-btn${options.primary ? " bili-recap-btn--primary" : ""}`,
-            onClick,
-            disabled: disabled || options.disabled === true,
-            ...options.title ? { title: options.title } : {}
-          }, label);
+          return h(
+            "button",
+            {
+              type: "button",
+              className: `bili-recap-btn${options.primary ? " bili-recap-btn--primary" : ""}`,
+              onClick,
+              disabled: disabled || options.disabled === true,
+              ...options.title ? { title: options.title } : {}
+            },
+            label
+          );
         }
         function cookieCard() {
           const configured = state?.cookie?.configured === true;
@@ -619,61 +630,85 @@
               "div",
               { className: "bili-recap-card-head" },
               h("h2", { className: "bili-recap-h2" }, tr("cookieTitle")),
-              h("span", { className: `bili-recap-badge ${configured ? "bili-recap-badge--ok" : "bili-recap-badge--idle"}` }, configured ? tr("configured") : tr("notConfigured"))
+              h(
+                "span",
+                {
+                  className: `bili-recap-badge ${configured ? "bili-recap-badge--ok" : "bili-recap-badge--idle"}`
+                },
+                configured ? tr("configured") : tr("notConfigured")
+              )
             ),
             h("p", { className: "bili-recap-desc" }, tr("cookieDesc"))
           ];
           if (configured) {
             children.push(h("p", { className: "bili-recap-muted" }, tr("cookieConfiguredDesc")));
             if (!showCookieForm) {
-              children.push(h(
-                "div",
-                { className: "bili-recap-actions" },
-                button(tr("cookieReplace"), () => setShowCookieForm(true)),
-                button(tr("cookieClear"), clearCookie)
-              ));
+              children.push(
+                h(
+                  "div",
+                  { className: "bili-recap-actions" },
+                  button(tr("cookieReplace"), () => setShowCookieForm(true)),
+                  button(tr("cookieClear"), clearCookie)
+                )
+              );
             }
           } else if (skipped && !showCookieForm) {
             children.push(h("p", { className: "bili-recap-muted" }, tr("cookieSkipped")));
-            children.push(h("div", { className: "bili-recap-actions" }, button(tr("cookieSetup"), setupCookie, { primary: true })));
+            children.push(
+              h(
+                "div",
+                { className: "bili-recap-actions" },
+                button(tr("cookieSetup"), setupCookie, { primary: true })
+              )
+            );
           }
           if (editing) {
             if (!configured) {
               children.push(h("p", { className: "bili-recap-muted" }, tr("cookieGuideIntro")));
-              children.push(h(
-                "ol",
-                { className: "bili-recap-steps" },
-                h("li", null, tr("cookieStep1")),
-                h("li", null, tr("cookieStep2")),
-                h("li", null, tr("cookieStep3")),
-                h("li", null, tr("cookieStep4"))
-              ));
+              children.push(
+                h(
+                  "ol",
+                  { className: "bili-recap-steps" },
+                  h("li", null, tr("cookieStep1")),
+                  h("li", null, tr("cookieStep2")),
+                  h("li", null, tr("cookieStep3")),
+                  h("li", null, tr("cookieStep4"))
+                )
+              );
             }
-            children.push(h(
-              "div",
-              { className: "bili-recap-cookie-field" },
-              h("label", { className: "bili-recap-label", htmlFor: "bili-recap-sessdata" }, tr("cookieSessdataLabel")),
-              h("input", {
-                id: "bili-recap-sessdata",
-                className: "bili-recap-input",
-                type: "password",
-                value: sessdataDraft,
-                placeholder: tr("cookieSessdataPlaceholder"),
-                spellCheck: false,
-                autoComplete: "off",
-                onChange: (event) => setSessdataDraft(event.target.value)
-              }),
-              h("p", { className: "bili-recap-muted bili-recap-cookie-hint" }, tr("cookieSessdataDesc"))
-            ));
-            children.push(h(
-              "div",
-              { className: "bili-recap-actions" },
-              button(tr("cookieSave"), saveCookie, { primary: true }),
-              configured ? button(tr("cookieCancel"), () => {
-                setShowCookieForm(false);
-                setSessdataDraft("");
-              }) : button(tr("cookieSkip"), skipCookie)
-            ));
+            children.push(
+              h(
+                "div",
+                { className: "bili-recap-cookie-field" },
+                h(
+                  "label",
+                  { className: "bili-recap-label", htmlFor: "bili-recap-sessdata" },
+                  tr("cookieSessdataLabel")
+                ),
+                h("input", {
+                  id: "bili-recap-sessdata",
+                  className: "bili-recap-input",
+                  type: "password",
+                  value: sessdataDraft,
+                  placeholder: tr("cookieSessdataPlaceholder"),
+                  spellCheck: false,
+                  autoComplete: "off",
+                  onChange: (event) => setSessdataDraft(event.target.value)
+                }),
+                h("p", { className: "bili-recap-muted bili-recap-cookie-hint" }, tr("cookieSessdataDesc"))
+              )
+            );
+            children.push(
+              h(
+                "div",
+                { className: "bili-recap-actions" },
+                button(tr("cookieSave"), saveCookie, { primary: true }),
+                configured ? button(tr("cookieCancel"), () => {
+                  setShowCookieForm(false);
+                  setSessdataDraft("");
+                }) : button(tr("cookieSkip"), skipCookie)
+              )
+            );
           }
           return h("section", { className: "bili-recap-card" }, ...children);
         }
@@ -708,93 +743,126 @@
             h("p", { className: "bili-recap-desc" }, tr("ffmpegDesc"))
           ];
           if (status === "ok") {
-            children.push(h(
-              "dl",
-              { className: "bili-recap-kv" },
+            children.push(
               h(
-                "div",
-                { className: "bili-recap-kv-row" },
-                h("dt", null, tr("ffmpegVersion")),
-                h("dd", null, ff.version || "\u2014")
-              ),
-              h(
-                "div",
-                { className: "bili-recap-kv-row" },
-                h("dt", null, tr("ffmpegSourceLabel")),
-                h("dd", null, sourceLabel(ff.source))
-              ),
-              h(
-                "div",
-                { className: "bili-recap-kv-row" },
-                h("dt", null, tr("ffmpegPathLabel")),
-                h("dd", null, h("code", { className: "bili-recap-path" }, ff.path || "\u2014"))
+                "dl",
+                { className: "bili-recap-kv" },
+                h(
+                  "div",
+                  { className: "bili-recap-kv-row" },
+                  h("dt", null, tr("ffmpegVersion")),
+                  h("dd", null, ff.version || "\u2014")
+                ),
+                h(
+                  "div",
+                  { className: "bili-recap-kv-row" },
+                  h("dt", null, tr("ffmpegSourceLabel")),
+                  h("dd", null, sourceLabel(ff.source))
+                ),
+                h(
+                  "div",
+                  { className: "bili-recap-kv-row" },
+                  h("dt", null, tr("ffmpegPathLabel")),
+                  h("dd", null, h("code", { className: "bili-recap-path" }, ff.path || "\u2014"))
+                )
               )
-            ));
-            if (state.manualFfmpegPath && ff.source !== "manual") children.push(h("p", { className: "bili-recap-warn" }, tr("ffmpegManualNotUsed")));
+            );
+            if (state.manualFfmpegPath && ff.source !== "manual")
+              children.push(h("p", { className: "bili-recap-warn" }, tr("ffmpegManualNotUsed")));
           } else if (status === "downloading") {
             children.push(h("p", { className: "bili-recap-warn" }, tr("ffmpegDownloadingText")));
             const progress = ff.progress || {};
             const received = Number(progress.received) || 0;
             const total = Number(progress.total) || 0;
             const percent = total > 0 ? Math.max(0, Math.min(100, Math.round(received / total * 100))) : null;
-            children.push(h("div", {
-              className: "bili-recap-progress",
-              role: "progressbar",
-              "aria-label": tr("ffmpegStatusDownloading"),
-              "aria-valuemin": 0,
-              "aria-valuemax": 100,
-              ...percent === null ? {} : { "aria-valuenow": percent }
-            }, h("div", {
-              className: `bili-recap-progress-bar${percent === null ? " bili-recap-progress-bar--indeterminate" : ""}`,
-              ...percent === null ? {} : { style: { width: `${percent}%` } }
-            })));
-            children.push(h("p", { className: "bili-recap-muted" }, total > 0 ? `${formatBytes(received)} / ${formatBytes(total)} \xB7 ${percent}%` : formatBytes(received)));
+            children.push(
+              h(
+                "div",
+                {
+                  className: "bili-recap-progress",
+                  role: "progressbar",
+                  "aria-label": tr("ffmpegStatusDownloading"),
+                  "aria-valuemin": 0,
+                  "aria-valuemax": 100,
+                  ...percent === null ? {} : { "aria-valuenow": percent }
+                },
+                h("div", {
+                  className: `bili-recap-progress-bar${percent === null ? " bili-recap-progress-bar--indeterminate" : ""}`,
+                  ...percent === null ? {} : { style: { width: `${percent}%` } }
+                })
+              )
+            );
+            children.push(
+              h(
+                "p",
+                { className: "bili-recap-muted" },
+                total > 0 ? `${formatBytes(received)} / ${formatBytes(total)} \xB7 ${percent}%` : formatBytes(received)
+              )
+            );
           } else if (status === "extracting") {
             children.push(h("p", { className: "bili-recap-warn" }, tr("ffmpegExtractingText")));
-            children.push(h(
-              "div",
-              { className: "bili-recap-progress", role: "progressbar", "aria-label": tr("ffmpegStatusExtracting") },
-              h("div", { className: "bili-recap-progress-bar bili-recap-progress-bar--indeterminate" })
-            ));
+            children.push(
+              h(
+                "div",
+                {
+                  className: "bili-recap-progress",
+                  role: "progressbar",
+                  "aria-label": tr("ffmpegStatusExtracting")
+                },
+                h("div", { className: "bili-recap-progress-bar bili-recap-progress-bar--indeterminate" })
+              )
+            );
           } else if (status === "missing") {
             children.push(h("p", { className: "bili-recap-warn" }, tr("ffmpegMissingText")));
-            children.push(h(
-              "div",
-              { className: "bili-recap-actions" },
-              button(tr("ffmpegDownload"), downloadFfmpeg, { primary: true }),
-              button(tr("ffmpegRedetect"), redetectFfmpeg)
-            ));
+            children.push(
+              h(
+                "div",
+                { className: "bili-recap-actions" },
+                button(tr("ffmpegDownload"), downloadFfmpeg, { primary: true }),
+                button(tr("ffmpegRedetect"), redetectFfmpeg)
+              )
+            );
           } else if (status === "error") {
             children.push(h("p", { className: "bili-recap-error" }, ff.error || tr("ffmpegStatusError")));
-            children.push(h(
-              "div",
-              { className: "bili-recap-actions" },
-              button(tr("ffmpegRetryDownload"), downloadFfmpeg, { primary: true }),
-              button(tr("ffmpegRedetect"), redetectFfmpeg)
-            ));
+            children.push(
+              h(
+                "div",
+                { className: "bili-recap-actions" },
+                button(tr("ffmpegRetryDownload"), downloadFfmpeg, { primary: true }),
+                button(tr("ffmpegRedetect"), redetectFfmpeg)
+              )
+            );
           } else {
             children.push(h("p", { className: "bili-recap-muted" }, tr("loading")));
           }
-          children.push(h(
-            "div",
-            { className: "bili-recap-field" },
-            h("label", { className: "bili-recap-label", htmlFor: "bili-recap-ffmpeg-path" }, tr("ffmpegManualLabel")),
+          children.push(
             h(
               "div",
-              { className: "bili-recap-field-row" },
-              h("input", {
-                id: "bili-recap-ffmpeg-path",
-                className: "bili-recap-input",
-                type: "text",
-                value: pathDraft,
-                placeholder: tr("ffmpegManualPlaceholder"),
-                spellCheck: false,
-                onChange: (event) => setPathDraft(event.target.value)
-              }),
-              button(tr("ffmpegSavePath"), savePath, { disabled: pathDraft.trim() === "" }),
-              button(tr("ffmpegClearPath"), clearPath, { disabled: pathDraft.trim() === "" && !state.manualFfmpegPath })
+              { className: "bili-recap-field" },
+              h(
+                "label",
+                { className: "bili-recap-label", htmlFor: "bili-recap-ffmpeg-path" },
+                tr("ffmpegManualLabel")
+              ),
+              h(
+                "div",
+                { className: "bili-recap-field-row" },
+                h("input", {
+                  id: "bili-recap-ffmpeg-path",
+                  className: "bili-recap-input",
+                  type: "text",
+                  value: pathDraft,
+                  placeholder: tr("ffmpegManualPlaceholder"),
+                  spellCheck: false,
+                  onChange: (event) => setPathDraft(event.target.value)
+                }),
+                button(tr("ffmpegSavePath"), savePath, { disabled: pathDraft.trim() === "" }),
+                button(tr("ffmpegClearPath"), clearPath, {
+                  disabled: pathDraft.trim() === "" && !state.manualFfmpegPath
+                })
+              )
             )
-          ));
+          );
           return h("section", { className: "bili-recap-card" }, ...children);
         }
         function dataCard() {
@@ -819,15 +887,27 @@
           content = h(
             "div",
             { className: "bili-recap-card" },
-            h("p", { className: loadError ? "bili-recap-error" : "bili-recap-muted" }, loadError ? `${tr("loadFailed")} ${loadError}` : tr("loading")),
-            loadError ? h("div", { className: "bili-recap-actions" }, h("button", {
-              type: "button",
-              className: "bili-recap-btn",
-              onClick: () => {
-                setLoadError("");
-                api("/state").then(setState).catch((reason) => setLoadError(String(reason?.message ?? reason)));
-              }
-            }, tr("retryLoad"))) : null
+            h(
+              "p",
+              { className: loadError ? "bili-recap-error" : "bili-recap-muted" },
+              loadError ? `${tr("loadFailed")} ${loadError}` : tr("loading")
+            ),
+            loadError ? h(
+              "div",
+              { className: "bili-recap-actions" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "bili-recap-btn",
+                  onClick: () => {
+                    setLoadError("");
+                    api("/state").then(setState).catch((reason) => setLoadError(String(reason?.message ?? reason)));
+                  }
+                },
+                tr("retryLoad")
+              )
+            ) : null
           );
         } else {
           content = [
@@ -867,32 +947,77 @@
           const t = ctx.locale.bind(NS);
           ctx.inject(["sidebarRightTabs", "sidebarRight", "layout"], (c) => {
             const id = "dsh-bili-recap/article";
-            c.effect(() => c.sidebarRightTabs.register({ id, kind: "biliReading", priority: "builtin", title: () => "\u89C6\u9891\u9605\u8BFB" }));
-            c.slots.inject("sidebar.right.pane.tab", () => c.slots.register({ name: "sidebar.right.pane.tab", key: id }, Tab));
+            c.effect(
+              () => c.sidebarRightTabs.register({
+                id,
+                kind: "biliReading",
+                priority: "builtin",
+                title: () => "\u89C6\u9891\u9605\u8BFB"
+              })
+            );
+            c.slots.inject(
+              "sidebar.right.pane.tab",
+              () => c.slots.register({ name: "sidebar.right.pane.tab", key: id }, Tab)
+            );
             layout = c.layout;
             side = c.sidebarRight;
             c.on("dispose", () => {
               side = layout = void 0;
             });
           });
-          ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({ name: "plugins.bundle.config", key: "dsh-bili-recap", locale: NS }, BiliRecapPage));
-          ctx.slots.inject("conversation.chat.markdown.fence", () => ctx.slots.register({ name: "conversation.chat.markdown.fence", key: "bili-recap", id: "dsh-bili-recap/reader" }, Card));
-          ctx.slots.inject("conversation.chat.turnTail", () => ctx.slots.register({
-            name: "conversation.chat.turnTail",
-            id: "dsh-bili-recap/turn-recovery",
-            order: 60
-          }, RecapTail));
-          ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
-            name: "sidebar.panellist",
-            id: PANEL_ID,
-            order: 30,
-            label: () => t("nav")
-          }, BiliRecapIcon));
-          ctx.slots.inject("main", () => ctx.slots.register({
-            name: "main",
-            key: PANEL_ID,
-            locale: NS
-          }, (props) => h("div", { className: "bili-recap-page", style: { height: "100%", overflow: "auto" } }, h("style", null, CSS), h("div", { className: "bili-recap-inner" }, h(History, props)))));
+          ctx.slots.inject(
+            "plugins.bundle.config",
+            () => ctx.slots.register(
+              { name: "plugins.bundle.config", key: "dsh-bili-recap", locale: NS },
+              BiliRecapPage
+            )
+          );
+          ctx.slots.inject(
+            "conversation.chat.markdown.fence",
+            () => ctx.slots.register(
+              { name: "conversation.chat.markdown.fence", key: "bili-recap", id: "dsh-bili-recap/reader" },
+              Card
+            )
+          );
+          ctx.slots.inject(
+            "conversation.chat.turnTail",
+            () => ctx.slots.register(
+              {
+                name: "conversation.chat.turnTail",
+                id: "dsh-bili-recap/turn-recovery",
+                order: 60
+              },
+              RecapTail
+            )
+          );
+          ctx.slots.inject(
+            "sidebar.panellist",
+            () => ctx.slots.register(
+              {
+                name: "sidebar.panellist",
+                id: PANEL_ID,
+                order: 30,
+                label: () => t("nav")
+              },
+              BiliRecapIcon
+            )
+          );
+          ctx.slots.inject(
+            "main",
+            () => ctx.slots.register(
+              {
+                name: "main",
+                key: PANEL_ID,
+                locale: NS
+              },
+              (props) => h(
+                "div",
+                { className: "bili-recap-page", style: { height: "100%", overflow: "auto" } },
+                h("style", null, CSS),
+                h("div", { className: "bili-recap-inner" }, h(History, props))
+              )
+            )
+          );
         }
       };
     }

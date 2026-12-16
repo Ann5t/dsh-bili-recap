@@ -27,9 +27,9 @@ import {
   writeSummaryArtifacts,
 } from './summary-export.js'
 
-import {isAbort,roundSeconds,sanitizeFfmpegError} from './media-utils.js'
-export {canonicalAsrWav,wavDurationSeconds} from './wav.js'
-import {transcribeAudio,DEFAULT_ASR_CHUNK_SECONDS,audioCode} from './transcribe.js'
+import { isAbort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
+export { canonicalAsrWav, wavDurationSeconds } from './wav.js'
+import { transcribeAudio, DEFAULT_ASR_CHUNK_SECONDS, audioCode } from './transcribe.js'
 const DEFAULT_READ_LIMIT = 80
 const MAX_READ_LIMIT = 200
 const MAX_READ_CHARS = 14_000
@@ -169,7 +169,19 @@ export class RecapEngine {
             warnings.push(subtitles.warning)
           const diagnostic = { stage: '语音服务初始化', retries: [] }
           try {
-            transcript = await transcribeAudio({client:this.client,store:this.store,getSpeechToText:this.getSpeechToText,ffmpeg:this.ffmpeg,asrChunkSeconds:this.asrChunkSeconds,nowIso:()=>this._nowIso()},video,workId,{signal,diagnostic})
+            transcript = await transcribeAudio(
+              {
+                client: this.client,
+                store: this.store,
+                getSpeechToText: this.getSpeechToText,
+                ffmpeg: this.ffmpeg,
+                asrChunkSeconds: this.asrChunkSeconds,
+                nowIso: () => this._nowIso(),
+              },
+              video,
+              workId,
+              { signal, diagnostic },
+            )
           } catch (error) {
             if (isAbort(error, signal)) throw error
             const missing = /没有独立音轨|没有可用的音频/.test(error.message)
@@ -179,7 +191,9 @@ export class RecapEngine {
               source: 'visual',
               segments: [],
               complete: missing,
-              reason: missing ? '无音轨' : diagnostic.stage + '失败（' + audioCode(error) + '），仅据画面分析，未核验语音',
+              reason: missing
+                ? '无音轨'
+                : diagnostic.stage + '失败（' + audioCode(error) + '），仅据画面分析，未核验语音',
               ...(!missing && { audioFailure: { ...diagnostic, code: audioCode(error) } }),
             }
             warnings.push(transcript.reason)
@@ -201,8 +215,8 @@ export class RecapEngine {
         bvid: meta.bvid,
         title: meta.title,
         chartChecks: chartChecks(transcript.segments, meta.duration),
-        creatorDescription: meta.description?.slice(0,800),
-        audience: await audience(this.client,video,signal),
+        creatorDescription: meta.description?.slice(0, 800),
+        audience: await audience(this.client, video, signal),
         pageTitle: meta.pageTitle,
         owner: meta.owner,
         duration: meta.duration,
@@ -399,7 +413,7 @@ export class RecapEngine {
             })
           } catch (error) {
             if (isAbort(error, signal) || wanted.length === 1) throw error
-            failures.push({at:request.at,reason:'抽帧失败，未作证据'})
+            failures.push({ at: request.at, reason: '抽帧失败，未作证据' })
             tracks.delete(request.height)
             continue
           }
@@ -422,12 +436,14 @@ export class RecapEngine {
         }
       }
 
-      if(!selections.size && failures.length) throw Error("本批抽帧失败，请标明处理失败，不要逐张重试")
-      const ordered = wanted.filter(r=>selections.has(r.key)).map((request) => {
-        const selected = selections.get(request.key)
-        const { absolutePath, ...publicFrame } = selected
-        return { ...publicFrame, absolutePath }
-      })
+      if (!selections.size && failures.length) throw Error('本批抽帧失败，请标明处理失败，不要逐张重试')
+      const ordered = wanted
+        .filter((r) => selections.has(r.key))
+        .map((request) => {
+          const selected = selections.get(request.key)
+          const { absolutePath, ...publicFrame } = selected
+          return { ...publicFrame, absolutePath }
+        })
       return { workId, frames: ordered, failures }
     })
   }

@@ -12,15 +12,17 @@ function isOffPeak(start, end) {
 }
 // 17 completed runs (Dec 2026): median model cost 0.000923 CNY/s.
 // Round up for first use. Short jobs have fixed orchestration costs.
-const rates = { asrHour:0.39, cache:0.02, output:4, minimum:0.18, perSecond:0.001 }
-const modelCost=(input,cache,output)=>(input+cache*rates.cache+output*rates.output)/1e6
+const rates = { asrHour: 0.39, cache: 0.02, output: 4, minimum: 0.18, perSecond: 0.001 }
+const modelCost = (input, cache, output) => (input + cache * rates.cache + output * rates.output) / 1e6
 export function estimate(video, prior, reused) {
-  const seconds=Math.max(0,Number(video.duration)||0)
-  const fallback=Math.max(rates.minimum,seconds*rates.perSecond)
-  const measured=prior?.input>0 && prior?.output>0 && !prior.partial
-    ? modelCost(prior.input,prior.cache||0,prior.output) : 0
-  const model=Math.max(measured || fallback,rates.minimum)
-  const audio=reused?0:seconds*rates.asrHour/3600
+  const seconds = Math.max(0, Number(video.duration) || 0)
+  const fallback = Math.max(rates.minimum, seconds * rates.perSecond)
+  const measured =
+    prior?.input > 0 && prior?.output > 0 && !prior.partial
+      ? modelCost(prior.input, prior.cache || 0, prior.output)
+      : 0
+  const model = Math.max(measured || fallback, rates.minimum)
+  const audio = reused ? 0 : (seconds * rates.asrHour) / 3600
   const now = Date.now()
   return (model + audio) * (isOffPeak(now, now) ? 1 : 2)
 }
@@ -66,7 +68,7 @@ export function meter(events, start, audio, end = Date.now()) {
       /deepseek.*flash/i.test(e.data.source?.model || e.data.message?.source?.model || ''),
     )
   ) {
-    const cost = modelCost(input,cache,output)
+    const cost = modelCost(input, cache, output)
     stats.modelPrice = money(cost)
     if (Number.isFinite(asr)) stats.price = money(cost + asr)
   }

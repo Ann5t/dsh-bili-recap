@@ -131,9 +131,7 @@ export function parseTimestamp(value) {
   if (parts.length < 2 || parts.length > 3) return null
   if (!parts.every((part) => /^\d+(?:\.\d+)?$/.test(part))) return null
   const numbers = parts.map(Number)
-  const [hours, minutes, seconds] = parts.length === 3
-    ? numbers
-    : [0, numbers[0], numbers[1]]
+  const [hours, minutes, seconds] = parts.length === 3 ? numbers : [0, numbers[0], numbers[1]]
   if (minutes >= 60 || seconds >= 60) return null
   return hours * 3600 + minutes * 60 + seconds
 }

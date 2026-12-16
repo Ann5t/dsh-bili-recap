@@ -37,8 +37,12 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\"",
-    "check": "node --check index.js && node --check client.js && npm test",
-    "build": "node ui/build.mjs"
+    "check": "npm run lint && npm run format:check && node --check client.js && npm test && npm run check:pack",
+    "build": "node ui/build.mjs",
+    "lint": "eslint src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js",
+    "format": "prettier --write src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js ui/reader.tsx ui/client.js",
+    "format:check": "prettier --check src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js ui/reader.tsx ui/client.js",
+    "check:pack": "node scripts/check-pack.mjs"
   },
   "repository": {
     "type": "git",
@@ -66,6 +70,8 @@
     }
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3"
   }
 }

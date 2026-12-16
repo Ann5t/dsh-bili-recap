@@ -24,8 +24,12 @@ function formatGeneratedAt(value) {
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const parts = new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
   }).formatToParts(date)
   const map = Object.fromEntries(parts.map((part) => [part.type, part.value]))
   return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}`
@@ -53,10 +57,15 @@ export function buildSummaryMarkdown({ meta, transcript, body, generatedAt = new
   const title = String(meta?.title ?? 'B 站视频回顾').trim()
   const owner = String(meta?.owner ?? '').trim() || '未知 UP 主'
   const duration = formatTime(Number(meta?.duration) || 0)
-  const pageSuffix = Number(meta?.pageCount) > 1 ? ` · P${meta.page}/${meta.pageCount}${meta.pageTitle ? ` ${meta.pageTitle}` : ''}` : ''
+  const pageSuffix =
+    Number(meta?.pageCount) > 1
+      ? ` · P${meta.page}/${meta.pageCount}${meta.pageTitle ? ` ${meta.pageTitle}` : ''}`
+      : ''
   const stamp = formatGeneratedAt(generatedAt)
   const source = transcriptSourceLabel(transcript)
-  const bodyText = String(body ?? '').replace(/\r\n/g, '\n').trim()
+  const bodyText = String(body ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim()
   const header = [
     `# ${title}`,
     '',
@@ -107,7 +116,12 @@ function safeDecodeHref(href) {
  */
 function readLocalImage(href, outputDir) {
   const decoded = safeDecodeHref(String(href ?? '').trim())
-  if (decoded === '' || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(decoded) || decoded.startsWith('/') || decoded.startsWith('\\')) {
+  if (
+    decoded === '' ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(decoded) ||
+    decoded.startsWith('/') ||
+    decoded.startsWith('\\')
+  ) {
     return null
   }
   const full = resolve(outputDir, decoded)
@@ -207,10 +221,7 @@ export function buildChatMarkdown(markdown, outputDir) {
 export function buildSummaryFileLinks(mdPath, htmlPath) {
   const md = String(mdPath).replaceAll('\\', '/')
   const html = String(htmlPath).replaceAll('\\', '/')
-  return [
-    `[打开图文版 summary.html](<${html}>)`,
-    `[查看 Markdown 原稿 summary.md](<${md}>)`,
-  ].join('\n')
+  return [`[打开图文版 summary.html](<${html}>)`, `[查看 Markdown 原稿 summary.md](<${md}>)`].join('\n')
 }
 
 const PAGE_CSS = `

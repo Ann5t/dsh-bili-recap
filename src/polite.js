@@ -13,10 +13,13 @@ export function sleep(ms, signal) {
       reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
       return
     }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, Math.max(0, ms))
+    const timer = setTimeout(
+      () => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      },
+      Math.max(0, ms),
+    )
     function onAbort() {
       clearTimeout(timer)
       reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
@@ -64,7 +67,9 @@ export class PoliteQueue {
   enqueue(task, signal) {
     const previous = this.tail
     let release
-    this.tail = new Promise((resolve) => { release = resolve })
+    this.tail = new Promise((resolve) => {
+      release = resolve
+    })
     return (async () => {
       await previous
       try {

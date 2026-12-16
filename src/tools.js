@@ -1,4 +1,4 @@
-import {isSpeechDraft} from './library.js'
+import { isSpeechDraft } from './library.js'
 import { createHash } from 'node:crypto'
 import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
@@ -18,10 +18,15 @@ const jsonRender = (_args, value) => [{ type: 'text', text: JSON.stringify(value
 // Never import outer validation bypass flags, or merge into an incremental patch.
 export function analysisInput(args) {
   const a = args.analysis ?? {}
-  if (!args.markdown && Object.keys(a).every(k => k === 'mode') &&
-      (a.mode === undefined || a.mode === 'all') &&
-      typeof args.L1 === 'string' && typeof args.L2 === 'string' &&
-      Array.isArray(args.chapters) && args.chapters.length) {
+  if (
+    !args.markdown &&
+    Object.keys(a).every((k) => k === 'mode') &&
+    (a.mode === undefined || a.mode === 'all') &&
+    typeof args.L1 === 'string' &&
+    typeof args.L2 === 'string' &&
+    Array.isArray(args.chapters) &&
+    args.chapters.length
+  ) {
     const { L1, L2, focusAt, chapters, limits } = args
     return { mode: 'all', L1, L2, focusAt, chapters, limits, structured: true }
   }
@@ -43,7 +48,9 @@ export function registerTools(ctx, { engine, store }) {
     ctx.tools.register({
       ...spec,
       async execute(...args) {
-        const value = (spec.name === "bili_recap_prepare" ? undefined : completed(args[1])) ?? await spec.execute(...args)
+        const value =
+          (spec.name === 'bili_recap_prepare' ? undefined : completed(args[1])) ??
+          (await spec.execute(...args))
         return JSON.parse(JSON.stringify(value))
       },
     })
@@ -80,11 +87,14 @@ export function registerTools(ctx, { engine, store }) {
         // Old releases blocked a finished recap solely because ASR failed.
         if (result.audioFailure && result.hasDraft) {
           const draft = await readFile(join(result.outputDir, 'draft.json'), 'utf8')
-            .then(JSON.parse).catch(() => null)
-          if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft &&
-              isSpeechDraft(draft)) {
+            .then(JSON.parse)
+            .catch(() => null)
+          if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft && isSpeechDraft(draft)) {
             await finish(exec, store, result.workId)
-            const saved = await engine.saveSummary(result.workId, '', { analysis: draft.a, signal: exec?.signal })
+            const saved = await engine.saveSummary(result.workId, '', {
+              analysis: draft.a,
+              signal: exec?.signal,
+            })
             if (saved.chatMarkdown) return seal(exec, saved)
           }
         }
@@ -140,7 +150,7 @@ export function registerTools(ctx, { engine, store }) {
       async execute(args, exec) {
         const agent = exec?.agent
         let seen = agent && pages.get(agent)
-        if (agent && !seen) pages.set(agent, seen = new Set())
+        if (agent && !seen) pages.set(agent, (seen = new Set()))
         const page = await engine.readTranscript(requiredString(args, 'workId'), {
           offset: args?.offset,
           limit: args?.limit,
@@ -152,10 +162,19 @@ export function registerTools(ctx, { engine, store }) {
         // The second request may have a different limit but yield identical lines.
         const key = createHash('sha256').update(JSON.stringify(page)).digest('hex')
         if (seen.has(key) && !String(args.reviewReason || '').trim()) {
-          return { ...page, lines: [], alreadyProvided: true,
-            guidance: '已提供第 ' + (page.offset + 1) + '–' + page.nextOffset +
-              ' 行。' + (page.hasMore ? '从 nextOffset 继续。' : '已到末页。') +
-              '需要复核或上下文已压缩时，带 reviewReason 重读。' }
+          return {
+            ...page,
+            lines: [],
+            alreadyProvided: true,
+            guidance:
+              '已提供第 ' +
+              (page.offset + 1) +
+              '–' +
+              page.nextOffset +
+              ' 行。' +
+              (page.hasMore ? '从 nextOffset 继续。' : '已到末页。') +
+              '需要复核或上下文已压缩时，带 reviewReason 重读。',
+          }
         }
         if (seen.size >= 256 && !seen.has(key)) seen.delete(seen.values().next().value)
         seen.add(key)
@@ -249,8 +268,12 @@ export function registerTools(ctx, { engine, store }) {
         }
         if (budget?.charts?.length) {
           for (const c of budget.charts)
-            if (!batch.some(x=>!x.crop && x.height>=720 && Math.abs(parseTimestamp(x.at)-c.at)<0.5))
-              supplements.push({at:String(c.at),height:720,reason:'图表核对 line:'+c.line+' 口述：'+c.spoken})
+            if (!batch.some((x) => !x.crop && x.height >= 720 && Math.abs(parseTimestamp(x.at) - c.at) < 0.5))
+              supplements.push({
+                at: String(c.at),
+                height: 720,
+                reason: '图表核对 line:' + c.line + ' 口述：' + c.spoken,
+              })
         }
         const result = await engine.captureFrames(workId, [...batch, ...supplements], {
           signal: exec?.signal,
@@ -307,10 +330,17 @@ export function registerTools(ctx, { engine, store }) {
             properties: {
               mode: { type: 'string', enum: ['all', 'L1', 'L2', 'L3', 'L4', 'L5'] },
               L1: { type: 'string' },
-              L2: { type: 'string', description: '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。保留理解创意或反差所需的背景，交代作者自述。次要读数放 detail。' },
+              L2: {
+                type: 'string',
+                description:
+                  '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。保留理解创意或反差所需的背景，交代作者自述。次要读数放 detail。',
+              },
               focusAt: { type: 'number', description: '最值得看的原片秒数' },
               draft: { type: 'boolean' },
-              limits: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: '不确定或尚未演示的内容' },
+              limits: {
+                anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+                description: '不确定或尚未演示的内容',
+              },
               reviewedFigures: { type: 'boolean', description: '仅收到精读遗漏提示并复查后传 true' },
               incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },
               story: {
@@ -326,8 +356,16 @@ export function registerTools(ctx, { engine, store }) {
                     at: { type: 'number' },
                     title: { type: 'string' },
                     brief: { type: 'string' },
-                    detail: { type: 'string', description: '保留 chartChecks 核心数字、主语、单位、时间和比较基准；保留短暂变化、限制与勘误' },
-                    figures: { type: 'array', items: { type: 'string' }, description: '从 evidence 选能直接证明结果的一帧，前后对照按时间选两帧' },
+                    detail: {
+                      type: 'string',
+                      description:
+                        '保留 chartChecks 核心数字、主语、单位、时间和比较基准；保留短暂变化、限制与勘误',
+                    },
+                    figures: {
+                      type: 'array',
+                      items: { type: 'string' },
+                      description: '从 evidence 选能直接证明结果的一帧，前后对照按时间选两帧',
+                    },
                     evidence: { type: 'array', items: { type: 'string' } },
                   },
                   required: ['at'],

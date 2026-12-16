@@ -3,8 +3,14 @@ import assert from 'node:assert/strict'
 import { buildDelegationInstruction, buildWorkerPrompt, SKILL_CONTENT } from '../src/prompts.js'
 
 test('all prompts require chatMarkdown with clickable file links at the end of a summary reply', () => {
-  const main = buildDelegationInstruction('总结 https://www.bilibili.com/video/BV1GJ411x7h7', 'https://www.bilibili.com/video/BV1GJ411x7h7')
-  const worker = buildWorkerPrompt('总结 https://www.bilibili.com/video/BV1GJ411x7h7', 'https://www.bilibili.com/video/BV1GJ411x7h7')
+  const main = buildDelegationInstruction(
+    '总结 https://www.bilibili.com/video/BV1GJ411x7h7',
+    'https://www.bilibili.com/video/BV1GJ411x7h7',
+  )
+  const worker = buildWorkerPrompt(
+    '总结 https://www.bilibili.com/video/BV1GJ411x7h7',
+    'https://www.bilibili.com/video/BV1GJ411x7h7',
+  )
   for (const text of [main, worker, SKILL_CONTENT]) {
     assert.match(text, /chatMarkdown/)
     assert.match(text, /可点击/)

@@ -10,21 +10,44 @@ test('extracts a Bilibili video URL with page and strips trailing Chinese punctu
 })
 
 test('supports m.bilibili.com, protocol-relative URLs, av ids, bare ids and b23 short links', () => {
-  assert.deepEqual(extractBilibiliReference('https://m.bilibili.com/video/BV1GJ411x7h7'), { kind: 'video', bvid: 'BV1GJ411x7h7' })
-  assert.deepEqual(extractBilibiliReference('//www.bilibili.com/video/BV1GJ411x7h7'), { kind: 'video', bvid: 'BV1GJ411x7h7' })
-  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/av80433022'), { kind: 'video', aid: 80433022 })
+  assert.deepEqual(extractBilibiliReference('https://m.bilibili.com/video/BV1GJ411x7h7'), {
+    kind: 'video',
+    bvid: 'BV1GJ411x7h7',
+  })
+  assert.deepEqual(extractBilibiliReference('//www.bilibili.com/video/BV1GJ411x7h7'), {
+    kind: 'video',
+    bvid: 'BV1GJ411x7h7',
+  })
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/av80433022'), {
+    kind: 'video',
+    aid: 80433022,
+  })
   assert.equal(extractBilibiliReference('BV1GJ411x7h7').kind, 'video')
-  assert.deepEqual(extractBilibiliReference('https://b23.tv/BmGrD3M'), { kind: 'short', url: 'https://b23.tv/BmGrD3M' })
+  assert.deepEqual(extractBilibiliReference('https://b23.tv/BmGrD3M'), {
+    kind: 'short',
+    url: 'https://b23.tv/BmGrD3M',
+  })
 })
 
 test('ignores non-Bilibili links and flags invalid p instead of silently using page 1', () => {
   assert.equal(extractBilibiliReference('https://www.youtube.com/watch?v=abc'), null)
-  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=0'), { kind: 'video', bvid: 'BV1GJ411x7h7', pageInvalid: true })
-  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=abc'), { kind: 'video', bvid: 'BV1GJ411x7h7', pageInvalid: true })
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=0'), {
+    kind: 'video',
+    bvid: 'BV1GJ411x7h7',
+    pageInvalid: true,
+  })
+  assert.deepEqual(extractBilibiliReference('https://www.bilibili.com/video/BV1GJ411x7h7?p=abc'), {
+    kind: 'video',
+    bvid: 'BV1GJ411x7h7',
+    pageInvalid: true,
+  })
 })
 
 test('does not treat a BV id inside an artifact path or work-directory name as a request', () => {
-  assert.equal(extractBilibiliReference('C:\\Users\\me\\.dsh\\data\\dsh-bili-recap\\work\\BV1GJ411x7h7-p1\\summary.md'), null)
+  assert.equal(
+    extractBilibiliReference('C:\\Users\\me\\.dsh\\data\\dsh-bili-recap\\work\\BV1GJ411x7h7-p1\\summary.md'),
+    null,
+  )
   assert.equal(extractBilibiliReference('D:/output/BV1GJ411x7h7-p1/summary.html'), null)
   assert.equal(extractBilibiliReference('BV1GJ411x7h7-p1'), null)
 })

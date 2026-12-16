@@ -5,15 +5,37 @@ export function intro(meta, book) {
   const a = book?.analysis
   const text = typeof a?.L2 === 'string' ? a.L2.trim() : ''
   const t = Math.floor(a?.focusAt)
-  if (!text || !Number.isFinite(a.focusAt) || t < 0 || t >= meta.duration || !/^BV[a-zA-Z0-9]+$/.test(meta.bvid)) return {text}
-  return {text, url: 'https://www.bilibili.com/video/'+meta.bvid+'?p='+Number(meta.page)+'&t='+t,
-    label: '从 '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')+' 看原片 ↗'}
+  if (
+    !text ||
+    !Number.isFinite(a.focusAt) ||
+    t < 0 ||
+    t >= meta.duration ||
+    !/^BV[a-zA-Z0-9]+$/.test(meta.bvid)
+  )
+    return { text }
+  return {
+    text,
+    url: 'https://www.bilibili.com/video/' + meta.bvid + '?p=' + Number(meta.page) + '&t=' + t,
+    label:
+      '从 ' +
+      String(Math.floor(t / 60)).padStart(2, '0') +
+      ':' +
+      String(t % 60).padStart(2, '0') +
+      ' 看原片 ↗',
+  }
 }
 
 export function reader(p, meta, book, initial) {
   const start = intro(meta, book)
-  const lead = start.text ? start.text.split(/\n+/).map(s=>'<p>'+esc(s)+'</p>').join('') +
-    (start.url ? '<p><a target="_blank" rel="noreferrer" href="'+esc(start.url)+'">'+start.label+'</a></p>' : '') : ''
+  const lead = start.text
+    ? start.text
+        .split(/\n+/)
+        .map((s) => '<p>' + esc(s) + '</p>')
+        .join('') +
+      (start.url
+        ? '<p><a target="_blank" rel="noreferrer" href="' + esc(start.url) + '">' + start.label + '</a></p>'
+        : '')
+    : ''
   const nonce = randomBytes(18).toString('base64')
   const names = { L1: '一句话', L2: '总览', L3: '结构', L4: '精读', L5: '原始材料' }
   const html = (md) => markdownToStaticHtml(md, { outputDir: p.dir }).html
@@ -47,12 +69,15 @@ export function reader(p, meta, book, initial) {
 
   const rich = chapters && book.levels.L4 && book.chapters.some((c) => c.detail || c.figure)
   const overview = lead || html(book.levels.L1 || '')
-  const details = rich ? [
-    '<details id="more"><summary>继续看完整图文 · ' + book.chapters.length + ' 项</summary>',
-    '<button id="expand">展开全部</button>', chapters,
-    book.analysis?.limits ? html('## 未确认的内容\n\n' + book.analysis.limits) : '',
-    '</details>',
-  ].join('') : ''
+  const details = rich
+    ? [
+        '<details id="more"><summary>继续看完整图文 · ' + book.chapters.length + ' 项</summary>',
+        '<button id="expand">展开全部</button>',
+        chapters,
+        book.analysis?.limits ? html('## 未确认的内容\n\n' + book.analysis.limits) : '',
+        '</details>',
+      ].join('')
+    : ''
   const fallback = book.levels.L4?.match(/!\[[^\]]*\]\(images\/[^)]+\)/)?.[0]
   const content = (k) =>
     k === 'L2' && fallback && !book.levels.L2?.includes('![')
@@ -104,7 +129,7 @@ document.querySelectorAll('article img,#raw img').forEach(img=>{
    b.textContent='引用画面';b.className='quote'
    const stamp=img.alt.match(/^(?:(\\d+):)?(\\d+):(\\d+)(?:\\s|$)/)
    const url=new URL('https://www.bilibili.com/video/'+${JSON.stringify(meta.bvid).replaceAll('<', '\\u003c')})
-   url.searchParams.set('p',String(${Number(meta.page)||1}))
+   url.searchParams.set('p',String(${Number(meta.page) || 1}))
    if(stamp)url.searchParams.set('t',String(Number(stamp[1]||0)*3600+Number(stamp[2])*60+Number(stamp[3])))
    b.onclick=()=>quote(img,'画面定位 · '+img.alt,stamp?url.href:null)
    img.after(b)

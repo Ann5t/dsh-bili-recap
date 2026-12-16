@@ -15,17 +15,17 @@ export async function atomicWriteFile(file, data) {
   const temp = `${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   try {
     await writeFile(temp, data, 'utf8')
-    for (let attempt=0;;attempt++) {
+    for (let attempt = 0; ; attempt++) {
       try {
-        await rename(temp,file)
+        await rename(temp, file)
         return
       } catch (error) {
-        if (attempt>=3 || !['EEXIST','EPERM','EACCES','EBUSY'].includes(error.code)) throw error
-        await new Promise(resolve=>setTimeout(resolve,25 * 2 ** attempt))
+        if (attempt >= 3 || !['EEXIST', 'EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error
+        await new Promise((resolve) => setTimeout(resolve, 25 * 2 ** attempt))
       }
     }
   } finally {
-    await rm(temp,{force:true}).catch(()=>{})
+    await rm(temp, { force: true }).catch(() => {})
   }
 }
 

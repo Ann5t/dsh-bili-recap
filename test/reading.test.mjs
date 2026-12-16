@@ -450,141 +450,177 @@ test('long overviews are rewritten without truncating or discarding the detailed
   const { engine, id } = await setup(t)
   await engine.prepare('url')
   await engine.readTranscript(id)
-  const a = { ...analysis, structured:true, L2:'字'.repeat(136),
-    chapters:[{ ...analysis.chapters[0], detail:body+'保留精读数字1234万' }] }
-  const draft=await engine.saveSummary(id,'',{analysis:a})
-  assert.ok(draft.issues.some(x=>x.includes('135')))
-  const saved=await engine.saveSummary(id,'',{analysis:{mode:'all',incremental:true,L2:'字'.repeat(135)}})
-  const html=await readFile(saved.htmlPath,'utf8')
+  const a = {
+    ...analysis,
+    structured: true,
+    L2: '字'.repeat(136),
+    chapters: [{ ...analysis.chapters[0], detail: body + '保留精读数字1234万' }],
+  }
+  const draft = await engine.saveSummary(id, '', { analysis: a })
+  assert.ok(draft.issues.some((x) => x.includes('135')))
+  const saved = await engine.saveSummary(id, '', {
+    analysis: { mode: 'all', incremental: true, L2: '字'.repeat(135) },
+  })
+  const html = await readFile(saved.htmlPath, 'utf8')
   assert.ok(html.includes('保留精读数字1234万'))
   assert.ok(!html.includes('字'.repeat(136)))
 })
 
-test('a gameplay score can move out of L2 without losing its evidence in L4',async t=>{
-  const {engine,id}=await setup(t)
+test('a gameplay score can move out of L2 without losing its evidence in L4', async (t) => {
+  const { engine, id } = await setup(t)
   await engine.prepare('url')
   await engine.readTranscript(id)
-  const detail=body+'手动成绩为8500分。'
-  const saved=await engine.saveSummary(id,'',{analysis:{
-    ...analysis,structured:true,L2:'台下的人一上台，演唱会就变成了音游。',
-    chapters:[{...analysis.chapters[0],detail}]
-  }})
-  const html=await readFile(saved.htmlPath,'utf8')
+  const detail = body + '手动成绩为8500分。'
+  const saved = await engine.saveSummary(id, '', {
+    analysis: {
+      ...analysis,
+      structured: true,
+      L2: '台下的人一上台，演唱会就变成了音游。',
+      chapters: [{ ...analysis.chapters[0], detail }],
+    },
+  })
+  const html = await readFile(saved.htmlPath, 'utf8')
   assert.ok(html.includes('手动成绩为8500分'))
   assert.ok(!html.includes('演唱会变音游，手动成绩'))
 })
 
-test('delivery gate requires a matching saved worker and releases on new input', async t => {
-  const {store,engine,video}=await setup(t)
-  const {sessionTools,guardDelivery,account,begin,prepared,seal,standaloneRecap}=await import('../src/session.js')
-  const link='https://www.bilibili.com/video/BV1vLhA6mE9L'
-  assert.equal(standaloneRecap(link+' 再帮我查一下资料'),false)
-  assert.equal(standaloneRecap('summary'),false)
-  assert.equal(standaloneRecap(link+'?p=2'),true)
-  const [plan]=sessionTools({tools:{register:x=>x}},engine,store)
-  const user={type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:link}]}}
-  const log=[{type:'turn/start',time:Date.now()},user]
-  const session={seq:2,snapshotEvents:i=>log.slice(i),eventAt:i=>log[i]}
-  const parent={agent:{session},name:'read'}
-  await plan.execute({url:video.watchUrl,refresh:true},parent)
-  const wx={agent:{session:{...session,id:'test-bili-worker'}}}
-  const workId=(await import('../src/work-store.js')).workIdFor(video)
-  begin(wx);prepared(wx,{workId})
-  const probe=async()=> (await guardDelivery(parent,async()=>({kind:'allow'}))).kind
-  const notify=id=>account(store,engine,session,{type:'user/message',data:{
-    source:{kind:'subagent-settled',stopReason:'completed',senderSessionId:id},
-    content:[{type:'text',text:'result'}]}})
+test('delivery gate requires a matching saved worker and releases on new input', async (t) => {
+  const { store, engine, video } = await setup(t)
+  const { sessionTools, guardDelivery, account, begin, prepared, seal, standaloneRecap } =
+    await import('../src/session.js')
+  const link = 'https://www.bilibili.com/video/BV1vLhA6mE9L'
+  assert.equal(standaloneRecap(link + ' 再帮我查一下资料'), false)
+  assert.equal(standaloneRecap('summary'), false)
+  assert.equal(standaloneRecap(link + '?p=2'), true)
+  const [plan] = sessionTools({ tools: { register: (x) => x } }, engine, store)
+  const user = {
+    type: 'user/message',
+    data: { source: { kind: 'user' }, content: [{ type: 'text', text: link }] },
+  }
+  const log = [{ type: 'turn/start', time: Date.now() }, user]
+  const session = { seq: 2, snapshotEvents: (i) => log.slice(i), eventAt: (i) => log[i] }
+  const parent = { agent: { session }, name: 'read' }
+  await plan.execute({ url: video.watchUrl, refresh: true }, parent)
+  const wx = { agent: { session: { ...session, id: 'test-bili-worker' } } }
+  const workId = (await import('../src/work-store.js')).workIdFor(video)
+  begin(wx)
+  prepared(wx, { workId })
+  const probe = async () => (await guardDelivery(parent, async () => ({ kind: 'allow' }))).kind
+  const notify = (id) =>
+    account(store, engine, session, {
+      type: 'user/message',
+      data: {
+        source: { kind: 'subagent-settled', stopReason: 'completed', senderSessionId: id },
+        content: [{ type: 'text', text: 'result' }],
+      },
+    })
   notify('test-bili-worker')
-  assert.equal(await probe(),'allow')
-  seal(wx,{workId,chatMarkdown:'result'})
+  assert.equal(await probe(), 'allow')
+  seal(wx, { workId, chatMarkdown: 'result' })
   notify('wrong')
-  assert.equal(await probe(),'allow')
+  assert.equal(await probe(), 'allow')
   notify('test-bili-worker')
-  assert.equal(await probe(),'deny')
-  account(store,engine,session,user)
-  assert.equal(await probe(),'allow')
+  assert.equal(await probe(), 'deny')
+  account(store, engine, session, user)
+  assert.equal(await probe(), 'allow')
 })
 
-test('flat full submissions keep caveats without overriding scoped analysis',async()=>{
-  const {analysisInput}=await import('../src/tools.js')
-  const args={L1:'a',L2:'b',limits:['c'],chapters:[{at:0}],reviewedFigures:true}
-  assert.equal(analysisInput(args).mode,'all')
-  assert.equal(analysisInput(args).reviewedFigures,undefined)
-  assert.deepEqual(analysisInput(args).limits,['c'])
-  assert.equal(analysisInput({...args,analysis:{mode:'L1',L1:'only'}}).L2,undefined)
-  assert.equal(analysisInput({...args,analysis:{mode:'all',incremental:true}}).chapters,undefined)
+test('flat full submissions keep caveats without overriding scoped analysis', async () => {
+  const { analysisInput } = await import('../src/tools.js')
+  const args = { L1: 'a', L2: 'b', limits: ['c'], chapters: [{ at: 0 }], reviewedFigures: true }
+  assert.equal(analysisInput(args).mode, 'all')
+  assert.equal(analysisInput(args).reviewedFigures, undefined)
+  assert.deepEqual(analysisInput(args).limits, ['c'])
+  assert.equal(analysisInput({ ...args, analysis: { mode: 'L1', L1: 'only' } }).L2, undefined)
+  assert.equal(analysisInput({ ...args, analysis: { mode: 'all', incremental: true } }).chapters, undefined)
 })
-test('transient CDN failure retries once on the backup, without exposing signed links', async t => {
+test('transient CDN failure retries once on the backup, without exposing signed links', async (t) => {
   const { engine, client, id, store } = await setup(t)
   client.getSubtitles = async () => ({})
   engine.ffmpeg = { ensureAvailable: async () => '' }
   engine.getSpeechToText = () => ({ resolve() {}, transcribe() {} })
-  client.getPlayInfo = async () => ({ audioUrl:'first', audioBackups:['second'] })
+  client.getPlayInfo = async () => ({ audioUrl: 'first', audioBackups: ['second'] })
   const calls = []
-  client.downloadToFile = async url => {
+  client.downloadToFile = async (url) => {
     calls.push(url)
-    throw Object.assign(Error('https://example.com/?token=PRIVATE'), {status:503})
+    throw Object.assign(Error('https://example.com/?token=PRIVATE'), { status: 503 })
   }
   const prepared = await engine.prepare('url')
-  assert.deepEqual(calls, ['first','second'])
+  assert.deepEqual(calls, ['first', 'second'])
   assert.equal(prepared.audioFailure.stage, '音频下载')
   assert.equal(prepared.audioFailure.code, 'HTTP 503')
   assert.doesNotMatch(JSON.stringify(await store.readTranscript(id)), /PRIVATE/)
   calls.length = 0
-  client.downloadToFile = async url => { calls.push(url); throw Object.assign(Error(), {status:429}) }
+  client.downloadToFile = async (url) => {
+    calls.push(url)
+    throw Object.assign(Error(), { status: 429 })
+  }
   assert.equal((await engine.prepare('url')).audioFailure.code, 'HTTP 429')
   assert.deepEqual(calls, ['first'])
 })
-test('visual delivery is labelled and never becomes a complete cache hit after audio recovery', async t => {
+test('visual delivery is labelled and never becomes a complete cache hit after audio recovery', async (t) => {
   const { engine, client, store, video, id } = await setup(t)
   const subtitles = client.getSubtitles
   client.getSubtitles = async () => ({})
   await engine.prepare('url')
   const p = store.pathsFor(id)
-  await writeFile(join(p.dir,'images','frame-001.jpg'), 'image')
-  await store.writeFrames(id,[{id:'frame-001',file:'images/frame-001.jpg',at:1,atLabel:'00:01'}])
-  const a = {...analysis, chapters:[{...analysis.chapters[0], detail:body, evidence:['frame-001']}]}
-  assert.ok((await engine.saveSummary(id,'',{analysis})).draft)
-  const saved = await engine.saveSummary(id,'',{analysis:a})
+  await writeFile(join(p.dir, 'images', 'frame-001.jpg'), 'image')
+  await store.writeFrames(id, [{ id: 'frame-001', file: 'images/frame-001.jpg', at: 1, atLabel: '00:01' }])
+  const a = { ...analysis, chapters: [{ ...analysis.chapters[0], detail: body, evidence: ['frame-001'] }] }
+  assert.ok((await engine.saveSummary(id, '', { analysis })).draft)
+  const saved = await engine.saveSummary(id, '', { analysis: a })
   assert.ok(saved.visualOnly && saved.chatMarkdown)
-  for (const path of [p.summaryMd,p.summaryHtml]) assert.match(await readFile(path,'utf8'), /仅据画面/)
+  for (const path of [p.summaryMd, p.summaryHtml]) assert.match(await readFile(path, 'utf8'), /仅据画面/)
   client.getSubtitles = subtitles
-  assert.equal((await engine.prepare('url')).source,'subtitle')
-  assert.equal(await cached(store,video,'all'),undefined)
+  assert.equal((await engine.prepare('url')).source, 'subtitle')
+  assert.equal(await cached(store, video, 'all'), undefined)
 })
-test('blocked primary uses the trusted mirror once, local write errors never trigger retries', async t => {
-  const {engine,client}=await setup(t)
-  client.getSubtitles=async()=>({})
-  engine.ffmpeg={ensureAvailable:async()=>''}
-  engine.getSpeechToText=()=>({resolve(){},transcribe(){}})
-  client.getPlayInfo=async()=>({audioUrl:'blocked',audioBackups:['mirror']})
-  const calls=[]
-  client.downloadToFile=async url=>{
+test('blocked primary uses the trusted mirror once, local write errors never trigger retries', async (t) => {
+  const { engine, client } = await setup(t)
+  client.getSubtitles = async () => ({})
+  engine.ffmpeg = { ensureAvailable: async () => '' }
+  engine.getSpeechToText = () => ({ resolve() {}, transcribe() {} })
+  client.getPlayInfo = async () => ({ audioUrl: 'blocked', audioBackups: ['mirror'] })
+  const calls = []
+  client.downloadToFile = async (url) => {
     calls.push(url)
-    throw Object.assign(Error(), {code:url==='blocked'?'MEDIA_HOST':'EACCES'})
+    throw Object.assign(Error(), { code: url === 'blocked' ? 'MEDIA_HOST' : 'EACCES' })
   }
-  const r=await engine.prepare('url')
-  assert.deepEqual(calls,['blocked','mirror'])
-  assert.equal(r.audioFailure.retries[0].code,'媒体域名未获准')
-  assert.equal(r.audioFailure.code,'EACCES')
-  calls.length=0
-  client.getPlayInfo=async()=>({audioUrl:'mirror',audioBackups:['unused']})
+  const r = await engine.prepare('url')
+  assert.deepEqual(calls, ['blocked', 'mirror'])
+  assert.equal(r.audioFailure.retries[0].code, '媒体域名未获准')
+  assert.equal(r.audioFailure.code, 'EACCES')
+  calls.length = 0
+  client.getPlayInfo = async () => ({ audioUrl: 'mirror', audioBackups: ['unused'] })
   await engine.prepare('url')
-  assert.deepEqual(calls,['mirror'])
+  assert.deepEqual(calls, ['mirror'])
 })
-test('recovered ASR chunks never report a no-speech reason or a second audio charge', async t=>{
-  const {engine,client,video,store,id}=await setup(t)
-  client.getSubtitles=async()=>({})
-  engine.ffmpeg={ensureAvailable:async()=>''}
-  engine.getSpeechToText=()=>({resolve(){},transcribe(){assert.fail('cached')}})
-  const p=await store.ensure(id)
-  const {mkdir}=await import('node:fs/promises')
-  await mkdir(p.asr,{recursive:true})
-  await writeFile(join(p.asr,'state.json'),JSON.stringify({cid:video.cid,durationMs:video.duration*1000,
-    chunkSeconds:60,segments:[{index:0,start:0,end:60}],chunks:{0:{text:'有语音',audioSeconds:60}}}))
+test('recovered ASR chunks never report a no-speech reason or a second audio charge', async (t) => {
+  const { engine, client, video, store, id } = await setup(t)
+  client.getSubtitles = async () => ({})
+  engine.ffmpeg = { ensureAvailable: async () => '' }
+  engine.getSpeechToText = () => ({
+    resolve() {},
+    transcribe() {
+      assert.fail('cached')
+    },
+  })
+  const p = await store.ensure(id)
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(p.asr, { recursive: true })
+  await writeFile(
+    join(p.asr, 'state.json'),
+    JSON.stringify({
+      cid: video.cid,
+      durationMs: video.duration * 1000,
+      chunkSeconds: 60,
+      segments: [{ index: 0, start: 0, end: 60 }],
+      chunks: { 0: { text: '有语音', audioSeconds: 60 } },
+    }),
+  )
   await engine.prepare('url')
-  const tr=await store.readTranscript(id)
-  assert.equal(tr.source,'asr')
-  assert.equal(tr.reason,undefined)
-  assert.equal(tr.asrSeconds,0)
+  const tr = await store.readTranscript(id)
+  assert.equal(tr.source, 'asr')
+  assert.equal(tr.reason, undefined)
+  assert.equal(tr.asrSeconds, 0)
 })

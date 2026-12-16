@@ -9,7 +9,7 @@ export function mergeAnalysis(saved, incoming) {
   const { incremental, ...change } = incoming
   if (!incremental) return change
   if (!saved || saved.mode !== change.mode) throw Error('增量保存需要同一模式的草稿或成品')
-  const byTime = new Map((saved.chapters||[]).map((c) => [c.at, c]))
+  const byTime = new Map((saved.chapters || []).map((c) => [c.at, c]))
   for (const c of change.chapters || []) byTime.set(c.at, { ...byTime.get(c.at), ...c })
   return {
     ...saved,
@@ -28,41 +28,52 @@ export function compose(meta, a, frames, link) {
     const supplied = Array.isArray(c.figures) ? [...new Set(c.figures.map(normalize))] : []
     // Never discard an invalid reference to make a chapter pass validation.
     // Keep deliberate pairs in model order. For longer sequences show both endpoints.
-    const valid = supplied.every(id => evidence.includes(id) && lookup.has(id))
-    const ordered = valid && supplied.length > 2
-      ? [...supplied].sort((x,y) => lookup.get(x).at - lookup.get(y).at)
-      : supplied
+    const valid = supplied.every((id) => evidence.includes(id) && lookup.has(id))
+    const ordered =
+      valid && supplied.length > 2
+        ? [...supplied].sort((x, y) => lookup.get(x).at - lookup.get(y).at)
+        : supplied
     const requested = valid && ordered.length > 2 ? [ordered[0], ordered.at(-1)] : ordered
-    const mentioned = candidates.filter(f => f.atLabel && c.detail?.includes(f.atLabel))
-      .sort((x,y) => x.at - y.at)
+    const mentioned = candidates
+      .filter((f) => f.atLabel && c.detail?.includes(f.atLabel))
+      .sort((x, y) => x.at - y.at)
     const chosen = requested.length
-      ? requested.map(id => candidates.find(f => f.id === id)).filter(Boolean)
-      : mentioned.length ? [...new Set([mentioned[0], mentioned.at(-1)])]
-      : [candidates.find(f => !f.crop) || candidates[0]].filter(Boolean)
+      ? requested.map((id) => candidates.find((f) => f.id === id)).filter(Boolean)
+      : mentioned.length
+        ? [...new Set([mentioned[0], mentioned.at(-1)])]
+        : [candidates.find((f) => !f.crop) || candidates[0]].filter(Boolean)
     return {
       ...c,
       evidence,
       figures: requested,
-      figure: chosen.map(f => '![' +
-          f.atLabel +
-          ' ' +
-          String(c.title).replace(/[\[\]\n]/g, '') +
-          '](' +
-          f.file +
-          ')\n\n[查看画面 · ' +
-          f.atLabel +
-          '](' +
-          link(f.at) +
-          ')').join('\n\n'),
+      figure: chosen
+        .map(
+          (f) =>
+            '![' +
+            f.atLabel +
+            ' ' +
+            String(c.title).replace(/[\[\]\n]/g, '') +
+            '](' +
+            f.file +
+            ')\n\n[查看画面 · ' +
+            f.atLabel +
+            '](' +
+            link(f.at) +
+            ')',
+        )
+        .join('\n\n'),
     }
   })
   const L1 = a.L1?.trim() || ''
   const key = chapters.find((c) => c.figure)
   const talk = a.L2?.trim()
   const overview = talk || [L1, ...chapters.map((c) => '- ' + c.brief)].join('\n\n')
-  const L2 = !key || overview.includes('![') ? overview
-    : (talk ? [talk, key.figure] : [L1, key.figure, overview.slice(L1.length).trim()])
-      .filter(Boolean).join('\n\n')
+  const L2 =
+    !key || overview.includes('![')
+      ? overview
+      : (talk ? [talk, key.figure] : [L1, key.figure, overview.slice(L1.length).trim()])
+          .filter(Boolean)
+          .join('\n\n')
   const sections = chapters.map((c) =>
     ['### [' + formatTime(c.at) + '](' + link(c.at) + ') ' + c.title, c.brief, c.detail, c.figure]
       .filter(Boolean)

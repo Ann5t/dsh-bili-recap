@@ -10,7 +10,11 @@ export function sanitizeFfmpegError(error, secret) {
   let detail = String(error?.stderr ?? '').trim()
   if (detail === '') detail = String(error?.message ?? '未知错误')
   if (secret) detail = detail.replaceAll(secret, '[redacted]')
-  detail = detail.replace(/https?:\/\/[^\s'"]+/gi, '[media]').replace(/\s+/g, ' ').trim().slice(-800)
+  detail = detail
+    .replace(/https?:\/\/[^\s'"]+/gi, '[media]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(-800)
   if (error?.code === 'ENOENT') return 'FFmpeg 可执行文件不存在'
   if (error?.killed || error?.code === 'ETIMEDOUT' || /timed?\s*out/i.test(String(error?.message ?? '')))
     return 'FFmpeg 执行超时'
