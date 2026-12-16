@@ -71,7 +71,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "prettier": "^3.10.3"
   }
 }
