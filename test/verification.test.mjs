@@ -38,3 +38,15 @@ test('unreferenced transient frames are revisited once even if offline OCR saw n
     ['f2'],
   )
 })
+
+test('adjacent scene changes cannot crowd out a negative visual claim in a later section', () => {
+  const frames = [2, 4, 6, 8, 10, 72, 67].map((at) => ({ id: 'k' + at, at, transient: true }))
+  const chapters = [
+    { at: 0, detail: '未说明旅行天数' },
+    { at: 60, detail: '面板没有标注输出电流。' },
+  ]
+  const selected = reviewEvidence({ chapters }, frames).recheck.map((f) => f.at)
+  assert.ok(selected.includes(67))
+  assert.ok(selected.includes(72))
+  assert.ok(selected.some((t) => t < 60))
+})

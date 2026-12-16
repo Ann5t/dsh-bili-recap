@@ -10,14 +10,26 @@ export function reviewEvidence(a, frames) {
     const section = [c?.brief, c?.detail, c?.title].join('。')
     const text = (f.text || '').replace(/\s/g, '')
     const local = denial.test(section)
+    const visualDenial = section
+      .split(/[。；！\n]/)
+      .some(
+        (s) =>
+          denial.test(s) && /标注|标明|标签|文字|字幕|字样|读数|参数|按钮|界面|屏显|提示|数值|单位/.test(s),
+      )
     const matches =
       text.length >= 2 && Array.from(text.matchAll(/[\p{L}\d]{2,}/gu)).some((m) => global.includes(m[0]))
     const unseen = f.transient && !cited.has(f.id)
     if (unseen || local || (denial.test(global) && (matches || f.transient || !chapters.length))) {
       candidates.push({
         ...f,
+        sectionStart: c?.at ?? 0,
         priority:
-          (local ? 5 : 0) + (f.transient ? 3 : 0) + (unseen ? 2 : 0) + (matches ? 4 : 0) + (text ? 1 : 0),
+          (visualDenial ? 6 : 0) +
+          (local ? 5 : 0) +
+          (f.transient ? 3 : 0) +
+          (unseen ? 2 : 0) +
+          (matches ? 4 : 0) +
+          (text ? 1 : 0),
       })
     }
   }
@@ -25,7 +37,14 @@ export function reviewEvidence(a, frames) {
   const askNumber =
     /(?<![a-zA-Z\d.])\d+(?:[,.，]\d+)*(?![a-zA-Z\d]|[.]\d)/.test(lead) &&
     !/(?:从|由).{0,12}(?:到|至)|相比|高于|低于|超过|仅为|提升|下降|降低|增长|增加|翻倍|减少/.test(lead)
-  return { askNumber, recheck: candidates.sort((x, y) => y.priority - x.priority).slice(0, 4) }
+  // Spread verification across claims before revisiting the same scene.
+  candidates.sort((x, y) => y.priority - x.priority || x.at - y.at)
+  const recheck = []
+  while (candidates.length && recheck.length < 4) {
+    const next = candidates.findIndex((f) => !recheck.some((prev) => prev.sectionStart === f.sectionStart))
+    recheck.push(...candidates.splice(Math.max(0, next), 1))
+  }
+  return { askNumber, recheck }
 }
 
 export function evidenceReview(a, budget) {
