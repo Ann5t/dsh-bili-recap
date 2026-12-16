@@ -1,3 +1,4 @@
+import { MediaPool } from './media-pool.js'
 import { chartChecks } from './numbers.js'
 import { audience } from './audience.js'
 /**
@@ -63,6 +64,7 @@ export class RecapEngine {
     asrChunkSeconds = DEFAULT_ASR_CHUNK_SECONDS,
   }) {
     this.client = client
+    this.media = new MediaPool(client, store?.cacheDir)
     this.store = store
     this.ffmpeg = ffmpeg
     this.getSpeechToText = getSpeechToText
@@ -401,16 +403,17 @@ export class RecapEngine {
           const play = tracks.get(request.height)
           if (!play.videoUrl) throw Error('无可用画面')
           try {
-            await this.client.queue?.gate(signal)
-            await this._captureOneFrame({
-              ffmpeg,
-              crop: request.crop,
-              height: request.height,
-              videoUrl: play.videoUrl,
-              at: request.at,
-              output: absolute,
-              signal,
-            })
+            await this.media.use(workId, meta.duration, play, signal, (videoUrl) =>
+              this._captureOneFrame({
+                ffmpeg,
+                crop: request.crop,
+                height: request.height,
+                videoUrl,
+                at: request.at,
+                output: absolute,
+                signal,
+              }),
+            )
           } catch (error) {
             if (isAbort(error, signal) || wanted.length === 1) throw error
             failures.push({ at: request.at, reason: '抽帧失败，未作证据' })
@@ -456,10 +459,9 @@ export class RecapEngine {
       'error',
       '-nostdin',
       '-y',
-      '-user_agent',
-      BILI_UA,
-      '-referer',
-      BILI_REFERER,
+      ...(/^https?:/.test(videoUrl)
+        ? ['-user_agent', BILI_UA, '-referer', BILI_REFERER]
+        : ['-protocol_whitelist', 'file']),
     ]
     args.push(
       '-ss',

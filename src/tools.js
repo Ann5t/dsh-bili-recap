@@ -1,8 +1,19 @@
+import { timed } from './timing.js'
 import { isSpeechDraft } from './library.js'
 import { createHash } from 'node:crypto'
 import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
-import { authorizePrepare, sessionTools, begin, prepared, finish, seal, completed } from './session.js'
+import {
+  authorizePrepare,
+  sessionTools,
+  begin,
+  paused,
+  reviewSave,
+  prepared,
+  finish,
+  seal,
+  completed,
+} from './session.js'
 import { readFile } from 'node:fs/promises'
 import { join, basename } from 'node:path'
 
@@ -49,8 +60,13 @@ export function registerTools(ctx, { engine, store }) {
       ...spec,
       async execute(...args) {
         const value =
+          paused(args[1], args[0]?.workId) ??
           (spec.name === 'bili_recap_prepare' ? undefined : completed(args[1])) ??
-          (await spec.execute(...args))
+          (await timed(
+            args[1]?.agent?.session,
+            () => spec.execute(...args),
+            spec.name === 'bili_recap_prepare',
+          ))
         return JSON.parse(JSON.stringify(value))
       },
     })
@@ -388,6 +404,11 @@ export function registerTools(ctx, { engine, store }) {
           analysis: analysisInput(args),
           signal: exec?.signal,
         })
+        if (!args.analysis?.draft) {
+          const decision = reviewSave(exec, args.workId, saved)
+          if (saved.chatMarkdown || decision.paused) await engine.media?.release(args.workId)
+          if (decision.paused) return decision
+        }
         return args.analysis?.draft ? saved : seal(exec, saved)
       },
     }),

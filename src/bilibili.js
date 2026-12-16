@@ -1,3 +1,4 @@
+import { measure } from './timing.js'
 /**
  * Bilibili metadata, subtitle, and play-info client.
  *
@@ -643,7 +644,7 @@ export class BiliClient {
       const audio = [...(aacAudio.length > 0 ? aacAudio : playableAudio)].sort(
         (a, b) => (Number(a.bandwidth) || 0) - (Number(b.bandwidth) || 0),
       )[0]
-      const videoPool = videoList.filter((item) => pickUrl(item) !== '')
+      const videoPool = videoList.filter((item) => videoSource(item) !== '')
       const avc = videoPool.filter(
         (item) => Number(item.codecid) === 7 || /(?:^|[.\s])avc1/i.test(String(item.codecs ?? '')),
       )
@@ -664,7 +665,7 @@ export class BiliClient {
           : [],
         audioCodecs: String(audio?.codecs ?? ''),
         audioBandwidth: Number(audio?.bandwidth) || 0,
-        videoUrl: video ? pickUrl(video) : '',
+        videoUrl: video ? videoSource(video) : '',
         videoCodecs: String(video?.codecs ?? ''),
         videoWidth: Number(video?.width) || 0,
         videoHeight: Number(video?.height) || 0,
@@ -672,9 +673,9 @@ export class BiliClient {
         muxed: false,
       }
     }
-    const durl = Array.isArray(data?.durl) ? data.durl.find((item) => pickUrl(item) !== '') : undefined
+    const durl = Array.isArray(data?.durl) ? data.durl.find((item) => videoSource(item) !== '') : undefined
     if (durl) {
-      const url = pickUrl(durl)
+      const url = videoSource(durl)
       return {
         audioUrl: '',
         audioCodecs: '',
@@ -701,44 +702,50 @@ export class BiliClient {
    */
   async downloadToFile(url, destination, { signal, maxBytes = 1024 * 1024 * 1024, onProgress } = {}) {
     await mkdir(dirname(destination), { recursive: true })
-    return this.queue.run(async () => {
-      // CDN URLs are signed by the API; never attach the account Cookie here.
-      if (!trustedMediaUrl(url))
-        throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
-      const response = await this.fetchTrusted(url, { signal })
-      if (!response.ok || response.body === null) {
-        throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
-      }
-      const headerLength = Number(response.headers.get('content-length'))
-      const total = Number.isFinite(headerLength) && headerLength >= 0 ? headerLength : null
-      if (total !== null && total > maxBytes)
-        throw new BiliApiError(`媒体文件过大（${total} 字节），已停止下载。`)
-      const handle = await open(destination, 'w')
-      let received = 0
-      try {
-        const reader = response.body.getReader()
-        while (true) {
-          signal?.throwIfAborted?.()
-          const { done, value } = await reader.read()
-          if (done) break
-          if (value === undefined) continue
-          received += value.byteLength
-          if (received > maxBytes) {
-            try {
-              await reader.cancel()
-            } catch {
-              /* ignore */
-            }
-            throw new BiliApiError(`媒体文件超过 ${maxBytes} 字节的安全上限，已停止下载。`)
+    return this.queue.run(
+      () =>
+        measure('download', async () => {
+          // CDN URLs are signed by the API; never attach the account Cookie here.
+          if (!trustedMediaUrl(url))
+            throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
+          const response = await this.fetchTrusted(url, { signal })
+          if (!response.ok || response.body === null) {
+            throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
           }
-          await handle.write(value)
-          onProgress?.(received, total)
-        }
-      } finally {
-        await handle.close()
-      }
-      return { bytes: received, total }
-    }, signal)
+          const headerLength = Number(response.headers.get('content-length'))
+          const total = Number.isFinite(headerLength) && headerLength >= 0 ? headerLength : null
+          if (total !== null && total > maxBytes) {
+            await response.body.cancel().catch(() => {})
+            throw new BiliApiError(`媒体文件过大（${total} 字节），已停止下载。`)
+          }
+          const handle = await open(destination, 'w')
+          let received = 0
+          try {
+            const reader = response.body.getReader()
+            while (true) {
+              signal?.throwIfAborted?.()
+              const { done, value } = await reader.read()
+              if (done) break
+              if (value === undefined) continue
+              received += value.byteLength
+              if (received > maxBytes) {
+                try {
+                  await reader.cancel()
+                } catch {
+                  /* ignore */
+                }
+                throw new BiliApiError(`媒体文件超过 ${maxBytes} 字节的安全上限，已停止下载。`)
+              }
+              await handle.writeFile(value)
+              onProgress?.(received, total)
+            }
+          } finally {
+            await handle.close()
+          }
+          return { bytes: received, total }
+        }),
+      signal,
+    )
   }
 }
 
@@ -746,4 +753,9 @@ export class BiliClient {
 function pickUrl(stream) {
   const value = stream?.baseUrl ?? stream?.base_url ?? stream?.url ?? ''
   return typeof value === 'string' ? value : ''
+}
+
+function videoSource(stream) {
+  const backups = stream?.backupUrl ?? stream?.backup_url
+  return [pickUrl(stream), ...(Array.isArray(backups) ? backups : [])].find(trustedMediaUrl) || ''
 }

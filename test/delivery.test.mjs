@@ -66,3 +66,31 @@ test('identical transcript pages are suppressed locally, changes and explicit re
   text = '修订后'
   assert.equal((await call()).lines[0].text, text)
 })
+
+test('repeated rejection pauses writes for this video and turn only, preserving draft and allowing a new turn', async () => {
+  const tools = new Map()
+  let calls = 0
+  registerTools(
+    { tools: { register: (x) => tools.set(x.name, x) } },
+    {
+      engine: {
+        saveSummary: async () => {
+          calls++
+          return { draft: true, issues: ['请核实结论'] }
+        },
+      },
+    },
+  )
+  const session = { seq: 1, eventAt: () => ({ type: 'turn/start' }) }
+  const save = (workId = id) =>
+    tools.get('bili_recap_save_summary').execute({ workId, analysis: { L2: '修订' } }, { agent: { session } })
+  for (let i = 0; i < 3; i++) await save()
+  const result = await save()
+  assert.equal(calls, 3)
+  assert.equal(result.paused, true)
+  assert.equal(result.draft, true)
+  await save('other')
+  session.seq++
+  await save()
+  assert.equal(calls, 5)
+})

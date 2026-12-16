@@ -87,7 +87,9 @@ export async function scan(ffmpeg, url, start, duration, signal, rate = 5, track
       '-v',
       'error',
       '-nostdin',
-      ...(/^https?:/.test(url) ? ['-user_agent', BILI_UA, '-referer', BILI_REFERER] : []),
+      ...(/^https?:/.test(url)
+        ? ['-user_agent', BILI_UA, '-referer', BILI_REFERER]
+        : ['-protocol_whitelist', 'file']),
       '-ss',
       String(start),
       '-i',
@@ -165,8 +167,9 @@ export async function hints(engine, id, start = 0, length = 150, signal, fine = 
   const duration = Math.min(length, meta.duration - start, fine ? 30 : 360)
   const tracker = fine ? null : overlayTracker()
   const executable = await engine.ffmpeg.ensureAvailable({ signal })
-  await engine.client.queue?.gate(signal)
-  const events = await scan(executable, play.videoUrl, start, duration, signal, fine ? 10 : 5, tracker)
+  const events = await engine.media.use(id, meta.duration, play, signal, (url) =>
+    scan(executable, url, start, duration, signal, fine ? 10 : 5, tracker),
+  )
   return {
     start,
     duration,

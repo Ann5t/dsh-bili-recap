@@ -98,7 +98,7 @@ test('play info chooses the smallest AAC audio and an AVC stream no taller than 
           bandwidth: 749418,
         },
         {
-          baseUrl: 'avc-1080',
+          baseUrl: 'https://a.bilivideo.com/avc-1080',
           mimeType: 'video/mp4',
           codecid: 7,
           codecs: 'avc1.640032',
@@ -106,7 +106,7 @@ test('play info chooses the smallest AAC audio and an AVC stream no taller than 
           bandwidth: 2629444,
         },
         {
-          baseUrl: 'avc-480',
+          baseUrl: 'https://a.bilivideo.com/avc-480',
           mimeType: 'video/mp4',
           codecid: 7,
           codecs: 'avc1.64001F',
@@ -118,7 +118,7 @@ test('play info chooses the smallest AAC audio and an AVC stream no taller than 
   })
   const play = await client.getPlayInfo(BV, 137649199)
   assert.equal(play.audioUrl, 'small-audio')
-  assert.equal(play.videoUrl, 'avc-1080')
+  assert.equal(play.videoUrl, 'https://a.bilivideo.com/avc-1080')
   assert.equal(play.videoHeight, 1080)
   assert.equal(play.muxed, false)
 })
@@ -163,6 +163,8 @@ test('media host policy skips untrusted backup entries and never contacts them',
   client._getJson = async () => ({ dash: { audio: [{ baseUrl: primary, backupUrl: [primary, backup] }] } })
   const play = await client.getPlayInfo(BV, 1)
   assert.deepEqual(play.audioBackups, [backup])
+  client._getJson = async () => ({ dash: { video: [{ baseUrl: primary, backupUrl: [primary, backup] }] } })
+  assert.equal((await client.getPlayInfo(BV, 1)).videoUrl, backup)
   await assert.rejects(client.downloadToFile(primary, 'blocked.m4s'), { code: 'MEDIA_HOST' })
 })
 

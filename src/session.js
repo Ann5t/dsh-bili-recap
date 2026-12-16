@@ -1,3 +1,4 @@
+import { stageTotals } from './timing.js'
 import { meter, estimate, requiresConfirmation } from './billing.js'
 export { meter, estimate, requiresConfirmation }
 import { randomUUID } from 'node:crypto'
@@ -76,6 +77,8 @@ export function standaloneRecap(text) {
   )
 }
 export async function guardDelivery(exec, next) {
+  const stopped = paused(exec, tasks.get(exec.agent)?.id)
+  if (stopped) return { kind: 'deny', reason: stopped.next + ' ' + stopped.issues.join(' ') }
   const task = pending.get(exec.agent?.session)
   if (!task?.card || Date.now() - task.start > 86400000) return next()
   return { kind: 'deny', reason: '此视频已保存，当前只交付下方结果。无需执行工具。\n' + task.card }
@@ -96,7 +99,7 @@ function track(session, id, role, start, seq) {
     role === 'main' &&
     users.length === 1 &&
     standaloneRecap(textFromMessageContent((users[0].data.message ?? users[0].data).content))
-  pending.set(session, { id, role, start, events, standalone })
+  pending.set(session, { id, role, start, seq, events, standalone })
 }
 export function account(store, engine, session, event) {
   const task = pending.get(session)
@@ -163,6 +166,15 @@ export function account(store, engine, session, event) {
     if (task.bookStart && task.bookStart !== stats.started) return
     task.bookStart = stats.started
     stats[task.role] = meter(captured, task.start, 0, end)
+    stats[task.role].stagesMs = session.snapshotEvents
+      ? stageTotals(session, session.snapshotEvents(task.seq))
+      : ((task.role === 'worker' ? stats.stagesMs : undefined) ?? stageTotals(session, []))
+    stats.stagesMs = Object.fromEntries(
+      Object.keys(stats[task.role].stagesMs).map((k) => [
+        k,
+        (stats.worker?.stagesMs?.[k] || 0) + (stats.main?.stagesMs?.[k] || 0),
+      ]),
+    )
     stats.seconds = Math.max(
       stats.seconds || 0,
       Math.ceil((end - Math.min(task.start, stats.started)) / 1000),
@@ -200,6 +212,38 @@ export function account(store, engine, session, event) {
     await writeJson(path, book)
   })
 }
+const retries = registry()
+function revision(exec, id) {
+  const session = exec?.agent?.session
+  if (!session || !id) return
+  const seq = boundary(session).seq
+  let row = retries.get(session)
+  if (row?.seq !== seq) {
+    row = { seq, items: new Map() }
+    retries.set(session, row)
+  }
+  if (!row.items.has(id)) row.items.set(id, { total: 0, consecutive: 0 })
+  return row.items.get(id)
+}
+export function paused(exec, id) {
+  return revision(exec, id)?.stop
+}
+export function reviewSave(exec, id, result) {
+  const r = revision(exec, id)
+  if (!r || !result.draft || !result.issues?.length) return result
+  const key = JSON.stringify([...result.issues].sort())
+  r.consecutive = r.key === key ? r.consecutive + 1 : 1
+  r.key = key
+  if (++r.total < 6 && r.consecutive < 3) return result
+  r.stop = {
+    workId: id,
+    draft: true,
+    paused: true,
+    issues: result.issues.slice(0, 3).map((x) => String(x).slice(0, 240)),
+    next: '本轮反复校验失败，已保留草稿。停止工具调用，向用户说明未通过的检查；下一轮可继续修改。',
+  }
+  return r.stop
+}
 const tasks = new WeakMap()
 export function completed(exec) {
   const task = tasks.get(exec?.agent)
@@ -233,6 +277,7 @@ export async function finish(exec, store, id) {
     t = await store.readTranscript(id)
   const events = exec.agent.session?.snapshotEvents?.(task.seq) || []
   cp.stats = meter(events, task.start, task.reused || t.source === 'subtitle' ? 0 : t.asrSeconds)
+  cp.stats.stagesMs = stageTotals(exec.agent.session, events)
   cp.stats.started = task.start
   cp.stats.frames = (await store.readFrames(id)).length
   await writeJson(join(p.dir, 'checkpoint.json'), cp)

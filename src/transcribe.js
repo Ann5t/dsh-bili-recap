@@ -1,3 +1,4 @@
+import { measure } from './timing.js'
 import { isAbort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
 import { canonicalAsrWav, wavDurationSeconds } from './wav.js'
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
@@ -201,7 +202,7 @@ export async function transcribeAudio(
     diagnostic.stage = 'ASR 转写 ' + (segment.index + 1) + '/' + segmentCount
     let result
     try {
-      result = await stt.transcribe(spec, signal)
+      result = await measure('transcription', () => stt.transcribe(spec, signal))
     } catch (error) {
       if (isAbort(error, signal)) throw signal?.reason ?? error
       const completed = Object.keys(state.chunks).length

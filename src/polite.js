@@ -1,3 +1,4 @@
+import { elapsed } from './timing.js'
 /**
  * A small serialising queue for outbound Bilibili requests.
  *
@@ -65,6 +66,7 @@ export class PoliteQueue {
    * @returns {Promise<T>}
    */
   enqueue(task, signal) {
+    const start = Date.now()
     const previous = this.tail
     let release
     this.tail = new Promise((resolve) => {
@@ -76,6 +78,7 @@ export class PoliteQueue {
         const waitMs = this.lastFinishedAt + this.minIntervalMs - Date.now()
         if (waitMs > 0) await sleep(waitMs, signal)
         signal?.throwIfAborted?.()
+        elapsed('queue', start)
         return await task()
       } finally {
         this.lastFinishedAt = Date.now()
