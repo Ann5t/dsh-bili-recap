@@ -148,8 +148,11 @@ window.__ModuleLoader__.load({
       const reload = () => api("/history").then((r) => set(r.items)).catch((e) => fail(e.message));
       useEffect(() => {
         reload();
-        const timer = setInterval(reload, 1e4);
-        return () => clearInterval(timer);
+        const refresh = () => {
+          if (!document.hidden) reload();
+        };
+        document.addEventListener("visibilitychange", refresh);
+        return () => document.removeEventListener("visibilitychange", refresh);
       }, []);
       async function cleanup(r) {
         if (!window.confirm("\u4EC5\u6E05\u7406\u5F53\u524D\u7248\u672C\u672A\u88AB\u6587\u6863\u6216\u8BC1\u636E\u5F15\u7528\u7684\u63A2\u7D22\u622A\u56FE\uFF1F")) return;
@@ -187,7 +190,7 @@ window.__ModuleLoader__.load({
           }
         },
         "\u5728\u5F53\u524D\u4F1A\u8BDD\u9605\u8BFB \u2197"
-      ), selected === r.id && !r.legacy && r.status === "\u5B8C\u6210" && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id, inputActions }) : null)));
+      ), selected === r.id && r.canClean && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id, inputActions }) : null)));
     }
     const NS = 'bili-recap'
     const PANEL_ID = 'bili-recap-settings'

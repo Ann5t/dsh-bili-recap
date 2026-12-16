@@ -387,7 +387,7 @@ export function sessionTools(ctx, engine, store) {
       async ({ workId, level, includeDraft }) => {
         if (!workId)
           return {
-            items: (await history(store)).map(({ id, title, owner, topic }) => ({ id, title, owner, topic })),
+            items: (await history(store,{sizes:false})).map(({ id, title, owner, topic }) => ({ id, title, owner, topic })),
           }
         const p = store.pathsFor(workId),
           book = await readJson(join(p.dir, 'book.json'))

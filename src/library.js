@@ -10,7 +10,12 @@ import { reader } from './reader.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
 export const checkpoint = (p) => readJson(file(p, 'checkpoint'), { read: [] })
-export const progress = (p, status) => writeJson(file(p, 'progress'), { status, time: Date.now() })
+const historicalFinal = new Set(['完成','视觉版已交付 · 语音未核验'])
+export const progress = (p,status,phase) => writeJson(file(p,'progress'),{status,phase,time:Date.now()})
+async function canClean(p,id,book,state) {
+ const delivered=state?.phase ? state.phase==='delivered' : historicalFinal.has(state?.status)
+ return Boolean(delivered && id.includes('__') && book && !book.legacy && !(await exists(file(p,'draft'))))
+}
 const exists = (path) =>
   stat(path).then(
     (s) => s.size > 0,
@@ -48,7 +53,7 @@ export async function migrate(store, video) {
   }
 }
 
-export async function history(store) {
+export async function history(store,{sizes=true}={}) {
   const items = []
   for (const base of await entries(store.root)) {
     if (!/^BV[a-zA-Z0-9]+-p\d+$/.test(base)) continue
@@ -59,6 +64,7 @@ export async function history(store) {
       if (!meta) continue
       const { title, owner, watchUrl, fetchedAt } = meta
       const book = await readJson(file(p, 'book')).catch(() => null)
+      const state=await readJson(file(p,'progress')).catch(()=>null)
       items.push({
         id,
         title,
@@ -69,8 +75,9 @@ export async function history(store) {
         headings: book?.chapters?.map((c) => c.title).join(' '),
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
-        status: (await readJson(file(p, 'progress')))?.status,
-        bytes: await usage(p.dir),
+        status: state?.status,
+        canClean: await canClean(p,id,book,state),
+        bytes: sizes ? await usage(p.dir) : undefined,
       })
     }
   }
@@ -282,7 +289,7 @@ export async function publish(store, meta, t, body, a = {}) {
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   await writeJson(file(p, 'book'), book)
   await rm(file(p, 'draft'), { force: true })
-  await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成')
+  await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成','delivered')
   return {
     ...reply(p, id, initial),
     kind: 'bili-recap-summary-saved',
@@ -295,9 +302,9 @@ export async function publish(store, meta, t, body, a = {}) {
 
 export async function clearExploration(store, id) {
   const p = store.pathsFor(id)
-  if (!id.includes('__') || (await readJson(file(p, 'progress')))?.status !== '完成') return 0
+  const state = await readJson(file(p,'progress'))
   const book = await readJson(file(p, 'book'))
-  if (!book || book.legacy || (await exists(file(p, 'draft')))) return 0
+  if (!await canClean(p,id,book,state)) return 0
   const saved = JSON.stringify(book)
   const frames = await store.readFrames(id)
   const keep = []

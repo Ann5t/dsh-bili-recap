@@ -13,17 +13,19 @@ import { transcriptSourceLabel } from './summary-export.js'
 
 export async function atomicWriteFile(file, data) {
   const temp = `${file}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  await writeFile(temp, data, 'utf8')
   try {
-    await rename(temp, file)
-  } catch (error) {
-    if (error?.code === 'EEXIST' || error?.code === 'EPERM' || error?.code === 'EACCES') {
-      await rm(file, { force: true })
-      await rename(temp, file)
-    } else {
-      await rm(temp, { force: true })
-      throw error
+    await writeFile(temp, data, 'utf8')
+    for (let attempt=0;;attempt++) {
+      try {
+        await rename(temp,file)
+        return
+      } catch (error) {
+        if (attempt>=3 || !['EEXIST','EPERM','EACCES','EBUSY'].includes(error.code)) throw error
+        await new Promise(resolve=>setTimeout(resolve,25 * 2 ** attempt))
+      }
     }
+  } finally {
+    await rm(temp,{force:true}).catch(()=>{})
   }
 }
 

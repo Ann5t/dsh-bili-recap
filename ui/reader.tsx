@@ -205,8 +205,9 @@ function History({ inputActions } = {}) {
       .catch((e) => fail(e.message))
   useEffect(() => {
     reload()
-    const timer = setInterval(reload, 10000)
-    return () => clearInterval(timer)
+    const refresh = () => { if (!document.hidden) reload() }
+    document.addEventListener('visibilitychange',refresh)
+    return () => document.removeEventListener('visibilitychange',refresh)
   }, [])
   async function cleanup(r) {
     if (!window.confirm('仅清理当前版本未被文档或证据引用的探索截图？')) return
@@ -265,7 +266,7 @@ function History({ inputActions } = {}) {
                 在当前会话阅读 ↗
               </button>
             )}
-            {selected === r.id && !r.legacy && r.status === '完成' && (
+            {selected === r.id && r.canClean && (
               <button className="bili-recap-btn" onClick={() => cleanup(r)}>
                 清理未引用截图
               </button>
