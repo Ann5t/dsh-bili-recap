@@ -162,7 +162,7 @@ export async function hints(engine, id, start = 0, length = 150, signal, fine = 
     throw Error('无效检测范围')
   const video = await engine.client.resolveVideo(meta.watchUrl, signal)
   if (workIdFor(video) !== id) throw Error('片源已更新')
-  const play = await engine.client.getPlayInfo(meta.bvid, meta.cid, signal, 480, meta.duration)
+  const play = await engine.media.rendition(id, meta, 480, signal)
   if (!play.videoUrl) throw Error('无视频')
   const duration = Math.min(length, meta.duration - start, fine ? 30 : 360)
   const tracker = fine ? null : overlayTracker()

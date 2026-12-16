@@ -31,3 +31,27 @@ test('same track supports simultaneous scans and captures, separate source and q
   await pool.release('other')
   assert.deepEqual(await readdir(dir), [])
 })
+
+test('batch requests reuse a local rendition until release but never cross video versions or requested heights', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'recap-render-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  let n = 0
+  const pool = new MediaPool(
+    {
+      getPlayInfo: async () => ({ videoUrl: 'url' + ++n, videoBandwidth: 12000, videoHeight: 480 }),
+      downloadToFile: async (url, dest) => {
+        await writeFile(dest, url)
+        return { bytes: url.length }
+      },
+    },
+    dir,
+  )
+  const meta = { bvid: 'one', cid: 1, duration: 180 }
+  const first = await pool.rendition('one', meta, 480)
+  await pool.use('one', 180, first, undefined, async () => {})
+  assert.equal((await pool.rendition('one', meta, 480)).videoUrl, 'url1')
+  assert.equal((await pool.rendition('one', meta, 720)).videoUrl, 'url2')
+  assert.equal((await pool.rendition('two', { ...meta, cid: 2 }, 480)).videoUrl, 'url3')
+  await pool.release('one')
+  assert.equal((await pool.rendition('one', meta, 480)).videoUrl, 'url4')
+})

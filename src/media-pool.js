@@ -9,6 +9,20 @@ export class MediaPool {
     this.client = client
     this.dir = dir
   }
+  async rendition(id, meta, height, signal) {
+    signal?.throwIfAborted()
+    for (const entry of this.entries.values()) {
+      if (
+        entry.id === id &&
+        !entry.retire &&
+        entry.cached?.requested === height &&
+        entry.cached.cid === meta.cid
+      )
+        return entry.cached
+    }
+    const play = await this.client.getPlayInfo(meta.bvid, meta.cid, signal, height, meta.duration)
+    return { ...play, requested: height, cid: meta.cid }
+  }
   async release(id) {
     await Promise.all([...this.entries.values()].filter((e) => e.id === id).map((e) => this.drop(e)))
   }
@@ -58,6 +72,7 @@ export class MediaPool {
       let path
       try {
         path = await e.ready
+        e.cached = play
       } catch (err) {
         e.retire = true
         signal?.throwIfAborted()

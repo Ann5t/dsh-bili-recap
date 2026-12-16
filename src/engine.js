@@ -396,10 +396,7 @@ export class RecapEngine {
           await mkdir(paths.images, { recursive: true })
           await progress(paths, '画面核验 · 已提取 ' + frames.length + ' 张')
           if (!tracks.has(request.height))
-            tracks.set(
-              request.height,
-              await this.client.getPlayInfo(meta.bvid, meta.cid, signal, request.height, meta.duration),
-            )
+            tracks.set(request.height, await this.media.rendition(workId, meta, request.height, signal))
           const play = tracks.get(request.height)
           if (!play.videoUrl) throw Error('无可用画面')
           try {
