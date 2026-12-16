@@ -175,7 +175,7 @@ function sanitizeFfmpegError(error, secret) {
   let detail = String(error?.stderr ?? '').trim()
   if (detail === '') detail = String(error?.message ?? '未知错误')
   if (secret) detail = detail.replaceAll(secret, '[redacted]')
-  detail = detail.replace(/\s+/g, ' ').trim().slice(-800)
+  detail = detail.replace(/https?:\/\/[^\s'"]+/gi, '[media]').replace(/\s+/g, ' ').trim().slice(-800)
   if (error?.code === 'ENOENT') return 'FFmpeg 可执行文件不存在'
   if (error?.killed || error?.code === 'ETIMEDOUT' || /timed?\s*out/i.test(String(error?.message ?? '')))
     return 'FFmpeg 执行超时'
@@ -411,7 +411,7 @@ export class RecapEngine {
       await rm(asrDir, { recursive: true, force: true })
       await mkdir(asrDir, { recursive: true })
       diagnostic.stage = '获取播放地址'
-      const play = await this.client.getPlayInfo(video.bvid, video.cid, signal)
+      const play = await this.client.getPlayInfo(video.bvid, video.cid, signal, 1080, video.duration)
       const audioSource = play.audioUrl || (play.muxed ? play.videoUrl : '')
       if (!audioSource) throw new Error('这个视频没有独立音轨可用于 ASR；也无法回退到字幕。')
       const audioFile = join(asrDir, 'source.m4s')
@@ -714,11 +714,12 @@ export class RecapEngine {
           if (!tracks.has(request.height))
             tracks.set(
               request.height,
-              await this.client.getPlayInfo(meta.bvid, meta.cid, signal, request.height),
+              await this.client.getPlayInfo(meta.bvid, meta.cid, signal, request.height, meta.duration),
             )
           const play = tracks.get(request.height)
           if (!play.videoUrl) throw Error('无可用画面')
           try {
+            await this.client.queue?.gate(signal)
             await this._captureOneFrame({
               ffmpeg,
               crop: request.crop,
@@ -797,7 +798,7 @@ export class RecapEngine {
       await runExecutable(ffmpeg, args, { signal, timeoutMs: 120_000, maxBuffer: 4 * 1024 * 1024 })
     } catch (error) {
       if (isAbort(error, signal)) throw signal?.reason ?? error
-      throw new Error(`在 ${formatTime(at)} 抽帧失败：${sanitizeFfmpegError(error)}`)
+      throw new Error(`在 ${formatTime(at)} 抽帧失败：${sanitizeFfmpegError(error, videoUrl)}`)
     }
     if (!(await fileExists(output))) throw new Error(`在 ${formatTime(at)} 抽帧失败：FFmpeg 没有产生图片。`)
   }

@@ -284,13 +284,28 @@ export class BiliClient {
     const { auth = true, method = 'GET', redirect = 'follow', extraHeaders, signal } = /** @type {any} */ (options)
     const remaining = this.cooldownUntil - Date.now()
     if (remaining > 0) throw new BiliApiError(`B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`)
-    const headers = await this._headers(url, { auth })
-    if (extraHeaders) Object.assign(headers, extraHeaders)
     return this.queue.run(async () => {
-      const response = await this.fetchImpl(url, { method, headers, redirect, signal })
+      const response = await this.fetchTrusted(url, { method, auth, signal, extraHeaders, redirect })
       const body = Buffer.from(await response.arrayBuffer())
       return { status: response.status, headers: response.headers, body }
     }, signal)
+  }
+
+  async fetchTrusted(url, {method='GET',auth=false,signal,extraHeaders,redirect='follow'}={}) {
+    for (let hop=0; hop<=5; hop++) {
+      if (!trustedMediaUrl(url)) throw new BiliInputError('请求域名不在允许范围')
+      const headers = await this._headers(url, {auth: auth && hop===0})
+      if (hop===0 && extraHeaders) Object.assign(headers,extraHeaders)
+      const response=await this.fetchImpl(url,{method,headers,signal,redirect:'manual'})
+      if (redirect==='manual' || ![301,302,303,307,308].includes(response.status)) return response
+      await response.body?.cancel()
+      const target=response.headers.get('location')
+      if (!target || redirect==='error') throw new BiliInputError('无效跳转')
+      const next=new URL(target,url)
+      if (new URL(url).protocol==='https:' && next.protocol!=='https:') throw new BiliInputError('拒绝降级跳转')
+      url=next.href
+    }
+    throw new BiliInputError('跳转次数过多')
   }
 
   /**
@@ -531,7 +546,7 @@ export class BiliClient {
    * @param {number} cid
    * @param {AbortSignal=} signal
    */
-  async getPlayInfo(bvid, cid, signal, height = 1080) {
+  async getPlayInfo(bvid, cid, signal, height = 1080, expectedSeconds) {
     const data = await this._getJson('/x/player/playurl', {
       bvid,
       cid,
@@ -539,9 +554,13 @@ export class BiliClient {
       fnval: 4048,
       fnver: 0,
       fourk: 1,
-      try_look: 1,
+      try_look: 0,
       platform: 'pc',
     }, { signal })
+    const seconds = Number(data?.timelength) / 1000
+    if (Number(data?.is_preview) === 1) throw new BiliApiError('仅返回试看片段，停止分析。')
+    if (Number.isFinite(seconds) && expectedSeconds > 0 && seconds + Math.max(2, expectedSeconds * 0.01) < expectedSeconds)
+      throw new BiliApiError('媒体时长与原片不符，停止分析。')
     const dash = data?.dash
     if (dash && typeof dash === 'object') {
       const audioList = Array.isArray(dash.audio) ? dash.audio : []
@@ -598,8 +617,7 @@ export class BiliClient {
     return this.queue.run(async () => {
       // CDN URLs are signed by the API; never attach the account Cookie here.
       if (!trustedMediaUrl(url)) throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
-      const headers = await this._headers(url, { auth: false })
-      const response = await this.fetchImpl(url, { headers, redirect: 'follow', signal })
+      const response = await this.fetchTrusted(url, { signal })
       if (!response.ok || response.body === null) {
         throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
       }

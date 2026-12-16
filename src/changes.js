@@ -160,12 +160,14 @@ export async function hints(engine, id, start = 0, length = 150, signal, fine = 
     throw Error('无效检测范围')
   const video = await engine.client.resolveVideo(meta.watchUrl, signal)
   if (workIdFor(video) !== id) throw Error('片源已更新')
-  const play = await engine.client.getPlayInfo(meta.bvid, meta.cid, signal, 480)
+  const play = await engine.client.getPlayInfo(meta.bvid, meta.cid, signal, 480, meta.duration)
   if (!play.videoUrl) throw Error('无视频')
   const duration = Math.min(length, meta.duration - start, fine ? 30 : 360)
   const tracker = fine ? null : overlayTracker()
+  const executable=await engine.ffmpeg.ensureAvailable({signal})
+  await engine.client.queue?.gate(signal)
   const events = await scan(
-    await engine.ffmpeg.ensureAvailable({ signal }),
+    executable,
     play.videoUrl,
     start,
     duration,

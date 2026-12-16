@@ -121,3 +121,24 @@ test('media host policy skips untrusted backup entries and never contacts them',
   assert.deepEqual(play.audioBackups,[backup])
   await assert.rejects(client.downloadToFile(primary,'blocked.m4s'),{code:'MEDIA_HOST'})
 })
+
+test('play information rejects previews and truncated timelines', async () => {
+  const client = new BiliClient()
+  for (const fields of [{is_preview:1},{timelength:12000}]) {
+    client._getJson = async () => ({...fields,durl:[{url:'https://a.bilivideo.com/file'}]})
+    await assert.rejects(client.getPlayInfo(BV,1,undefined,480,300),/试看|时长/)
+  }
+})
+
+test('redirect targets are validated and credentials stay on API requests',async()=>{
+ const calls=[]
+ const client=new BiliClient({minIntervalMs:0,getCookie:async()=>'SESSDATA=abc',fetchImpl:async(url,opts)=>{
+   calls.push([url,opts.headers.Cookie,opts.redirect])
+   return new Response(null,{status:302,headers:{location:calls.length===1?'https://a.bilivideo.com/next':'https://external.invalid/'}})
+ }})
+ await assert.rejects(client._request('https://api.bilibili.com/example'),/域名/)
+ assert.equal(calls.length,2)
+ assert.ok(calls[0][1])
+ assert.equal(calls[1][1],undefined)
+ assert.equal(calls[0][2],'manual')
+})
