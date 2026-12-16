@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {overviewIssue} from '../src/overview.js'
+import {overviewIssue} from './editorial-fixtures.js'
 
 test('gameplay readouts belong in detailed reading',()=>{
   for(const text of ['手动只打到 4750 分、79.2%，切自动后不计分','准确率79.2%','一口气打出66连击','4,750分'])
@@ -11,7 +11,7 @@ test('keep editorial context, meaningful results and unrelated values',()=>{
     assert.equal(overviewIssue(text),undefined)
 })
 
-import {narrativeIssues} from '../src/overview.js'
+import {narrativeIssues} from './editorial-fixtures.js'
 test('preserve AI recreation background without enforcing a particular model or work',()=>{
   const title='用 GPT6.3 复刻一座老车站'
   assert.equal(narrativeIssues('你可以在月台走来走去。',title).length,1)

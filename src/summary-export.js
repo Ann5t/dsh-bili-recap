@@ -5,7 +5,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, relative, resolve, sep } from 'node:path'
+import { basename, extname, resolve, sep } from 'node:path'
 import { Marked } from 'marked'
 import { formatTime } from './url.js'
 

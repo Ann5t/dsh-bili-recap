@@ -1,12 +1,9 @@
-import { transform } from 'esbuild'
-import { readFile, writeFile } from 'node:fs/promises'
-const { code } = await transform(await readFile('ui/reader.tsx', 'utf8'), {
-  loader: 'tsx',
-  target: 'es2022',
-  legalComments: 'none',
+import {build} from 'esbuild'
+import {readFile} from 'node:fs/promises'
+const source=await readFile('ui/client.js','utf8')
+const reader=await readFile('ui/reader.tsx','utf8')
+if(source.split('/* reader */').length!==2)throw Error('Expected one reader insertion point')
+await build({
+ stdin:{contents:"import {recapForTurn} from './ui/recap-turn.js'\n"+source.replace('/* reader */',()=>reader),loader:'tsx',resolveDir:process.cwd()},
+ bundle:true,platform:'browser',target:'es2022',legalComments:'none',outfile:'client.js'
 })
-const source = (await readFile('ui/client.js', 'utf8')).replaceAll('\r\n', '\n').trimEnd() + '\n'
-await writeFile(
-  'client.js',
-  source.replace('/* reader */', () => code.replace(/^/gm, '    ').trimEnd()),
-)

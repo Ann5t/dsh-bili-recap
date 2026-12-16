@@ -1,3 +1,4 @@
+import {isSpeechDraft} from './library.js'
 import { createHash } from 'node:crypto'
 import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
@@ -81,7 +82,7 @@ export function registerTools(ctx, { engine, store }) {
           const draft = await readFile(join(result.outputDir, 'draft.json'), 'utf8')
             .then(JSON.parse).catch(() => null)
           if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft &&
-              draft.issues?.length === 1 && draft.issues[0] === '语音处理失败，视觉结果为草稿') {
+              isSpeechDraft(draft)) {
             await finish(exec, store, result.workId)
             const saved = await engine.saveSummary(result.workId, '', { analysis: draft.a, signal: exec?.signal })
             if (saved.chatMarkdown) return seal(exec, saved)
@@ -306,11 +307,10 @@ export function registerTools(ctx, { engine, store }) {
             properties: {
               mode: { type: 'string', enum: ['all', 'L1', 'L2', 'L3', 'L4', 'L5'] },
               L1: { type: 'string' },
-              L2: { type: 'string', description: '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。AI 复刻类先说作者用 AI 复刻了什么，再讲反差。不要套话。游戏按键、成绩、准确率、连击只放 detail。' },
+              L2: { type: 'string', description: '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。保留理解创意或反差所需的背景，交代作者自述。次要读数放 detail。' },
               focusAt: { type: 'number', description: '最值得看的原片秒数' },
               draft: { type: 'boolean' },
               limits: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: '不确定或尚未演示的内容' },
-              scoreIsCentral: { type: 'boolean', description: '仅当成绩是视频主题、决定胜负或用户明确要求成绩时使用' },
               reviewedFigures: { type: 'boolean', description: '仅收到精读遗漏提示并复查后传 true' },
               incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },
               story: {
@@ -326,7 +326,7 @@ export function registerTools(ctx, { engine, store }) {
                     at: { type: 'number' },
                     title: { type: 'string' },
                     brief: { type: 'string' },
-                    detail: { type: 'string', description: '保留 chartChecks 核心数字、主语、单位、时间和比较基准；保留短暂变化、限制与勘误；游戏演示中还原操作前后、成绩和计分方式' },
+                    detail: { type: 'string', description: '保留 chartChecks 核心数字、主语、单位、时间和比较基准；保留短暂变化、限制与勘误' },
                     figures: { type: 'array', items: { type: 'string' }, description: '从 evidence 选能直接证明结果的一帧，前后对照按时间选两帧' },
                     evidence: { type: 'array', items: { type: 'string' } },
                   },

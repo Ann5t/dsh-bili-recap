@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile, readFile, cp } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WorkStore, workIdFor, baseId } from '../src/work-store.js'
@@ -465,13 +465,9 @@ test('a gameplay score can move out of L2 without losing its evidence in L4',asy
   await engine.prepare('url')
   await engine.readTranscript(id)
   const detail=body+'手动成绩为8500分。'
-  const draft=await engine.saveSummary(id,'',{analysis:{
-    ...analysis,structured:true,L2:'演唱会变音游，手动成绩为8500分。',
-    chapters:[{...analysis.chapters[0],detail}]
-  }})
-  assert.ok(draft.issues.some(s=>s.includes('游戏读数')))
   const saved=await engine.saveSummary(id,'',{analysis:{
-    incremental:true,L2:'台下的人一上台，演唱会就变成了音游。'
+    ...analysis,structured:true,L2:'台下的人一上台，演唱会就变成了音游。',
+    chapters:[{...analysis.chapters[0],detail}]
   }})
   const html=await readFile(saved.htmlPath,'utf8')
   assert.ok(html.includes('手动成绩为8500分'))

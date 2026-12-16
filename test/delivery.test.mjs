@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {runInNewContext} from 'node:vm'
+import {recapForTurn as recover} from '../ui/recap-turn.js'
 import {registerTools} from '../src/tools.js'
-
-const bundle=readFileSync(new URL('../client.js',import.meta.url),'utf8')
-const recover=runInNewContext(bundle.slice(bundle.indexOf('function recapForTurn('),bundle.indexOf('function RecapTail('))+';recapForTurn')
 const id='BV1u34y1k75P-p1__518161357-196000'
 const card=id+' L2'
 const fence='\x60\x60\x60bili-recap\n'+card+'\n\x60\x60\x60'

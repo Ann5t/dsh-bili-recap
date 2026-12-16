@@ -62,17 +62,25 @@ export function reader(p, meta, book, initial) {
   return `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'">
 <title>${esc(meta.title)}</title><style>
-*{box-sizing:border-box}body{max-width:840px;margin:auto;padding:20px;color:#193537;background:#fafbf9;font:16px/1.8 system-ui;overflow-wrap:anywhere}
-h1{font-size:1.45em;line-height:1.4}h2{font-size:1.22em}small,summary{color:#326762}nav{position:sticky;top:0;background:#fafbf9;padding:10px 0;display:flex;gap:4px;flex-wrap:wrap}
-button{font:inherit;font-size:14px;cursor:pointer;color:#235652;padding:5px 12px;border:0;border-radius:8px;background:#e7efeb}button[aria-pressed=true]{background:#125f57;color:white}
-img{max-width:100%;border-radius:9px}a{color:#10716c}details{border-top:1px solid #d5e4dd;padding:12px 0}summary{cursor:pointer;font-weight:600}
-pre,table{display:block;overflow:auto}td,th{border-bottom:1px solid #ddd;padding:4px}blockquote{border-left:3px solid #7aa;padding-left:1em;margin-left:0}
-body{background:white;color:#242930;font-size:15px}h2{font-size:1.14em}button,a,summary{color:#3560ac}button{background:none}section{padding:14px 0;border-top:1px solid #eee}section details{display:inline;border:none}section details[open]{display:block}summary{display:inline-block;font-size:14px}summary:before{content:"＋ "}details[open]>summary:before{content:"− "}img{cursor:zoom-in}dialog{border:0;padding:3px}dialog img{max-height:88vh;cursor:zoom-out}dialog::backdrop{background:#000a}body:not(.embedded) .quote{display:none}#pick{position:fixed;background:#2351a0;color:white}
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:white;--ink:#242930;--accent:#2658a0;--line:#dfe4eb}
+@media screen and (prefers-color-scheme:dark){:root{--bg:#191c21;--ink:#e6ebf2;--accent:#98bffd;--line:#3a414a}}
+body{max-width:48rem;margin:auto;padding:clamp(12px,4vw,28px);color:var(--ink);background:var(--bg);font:1rem/1.8 system-ui;overflow-wrap:anywhere}
+h1,h2{line-height:1.45;text-wrap:pretty}h1{font-size:1.42em}h2{font-size:1.14em}
+button,a,summary{color:var(--accent);cursor:pointer;text-underline-offset:.18em}
+button,summary{font:600 .92rem/1.6 system-ui;padding:6px 0}button{border:none;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details,section{border-top:1px solid var(--line);padding:12px 0}
+section details{border:none}summary{width:fit-content}
+pre,table{display:block;overflow:auto}td,th{border-bottom:1px solid var(--line);padding:4px}
+blockquote{border-left:3px solid var(--line);padding-left:1em;margin-left:0}
+img{max-width:100%;border-radius:9px;cursor:zoom-in}dialog{border:0;padding:3px}dialog img{max-height:88vh;cursor:zoom-out}dialog::backdrop{background:#000a}
+body:not(.embedded) .quote{display:none}#pick{position:fixed;background:#2351a0;color:white;padding:6px;border-radius:6px}
 @media print{button,#more>summary,section summary{display:none!important}section{break-inside:avoid}}
 </style><small>${esc(meta.owner)} · P${Number(meta.page)} · <a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/${esc(meta.bvid)}?p=${Number(meta.page)}">原视频 ↗</a></small><h1>${esc(meta.title)}</h1>
 <article id="L2">${rich ? overview + details : html(content(initial) || book.levels[keys[0]] || '')}</article>
 ${book.levels.L5 && (initial !== 'L5' || book.levels.L4) ? '<details id="raw"><summary>原始材料</summary>' + html(book.levels.L5) + '</details>' : ''}
-<dialog><img></dialog><button class="quote" id="pick" hidden>引用选文</button>
+<dialog aria-label="放大画面"><img alt=""></dialog><button class="quote" id="pick" hidden>引用选文</button>
 <script nonce="${nonce}">
 const key='bili:'+${JSON.stringify(meta.workId).replaceAll('<', '\\u003c')},rows=[...document.querySelectorAll('details[data-index]')]
 const more=document.querySelector('#more')
@@ -88,7 +96,9 @@ function quote(node,text,frameUrl){
  sel.hidden=true
 }
 document.querySelectorAll('article img,#raw img').forEach(img=>{
- img.onclick=()=>{zoom.firstChild.src=img.src;zoom.showModal()}
+ img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label','放大画面 '+img.alt)
+ img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}}
+ img.onclick=()=>{zoom.firstChild.src=img.src;zoom.firstChild.alt=img.alt;zoom.showModal()}
  if(parent!==window){
    const b=document.createElement('button')
    b.textContent='引用画面';b.className='quote'
