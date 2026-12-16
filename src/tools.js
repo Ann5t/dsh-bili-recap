@@ -1,4 +1,7 @@
-import { sessionTools, begin, prepared, finish } from './session.js'
+import { createHash } from 'node:crypto'
+import { parseTimestamp } from './url.js'
+import { hints } from './changes.js'
+import { authorizePrepare, sessionTools, begin, prepared, finish, seal, completed } from './session.js'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
@@ -10,6 +13,20 @@ function requiredString(args, key) {
 
 const jsonRender = (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }]
 
+// Accept a misplaced full payload only when its shape is unambiguous.
+// Never import outer validation bypass flags, or merge into an incremental patch.
+export function analysisInput(args) {
+  const a = args.analysis ?? {}
+  if (!args.markdown && Object.keys(a).every(k => k === 'mode') &&
+      (a.mode === undefined || a.mode === 'all') &&
+      typeof args.L1 === 'string' && typeof args.L2 === 'string' &&
+      Array.isArray(args.chapters) && args.chapters.length) {
+    const { L1, L2, focusAt, chapters, limits } = args
+    return { mode: 'all', L1, L2, focusAt, chapters, limits, structured: true }
+  }
+  return { ...a, structured: !args.markdown }
+}
+
 /**
  * Register the four model tools. Each descriptor supplies its own raw JSON
  * Schema so the plugin needs no imports from @deepseek-ai packages.
@@ -18,12 +35,14 @@ const jsonRender = (_args, value) => [{ type: 'text', text: JSON.stringify(value
  * @param {{engine: import('./engine.js').RecapEngine, store: import('./work-store.js').WorkStore}} options
  */
 export function registerTools(ctx, { engine, store }) {
+  const budgets = new WeakMap()
+  const pages = new WeakMap()
   const disposers = sessionTools(ctx, engine, store)
   const register = (spec) =>
     ctx.tools.register({
       ...spec,
       async execute(...args) {
-        const value = await spec.execute(...args)
+        const value = (spec.name === "bili_recap_prepare" ? undefined : completed(args[1])) ?? await spec.execute(...args)
         return JSON.parse(JSON.stringify(value))
       },
     })
@@ -39,6 +58,7 @@ export function registerTools(ctx, { engine, store }) {
       parameters: {
         type: 'object',
         properties: {
+          permit: { type: 'string', description: '主会话 plan 返回的一次性凭据' },
           url: {
             type: 'string',
             description: 'B 站视频链接（bilibili.com/video/BV…、b23.tv 短链），也可包含该链接的用户文本。',
@@ -49,12 +69,34 @@ export function registerTools(ctx, { engine, store }) {
       },
       output: { schema: { type: 'object' }, render: jsonRender },
       async execute(args, exec) {
+        if (exec?.agent) pages.delete(exec.agent)
         begin(exec)
-        const result = await engine.prepare(requiredString(args, 'url'), { signal: exec?.signal })
+        const result = await engine.prepare(requiredString(args, 'url'), {
+          signal: exec?.signal,
+          authorize: (video) => authorizePrepare(store, video, args.permit),
+        })
         prepared(exec, result)
         const frames = await store.readFrames(result.workId)
+        const changes =
+          result.duration <= 360
+            ? await hints(engine, result.workId, 0, result.duration, exec?.signal).catch(() => {
+                exec?.signal?.throwIfAborted()
+                return null
+              })
+            : null
+        const budget = {
+          id: result.workId,
+          remaining:
+            Math.min(44, 12 + Math.ceil(result.duration / 180) * 5) + (result.source === 'visual' ? 4 : 0),
+          scans: 3,
+          charts: result.chartChecks || [],
+          supplemental: changes?.checkpoints.slice() ?? [],
+        }
+        if (exec?.agent) budgets.set(exec.agent, budget)
         return {
           ...result,
+          initialFrames: budget.remaining,
+          changes: changes ? { ...changes, checkpoints: changes.checkpoints.map((x) => x.at) } : undefined,
           cachedSeconds: frames
             .filter((f) => !f.crop)
             .slice(0, 40)
@@ -74,6 +116,7 @@ export function registerTools(ctx, { engine, store }) {
         type: 'object',
         properties: {
           workId: { type: 'string', description: 'bili_recap_prepare 返回的 workId。' },
+          reviewReason: { type: 'string', description: '确需重读已提供内容时说明复核目的，例如核对术语。' },
           offset: { type: 'integer', description: '从 0 开始的行偏移；首次传 0，之后用上次的 nextOffset。' },
           limit: { type: 'integer', description: '本次最多返回的行数，默认 80，最大 200。' },
         },
@@ -83,11 +126,28 @@ export function registerTools(ctx, { engine, store }) {
       output: { schema: { type: 'object' }, render: jsonRender },
       isConcurrencySafe: () => true,
       async execute(args, exec) {
-        return engine.readTranscript(requiredString(args, 'workId'), {
+        const agent = exec?.agent
+        let seen = agent && pages.get(agent)
+        if (agent && !seen) pages.set(agent, seen = new Set())
+        const page = await engine.readTranscript(requiredString(args, 'workId'), {
           offset: args?.offset,
           limit: args?.limit,
           signal: exec?.signal,
         })
+        exec?.signal?.throwIfAborted?.()
+        if (!seen || !page.lines?.length) return page
+        // Hash what was actually returned, including timings and page boundaries.
+        // The second request may have a different limit but yield identical lines.
+        const key = createHash('sha256').update(JSON.stringify(page)).digest('hex')
+        if (seen.has(key) && !String(args.reviewReason || '').trim()) {
+          return { ...page, lines: [], alreadyProvided: true,
+            guidance: '已提供第 ' + (page.offset + 1) + '–' + page.nextOffset +
+              ' 行。' + (page.hasMore ? '从 nextOffset 继续。' : '已到末页。') +
+              '需要复核或上下文已压缩时，带 reviewReason 重读。' }
+        }
+        if (seen.size >= 256 && !seen.has(key)) seen.delete(seen.values().next().value)
+        seen.add(key)
+        return page
       },
     }),
   )
@@ -96,11 +156,15 @@ export function registerTools(ctx, { engine, store }) {
     register({
       name: 'bili_recap_capture_frames',
       description:
-        '【B 站视频总结子代理工具】按时间点从视频抽帧并返回图片给子代理看。不设每视频总帧预算：由子代理按“理解必需”或“图文并茂”判断需要抽哪些时刻；一次建议不超过 8 张，可按需多调几次。结果含每帧的 file 路径，可在摘要 Markdown 中引用。',
+        '【B 站视频总结子代理工具】按时间点从视频抽帧并返回图片给子代理看。仅核实关键问题，复用已知画面；一次建议不超过 8 张，可按需多调几次。结果含每帧的 file 路径，可在摘要 Markdown 中引用。',
       parameters: {
         type: 'object',
         properties: {
           workId: { type: 'string', description: 'bili_recap_prepare 返回的 workId。' },
+          question: {
+            type: 'string',
+            description: '初始额度用完后，仅对影响核心结论的疑问补帧，填写具体疑问',
+          },
           frames: {
             type: 'array',
             description: '要抽的时刻列表。',
@@ -123,9 +187,12 @@ export function registerTools(ctx, { engine, store }) {
       output: {
         schema: { type: 'object' },
         render(_args, value) {
+          if (value.chatMarkdown) return jsonRender(_args, value)
           const meta = {
             workId: value.workId,
             outputDir: value.outputDir,
+            guidance: value.guidance,
+            failures: value.failures,
             frames: value.frames.map((frame) => ({
               id: frame.id,
               at: frame.at,
@@ -146,7 +213,37 @@ export function registerTools(ctx, { engine, store }) {
       async execute(args, exec) {
         const workId = requiredString(args, 'workId')
         if (!Array.isArray(args?.frames) || args.frames.length === 0) throw new Error('frames 必须是非空数组')
-        const result = await engine.captureFrames(workId, args.frames, { signal: exec?.signal })
+        const b = budgets.get(exec?.agent)
+        const budget = b?.id === workId ? b : null
+        const extra = budget && budget.remaining <= 0
+        if (extra && !args.question?.trim())
+          return {
+            workId,
+            frames: [],
+            guidance: '已达初始额度。现在整理并保存，只有改变结论的疑点才用 question 补查。',
+          }
+        const batch = budget ? args.frames.slice(0, extra ? 4 : budget.remaining) : args.frames
+        if (budget) budget.remaining = Math.max(0, budget.remaining - batch.length)
+        const supplements = []
+        if (budget) {
+          budget.supplemental = budget.supplemental.filter(
+            (x) =>
+              !batch.some(
+                (y) =>
+                  !y.crop && parseTimestamp(y.at) != null && Math.abs(parseTimestamp(y.at) - x.at) < 0.45,
+              ),
+          )
+          supplements.push(...budget.supplemental.splice(0, 6))
+        }
+        if (budget?.charts?.length) {
+          for (const c of budget.charts)
+            if (!batch.some(x=>!x.crop && x.height>=720 && Math.abs(parseTimestamp(x.at)-c.at)<0.5))
+              supplements.push({at:String(c.at),height:720,reason:'图表核对 line:'+c.line+' 口述：'+c.spoken})
+        }
+        const result = await engine.captureFrames(workId, [...batch, ...supplements], {
+          signal: exec?.signal,
+        })
+        if (budget) budget.charts = []
         const inputs = await Promise.all(
           result.frames.map(async (frame) => ({
             data: await readFile(frame.absolutePath),
@@ -164,7 +261,21 @@ export function registerTools(ctx, { engine, store }) {
           reused: frame.reused === true,
           attachment: refs[index],
         }))
-        return { workId, outputDir: store.pathsFor(workId).dir, frames }
+        const guidance =
+          budget &&
+          '本批处理 ' +
+            batch.length +
+            '/' +
+            args.frames.length +
+            '，另补查 ' +
+            supplements.length +
+            ' 张短暂变化或图表，请结合时间顺序检查前后状态。初始余量 ' +
+            budget.remaining +
+            '。' +
+            (!budget.remaining
+              ? '请整理保存，只有影响核心结论的疑问才写 question 补查，每批至多4张。不要扫片。'
+              : '不必用完。')
+        return { workId, outputDir: store.pathsFor(workId).dir, frames, guidance, failures: result.failures }
       },
     }),
   )
@@ -184,11 +295,18 @@ export function registerTools(ctx, { engine, store }) {
             properties: {
               mode: { type: 'string', enum: ['all', 'L1', 'L2', 'L3', 'L4', 'L5'] },
               L1: { type: 'string' },
-              L2: { type: 'string', description: '聊天首屏只讲一个例子和它的意义，必要限制随例子讲，其他都留在章节' },
+              L2: { type: 'string', description: '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。AI 复刻类先说作者用 AI 复刻了什么，再讲反差。不要套话。游戏按键、成绩、准确率、连击只放 detail。' },
               focusAt: { type: 'number', description: '最值得看的原片秒数' },
               draft: { type: 'boolean' },
-              limits: { type: 'string', description: '不确定或尚未演示的内容' },
+              limits: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], description: '不确定或尚未演示的内容' },
+              scoreIsCentral: { type: 'boolean', description: '仅当成绩是视频主题、决定胜负或用户明确要求成绩时使用' },
+              reviewedFigures: { type: 'boolean', description: '仅收到精读遗漏提示并复查后传 true' },
               incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },
+              story: {
+                type: 'string',
+                description: '无需分章时的完整讲解，可含步骤和对照，配合 evidence 使用',
+              },
+              evidence: { type: 'array', items: { type: 'string' } },
               chapters: {
                 type: 'array',
                 items: {
@@ -197,7 +315,8 @@ export function registerTools(ctx, { engine, store }) {
                     at: { type: 'number' },
                     title: { type: 'string' },
                     brief: { type: 'string' },
-                    detail: { type: 'string' },
+                    detail: { type: 'string', description: '保留 chartChecks 核心数字、主语、单位、时间和比较基准；保留短暂变化、限制与勘误；游戏演示中还原操作前后、成绩和计分方式' },
+                    figures: { type: 'array', items: { type: 'string' }, description: '从 evidence 选能直接证明结果的一帧，前后对照按时间选两帧' },
                     evidence: { type: 'array', items: { type: 'string' } },
                   },
                   required: ['at'],
@@ -216,13 +335,40 @@ export function registerTools(ctx, { engine, store }) {
       output: { schema: { type: 'object' }, render: jsonRender },
       async execute(args, exec) {
         await finish(exec, store, args.workId)
-        return engine.saveSummary(requiredString(args, 'workId'), args.markdown || '', {
-          analysis: { ...args.analysis, structured: !args.markdown },
+        const saved = await engine.saveSummary(requiredString(args, 'workId'), args.markdown || '', {
+          analysis: analysisInput(args),
           signal: exec?.signal,
         })
+        return args.analysis?.draft ? saved : seal(exec, saved)
       },
     }),
   )
 
+  keep(
+    register({
+      name: 'bili_recap_changes',
+      description: '按需本地检测局部变化。教程参数、短暂提示或无声片的疑点区间使用。每段最多30秒，不返回图。',
+      parameters: {
+        type: 'object',
+        properties: { workId: { type: 'string' }, start: { type: 'number' }, length: { type: 'number' } },
+        required: ['workId', 'start'],
+        additionalProperties: false,
+      },
+      output: { schema: { type: 'object' }, render: jsonRender },
+      async execute(args, exec) {
+        const budget = budgets.get(exec?.agent)
+        if (budget?.id === args.workId && budget.scans-- <= 0)
+          return { events: [], note: '已做三次精查，停止扫描，直接核对代表帧。' }
+        return hints(
+          engine,
+          requiredString(args, 'workId'),
+          args.start,
+          args.length ?? 30,
+          exec?.signal,
+          true,
+        )
+      },
+    }),
+  )
   return disposers
 }

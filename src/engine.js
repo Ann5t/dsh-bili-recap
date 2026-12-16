@@ -1,3 +1,5 @@
+import { chartChecks } from './numbers.js'
+import { audience } from './audience.js'
 /**
  * RecapEngine — the stateful, testable core behind the four model tools.
  *
@@ -229,8 +231,9 @@ export class RecapEngine {
    * @param {string} input
    * @param {{signal?: AbortSignal}} [options]
    */
-  async prepare(input, { signal } = {}) {
+  async prepare(input, { signal, authorize } = {}) {
     const video = await this.client.resolveVideo(String(input ?? ''), signal)
+    await authorize?.(video)
     const workId = workIdFor(video)
     return this._withLock(workId, async () => {
       const paths = await this.store.ensure(workId)
@@ -319,6 +322,9 @@ export class RecapEngine {
         workId,
         bvid: meta.bvid,
         title: meta.title,
+        chartChecks: chartChecks(transcript.segments, meta.duration),
+        creatorDescription: meta.description?.slice(0,800),
+        audience: await audience(this.client,video,signal),
         pageTitle: meta.pageTitle,
         owner: meta.owner,
         duration: meta.duration,
@@ -344,7 +350,7 @@ export class RecapEngine {
         gaps: transcript.gaps ?? [],
         nextStep:
           transcript.source === 'visual'
-            ? '必须在全片均匀采样，再对不确定区间递归细分，标明无语音或转写失败。'
+            ? '结合 changes 采样全片代表画面，只有影响主旨的疑点才补查，标明无语音或转写失败。'
             : '先用 bili_recap_read_transcript 分页读完整转写稿，再决定哪些时刻需要 bili_recap_capture_frames。',
       }
     })
@@ -647,6 +653,7 @@ export class RecapEngine {
       }
       if (staleIds.size > 0) frames = frames.filter((frame) => !staleIds.has(frame.id))
 
+      const failures = []
       const need = wanted.filter((request) => !selections.has(request.key))
       if (need.length > 0) {
         const ffmpeg = await this.ffmpeg.ensureAvailable({ signal })
@@ -672,15 +679,22 @@ export class RecapEngine {
             )
           const play = tracks.get(request.height)
           if (!play.videoUrl) throw Error('无可用画面')
-          await this._captureOneFrame({
-            ffmpeg,
-            crop: request.crop,
-            height: request.height,
-            videoUrl: play.videoUrl,
-            at: request.at,
-            output: absolute,
-            signal,
-          })
+          try {
+            await this._captureOneFrame({
+              ffmpeg,
+              crop: request.crop,
+              height: request.height,
+              videoUrl: play.videoUrl,
+              at: request.at,
+              output: absolute,
+              signal,
+            })
+          } catch (error) {
+            if (isAbort(error, signal) || wanted.length === 1) throw error
+            failures.push({at:request.at,reason:'抽帧失败，未作证据'})
+            tracks.delete(request.height)
+            continue
+          }
           const record = {
             id,
             at: request.at,
@@ -700,12 +714,13 @@ export class RecapEngine {
         }
       }
 
-      const ordered = wanted.map((request) => {
+      if(!selections.size && failures.length) throw Error("本批抽帧失败，请标明处理失败，不要逐张重试")
+      const ordered = wanted.filter(r=>selections.has(r.key)).map((request) => {
         const selected = selections.get(request.key)
         const { absolutePath, ...publicFrame } = selected
         return { ...publicFrame, absolutePath }
       })
-      return { workId, frames: ordered }
+      return { workId, frames: ordered, failures }
     })
   }
 

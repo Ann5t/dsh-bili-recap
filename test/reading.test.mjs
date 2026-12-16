@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { WorkStore, workIdFor, baseId } from '../src/work-store.js'
 import { RecapEngine } from '../src/engine.js'
 import { cached, history } from '../src/library.js'
-import { meter, confirmCost, estimate } from '../src/session.js'
+import { meter, requiresConfirmation, estimate } from '../src/session.js'
 
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), 'recap-'))
@@ -92,20 +92,9 @@ test('migration retains original and distinguishes historical L4', async (t) => 
   assert.equal(await readFile(store.pathsFor(old).summaryMd, 'utf8'), '旧文档')
   assert.equal(await cached(store, video, 'L4'), undefined)
 })
-test('cost gate only above one yuan, never approves cancellation', async () => {
-  let calls = 0
-  const service = {
-    ask: async () => {
-      calls++
-      return { answers: [{ selected: ['继续分析'] }] }
-    },
-  }
-  await confirmCost(service, {}, 1)
-  assert.equal(calls, 0)
-  await confirmCost(service, {}, 1.01)
-  assert.equal(calls, 1)
-  await assert.rejects(confirmCost(null, {}, 2))
-  await assert.rejects(confirmCost({ ask: async () => ({ answers: [] }) }, {}, 2))
+test('cost gate only above one yuan', () => {
+  assert.equal(requiresConfirmation(1), false)
+  assert.equal(requiresConfirmation(1.01), true)
   assert.ok(estimate({ duration: 297 }) < 1)
 })
 test('no double counting cached, reasoning or visual inputs', () => {
@@ -173,7 +162,7 @@ test('session accounting merges parent and worker once on card delivery', async 
     },
   })
   const session = { seq: 1, snapshotEvents: () => [event(20)] }
-  const worker = { agent: { session: { seq: 1, snapshotEvents: () => [event(30)] } } }
+  const worker = { agent: { session: { id: 'worker-reopened', seq: 1, snapshotEvents: () => [event(30)] } } }
   const [plan] = sessionTools({ tools: { register: (t) => t } }, engine, store)
   await plan.execute({ url: video.watchUrl, mode: 'all' }, { agent: { session } })
   begin(worker)
@@ -190,6 +179,19 @@ test('session accounting merges parent and worker once on card delivery', async 
   const { stats } = JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8'))
   assert.ok(stats.combined)
   assert.equal(stats.tokens, 250)
+  worker.agent.session = { id: 'worker-reopened' }
+  await account(store, engine, worker.agent.session, event(90))
+  await account(store, engine, worker.agent.session, { type: 'turn/end' })
+  await account(store, engine, worker.agent.session, { type: 'turn/end' })
+  const updated = JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8')).stats
+  assert.equal(updated.tokens, 350)
+  await account(store, engine, worker.agent.session, {
+    type: 'user/message',
+    data: { source: { kind: 'user' } },
+  })
+  await account(store, engine, worker.agent.session, event(40, id))
+  await account(store, engine, worker.agent.session, { type: 'turn/end' })
+  assert.equal(JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8')).stats.tokens, 350)
 })
 
 test('structured save generates illustrated overview, chapter and detailed Markdown; repair one evidence reference', async (t) => {
@@ -222,7 +224,7 @@ test('structured save generates illustrated overview, chapter and detailed Markd
   })
   assert.equal(result.levels.length, 5)
   const page = await readFile(p.summaryHtml, 'utf8')
-  assert.ok(page.indexOf("先找具体实验。") >= 0 && page.indexOf("先找具体实验。") < page.indexOf('id="more"'))
+  assert.ok(page.indexOf('先找具体实验。') >= 0 && page.indexOf('先找具体实验。') < page.indexOf('id="more"'))
   assert.match(page, /从 00:03 看原片/)
   assert.match(page, /<article id="L2"[^>]*>[\s\S]*?<img src="data:image\/jpeg/)
   assert.match(page, /<details data-index="0">[\s\S]*?<img src="data:image\/jpeg/)
@@ -252,15 +254,267 @@ test('a structured recap needs a standalone lead and accepts a targeted repair',
   const { engine, id } = await setup(t)
   await engine.prepare('url')
   await engine.readTranscript(id)
-  const a = { ...analysis, structured: true, L2: '', focusAt: 297,
-    chapters: [{ ...analysis.chapters[0], detail: body }] }
+  const a = {
+    ...analysis,
+    structured: true,
+    L2: '',
+    focusAt: 297,
+    chapters: [{ ...analysis.chapters[0], detail: body }],
+  }
   const draft = await engine.saveSummary(id, '', { analysis: a })
-  assert.ok(draft.issues.some(x => x.includes('L2')))
-  assert.ok(draft.issues.some(x => x.includes('focusAt')))
-  const saved = await engine.saveSummary(id, '', { analysis: {
-    mode: 'all', incremental: true, L2: '看懂例子。\n\n<iframe>核对限制。', focusAt: 0 } })
+  assert.ok(draft.issues.some((x) => x.includes('L2')))
+  assert.ok(draft.issues.some((x) => x.includes('focusAt')))
+  const saved = await engine.saveSummary(id, '', {
+    analysis: {
+      mode: 'all',
+      incremental: true,
+      L2: '看懂例子。\n\n<iframe>核对限制。',
+      focusAt: 0,
+    },
+  })
   const page = await readFile(saved.htmlPath, 'utf8')
   assert.match(page, /看懂例子。<\/p><p>&lt;iframe&gt;核对限制。/)
   assert.match(page, /从 00:00 看原片/)
-  assert.match(page, /<details id="more"><summary>继续看完整图文 · 1 章/)
+  assert.match(page, /<details id="more"><summary>继续看完整图文 · 1 项/)
+})
+
+test('cost quote returns immediately, requires a later real reply and issues one scoped permit', async (t) => {
+  const { store, engine, video } = await setup(t)
+  video.duration = 4000
+  const { sessionTools, authorizePrepare } = await import('../src/session.js')
+  const [plan] = sessionTools(
+    { tools: { register: (x) => x }, userQuestions: { ask: () => assert.fail('blocking prompt') } },
+    engine,
+    store,
+  )
+  const log = [{ type: 'turn/start', time: Date.now() }]
+  const session = {
+    get seq() {
+      return log.length
+    },
+    eventAt: (i) => log[i],
+    snapshotEvents: (i) => log.slice(i),
+  }
+  const exec = { agent: { session } },
+    request = () => plan.execute({ url: video.watchUrl, refresh: true }, exec)
+  const say = (text, kind = 'user') =>
+    log.push({
+      type: 'user/message',
+      data: { message: { content: [{ type: 'text', text }], source: { kind } } },
+    })
+  const answer = (q) => q.message.match(/「(.+)」/)[1]
+  const q = await request()
+  assert.equal(q.needsConfirmation, true)
+  await assert.rejects(authorizePrepare(store, video))
+  say(answer(q), 'directive')
+  const q2 = await request()
+  assert.equal(q2.needsConfirmation, true)
+  say('取消')
+  const q3 = await request()
+  assert.equal(q3.needsConfirmation, true)
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 600000)
+  log.push({ type: 'turn/start', time: Date.now() })
+  say(answer(q3))
+  const res = await request()
+  assert.ok(res.permit)
+  await assert.rejects(authorizePrepare(store, { ...video, cid: 999 }, res.permit))
+  await authorizePrepare(store, video, res.permit)
+  await assert.rejects(authorizePrepare(store, video, res.permit))
+  assert.equal((await request()).needsConfirmation, true)
+})
+test('story renders without artificial chapters and each item has evidence', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { structured: true, mode: 'all', story: body, L1: '摘要', L2: '示例' }
+  const bad = await engine.saveSummary(id, '', { analysis: a })
+  assert.ok(bad.issues.some((x) => x.includes('具体字幕')))
+  const ok = await engine.saveSummary(id, '', { analysis: { ...a, evidence: ['line:1'] } })
+  assert.ok(ok.htmlPath)
+  const unsupported = await engine.saveSummary(id, '', {
+    analysis: { ...a, evidence: ['line:1'], story: '尾声只在两种近景之间切换。' },
+  })
+  assert.ok(unsupported.issues.some((x) => x.includes('区间断言')))
+})
+test('tile difference finds a tiny edit but ignores a vertical cursor', async () => {
+  const { change } = await import('../src/changes.js')
+  const frame = Buffer.alloc(640 * 360),
+    edit = Buffer.from(frame)
+  assert.equal(change(frame, edit), undefined)
+  for (let i = 0; i < 20; i++) edit.fill(255, 12800 + 640 * i, 12802 + 640 * i)
+  assert.equal(change(frame, edit), undefined)
+  edit.fill(0)
+  edit.fill(255, 12800, 12808)
+  assert.equal(change(frame, edit).local, true)
+})
+
+test('a bad seek preserves other images and reports the missing instant', async (t) => {
+  const { engine, client, id } = await setup(t)
+  await engine.prepare('url')
+  client.getPlayInfo = async () => ({ videoUrl: 'video' })
+  engine.ffmpeg = { ensureAvailable: async () => '' }
+  engine._captureOneFrame = async ({ output, at }) => {
+    if (at === 2) throw Error('bad seek')
+    await writeFile(output, 'test')
+  }
+  const r = await engine.captureFrames(id, [{ at: 1 }, { at: 2 }, { at: 3 }])
+  assert.deepEqual(
+    r.frames.map((f) => f.at),
+    [1, 3],
+  )
+  assert.deepEqual(
+    r.failures.map((f) => f.at),
+    [2],
+  )
+})
+
+test('real user confirmation resumes the original video and counts quote and delivery once', async (t) => {
+  const { video, engine, store } = await setup(t)
+  video.duration = 4000
+  const { sessionTools, authorizePrepare, begin, prepared, finish, account } =
+    await import('../src/session.js')
+  const { createPreStepListener } = await import('../src/trigger.js')
+  const message = (n, turn, text = '') => ({
+    type: 'assistant/message',
+    data: {
+      turn,
+      message: { source: { model: 'deepseek-flash' }, content: [{ type: 'text', text }] },
+      usage: { inputTokens: n, outputTokens: 1, cacheReadTokens: 0 },
+    },
+  })
+  const log = [{ type: 'turn/start', time: Date.now() - 610000 }, message(20, 1)]
+  const session = {
+    get seq() {
+      return log.length
+    },
+    eventAt: (i) => log[i],
+    snapshotEvents: (i) => log.slice(i),
+  }
+  const [plan] = sessionTools({ tools: { register: (x) => x } }, engine, store)
+  const exec = { agent: { session } }
+  const q = await plan.execute({ url: video.watchUrl, refresh: true }, exec)
+  const answer = {
+    role: 'user',
+    source: { kind: 'user' },
+    content: [{ type: 'text', text: q.message.match(/「(.+)」/)[1] }],
+  }
+  log.push(
+    message(30, 1, q.message),
+    { type: 'turn/end' },
+    { type: 'turn/start', time: Date.now() },
+    { type: 'user/message', data: answer },
+  )
+  const resumed = await createPreStepListener({})(exec, async () => ({ messages: [answer] }))
+  assert.ok(resumed.messages.at(-1).content[0].text.includes(video.watchUrl))
+  log.push(message(40, 2))
+  const ready = await plan.execute({ url: video.watchUrl, refresh: true }, exec)
+  await authorizePrepare(store, video, ready.permit)
+  const worker = { agent: { session: { snapshotEvents: () => [message(50, 1)] } } }
+  begin(worker)
+  const result = await engine.prepare('url')
+  const id = result.workId
+  prepared(worker, result)
+  await engine.readTranscript(id)
+  await finish(worker, store, id)
+  await engine.saveSummary(id, body, { analysis })
+  await account(store, engine, worker.agent.session, message(60, 1, id))
+  await account(store, engine, worker.agent.session, { type: 'turn/end' })
+  const stats = async () => JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8')).stats
+  assert.equal((await stats()).tokens, 112)
+  await account(store, engine, session, message(70, 2, id))
+  await account(store, engine, session, { type: 'turn/end' })
+  assert.equal((await stats()).tokens, 276)
+  assert.ok((await stats()).seconds < 600)
+})
+
+test('motion tracker retains a temporary overlay and schedules early and late checks', async () => {
+  const { overlayTracker, checkpoints } = await import('../src/changes.js')
+  const tracker = overlayTracker()
+  const frame = Buffer.alloc(640 * 360)
+  tracker.push(frame, 0)
+  for (let y = 32; y < 50; y++) for (let x = 32; x < 60; x += 3) frame[y * 640 + x] = 255
+  tracker.push(frame, 1)
+  tracker.push(frame, 1.2)
+  assert.equal(tracker.best().length, 0)
+  tracker.push(frame, 1.4)
+  tracker.push(Buffer.alloc(frame.length), 1.6)
+  assert.equal(tracker.best().length, 1)
+  const picks = checkpoints(tracker.best(), 15)
+  assert.equal(picks.length, 3)
+  assert.ok(picks[0].at < 2 && picks[2].at > 8)
+  assert.ok(checkpoints(tracker.best(), 3).every((x) => x.at < 3))
+})
+
+test('long overviews are rewritten without truncating or discarding the detailed chapter', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { ...analysis, structured:true, L2:'字'.repeat(136),
+    chapters:[{ ...analysis.chapters[0], detail:body+'保留精读数字1234万' }] }
+  const draft=await engine.saveSummary(id,'',{analysis:a})
+  assert.ok(draft.issues.some(x=>x.includes('135')))
+  const saved=await engine.saveSummary(id,'',{analysis:{mode:'all',incremental:true,L2:'字'.repeat(135)}})
+  const html=await readFile(saved.htmlPath,'utf8')
+  assert.ok(html.includes('保留精读数字1234万'))
+  assert.ok(!html.includes('字'.repeat(136)))
+})
+
+test('a gameplay score can move out of L2 without losing its evidence in L4',async t=>{
+  const {engine,id}=await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const detail=body+'手动成绩为8500分。'
+  const draft=await engine.saveSummary(id,'',{analysis:{
+    ...analysis,structured:true,L2:'演唱会变音游，手动成绩为8500分。',
+    chapters:[{...analysis.chapters[0],detail}]
+  }})
+  assert.ok(draft.issues.some(s=>s.includes('游戏读数')))
+  const saved=await engine.saveSummary(id,'',{analysis:{
+    incremental:true,L2:'台下的人一上台，演唱会就变成了音游。'
+  }})
+  const html=await readFile(saved.htmlPath,'utf8')
+  assert.ok(html.includes('手动成绩为8500分'))
+  assert.ok(!html.includes('演唱会变音游，手动成绩'))
+})
+
+test('delivery gate requires a matching saved worker and releases on new input', async t => {
+  const {store,engine,video}=await setup(t)
+  const {sessionTools,guardDelivery,account,begin,prepared,seal,standaloneRecap}=await import('../src/session.js')
+  const link='https://www.bilibili.com/video/BV1vLhA6mE9L'
+  assert.equal(standaloneRecap(link+' 再帮我查一下资料'),false)
+  assert.equal(standaloneRecap('summary'),false)
+  assert.equal(standaloneRecap(link+'?p=2'),true)
+  const [plan]=sessionTools({tools:{register:x=>x}},engine,store)
+  const user={type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:link}]}}
+  const log=[{type:'turn/start',time:Date.now()},user]
+  const session={seq:2,snapshotEvents:i=>log.slice(i),eventAt:i=>log[i]}
+  const parent={agent:{session},name:'read'}
+  await plan.execute({url:video.watchUrl,refresh:true},parent)
+  const wx={agent:{session:{...session,id:'test-bili-worker'}}}
+  const workId=(await import('../src/work-store.js')).workIdFor(video)
+  begin(wx);prepared(wx,{workId})
+  const probe=async()=> (await guardDelivery(parent,async()=>({kind:'allow'}))).kind
+  const notify=id=>account(store,engine,session,{type:'user/message',data:{
+    source:{kind:'subagent-settled',stopReason:'completed',senderSessionId:id},
+    content:[{type:'text',text:'result'}]}})
+  notify('test-bili-worker')
+  assert.equal(await probe(),'allow')
+  seal(wx,{workId,chatMarkdown:'result'})
+  notify('wrong')
+  assert.equal(await probe(),'allow')
+  notify('test-bili-worker')
+  assert.equal(await probe(),'deny')
+  account(store,engine,session,user)
+  assert.equal(await probe(),'allow')
+})
+
+test('flat full submissions keep caveats without overriding scoped analysis',async()=>{
+  const {analysisInput}=await import('../src/tools.js')
+  const args={L1:'a',L2:'b',limits:['c'],chapters:[{at:0}],reviewedFigures:true}
+  assert.equal(analysisInput(args).mode,'all')
+  assert.equal(analysisInput(args).reviewedFigures,undefined)
+  assert.deepEqual(analysisInput(args).limits,['c'])
+  assert.equal(analysisInput({...args,analysis:{mode:'L1',L1:'only'}}).L2,undefined)
+  assert.equal(analysisInput({...args,analysis:{mode:'all',incremental:true}}).chapters,undefined)
 })

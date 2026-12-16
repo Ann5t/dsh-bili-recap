@@ -66,6 +66,34 @@ window.__ModuleLoader__.load({
         }
       )) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
     }
+    function recapForTurn(snapshot, turn) {
+      if (!turn?.end) return "";
+      const closing = turn.data?.get?.("turn-tail")?.closing;
+      const text = (closing?.blocks || []).filter((b) => b.kind === "text").map((b) => b.text).join("\n");
+      const token = "(BV[a-zA-Z0-9]{10}-p\\d+__\\d+-\\d+)\\s+(L[1-5])(?:\\s+(cached))?";
+      const fence = new RegExp("^```bili-recap\\s+" + token + "\\s*```", "m");
+      if (fence.test(text)) return "";
+      const found = /* @__PURE__ */ new Set();
+      for (const key of snapshot?.locations?.getTurn?.(turn.turn) || []) {
+        const node = snapshot.nodes.get(key);
+        if (!["context", "turn-trigger"].includes(node?.kind)) continue;
+        const { source, content } = node.data;
+        if (source?.kind !== "subagent-settled" || source.stopReason !== "completed") continue;
+        for (const block of content || []) {
+          const m = block.type === "text" && block.text?.match(fence);
+          if (m) found.add(m[1] + " " + m[2] + (m[3] ? " cached" : ""));
+        }
+      }
+      if (found.size) return found.size === 1 ? [...found][0] : "";
+      const raw = text.trim().match(new RegExp("^" + token + "[ \\t]*(?:\\r?\\n|$)"));
+      if (!raw || !text.includes("summary.html")) return "";
+      const [base, version] = raw[1].split("__");
+      return text.includes("/" + base + "/versions/" + version + "/summary.html") ? raw[1] + " " + raw[2] + (raw[3] ? " cached" : "") : "";
+    }
+    function RecapTail({ turn, useChat, inputActions }) {
+      const code = useChat((snapshot) => recapForTurn(snapshot, turn));
+      return code ? /* @__PURE__ */ React.createElement(Card, { code, streaming: false, inputActions }) : null;
+    }
     function Card({ code, streaming, children, inputActions }) {
       const [id, mode, reuse] = String(code).trim().split(/\s+/);
       if (streaming || !/^BV\w+-p\d+__\d+-\d+$/.test(id)) return children;
@@ -774,6 +802,9 @@ window.__ModuleLoader__.load({
         })
         ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bili-recap',locale:NS},BiliRecapPage))
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({name:'conversation.chat.markdown.fence',key:'bili-recap',id:'dsh-bili-recap/reader'},Card))
+        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+          name: 'conversation.chat.turnTail', id: 'dsh-bili-recap/turn-recovery', order: 60,
+        }, RecapTail))
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: PANEL_ID, order: 30, label: () => t('nav'),
         }, BiliRecapIcon))

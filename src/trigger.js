@@ -1,3 +1,4 @@
+import { resumeQuote } from './session.js'
 import { randomUUID } from 'node:crypto'
 import { textFromMessageContent } from './bilibili.js'
 import { extractBilibiliReference } from './url.js'
@@ -29,10 +30,32 @@ export function createPreStepListener(ctx) {
       if (!decision || decision.kind === 'reject') return decision
       if (isSubagent(ctx, agent)) return decision
       const entering = Array.isArray(decision.messages) ? decision.messages : []
-      const base = entering.length > 0 ? entering : (Array.isArray(messages) ? messages : [])
+      const base = entering.length > 0 ? entering : Array.isArray(messages) ? messages : []
       for (const message of base) {
         if (message?.role !== 'user' || message?.source?.kind !== 'user') continue
         const text = textFromMessageContent(message.content)
+        const resume = resumeQuote(agent?.session, text)
+        if (resume)
+          return {
+            ...decision,
+            messages: [
+              ...base,
+              {
+                id: randomUUID(),
+                role: 'user',
+                source: { kind: TRIGGER_SOURCE, form: 'directive' },
+                content: [
+                  {
+                    type: 'text',
+                    text:
+                      '费用确认续接。用原参数调用一次 bili_recap_plan ' +
+                      JSON.stringify(resume) +
+                      '。按返回 next 执行，原始用户需求不变。',
+                  },
+                ],
+              },
+            ],
+          }
         const ref = extractBilibiliReference(text)
         if (ref === null) continue
         const target = canonicalTargetUrl(ref)

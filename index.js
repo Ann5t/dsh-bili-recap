@@ -15,7 +15,7 @@ import { pluginPaths } from './src/paths.js'
 import { SKILL_CONTENT, SKILL_DESCRIPTION, SKILL_NAME } from './src/prompts.js'
 import { COOKIE_RECORD_KEY, registerWebApi } from './src/server-api.js'
 import { SettingsStore } from './src/settings-store.js'
-import { account } from './src/session.js'
+import { account, guardDelivery } from './src/session.js'
 import { registerTools } from './src/tools.js'
 import { createPreStepListener } from './src/trigger.js'
 import { WorkStore } from './src/work-store.js'
@@ -74,6 +74,7 @@ export function apply(ctx, config = {}) {
       account(store, engine, session, event)?.catch(() => console.warn('[bili-recap] 任务账单未能更新'))
     }),
   )
+  keep(ctx.on('tools/pre-execute', guardDelivery))
   for (const dispose of registerTools(ctx, { engine, store })) keep(dispose)
 
   try {

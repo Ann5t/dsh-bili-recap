@@ -11,11 +11,12 @@ Thanks for taking a look at **dsh-bili-recap**.
 ## Development
 
 ```powershell
-npm install --ignore-scripts
-npm test
+npm ci --ignore-scripts
+npm run build
+npm run check
 ```
 
-The Host code is zero-build ESM (`index.js` and `src/`). The browser-side `client.js` is a hand-written module for DSH’s `window.__ModuleLoader__` and uses `React.createElement`; there is no bundler.
+Host modules run directly. Edit the reader in `ui/` and run `npm run build` to regenerate `client.js` with esbuild. Commit both source and generated client.
 
 The plugin is installed into the active DSH profile with the DSH plugin manager. After changing Host files in a linked local checkout, recompose the plugin row (`plugin_manager` `set_plugin` with its entry id, or restart DSH) before testing. Protocol facts and runtime API notes are recorded in `docs/adr/` and in code comments; prefer the running DSH version over assumptions from elsewhere.
 
@@ -24,7 +25,7 @@ The plugin is installed into the active DSH profile with the DSH plugin manager.
 - Do not send the Bilibili Cookie to any CDN or subtitle host; it belongs to `api.bilibili.com` only.
 - Do not dump full transcripts or every frame into the main agent. The child agent is the only reader.
 - Do not add a fixed per-video frame cap; if a safety limit is ever needed it must be explicit and user-driven.
-- Keep summary artifacts derived from one Markdown source. Never make hand-maintained HTML the source of truth.
+- Generate Markdown and the offline reader from shared structured data. See [regression checks](docs/guide.md#回归检查).
 - Treat Bilibili requests as polite clients: serialized, spaced, cached, and cooled down on rate limiting/full risk responses.
 - Do not weaken access boundaries to make a video work.
 

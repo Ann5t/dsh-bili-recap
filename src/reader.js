@@ -48,7 +48,7 @@ export function reader(p, meta, book, initial) {
   const rich = chapters && book.levels.L4 && book.chapters.some((c) => c.detail || c.figure)
   const overview = lead || html(book.levels.L1 || '')
   const details = rich ? [
-    '<details id="more"><summary>继续看完整图文 · ' + book.chapters.length + ' 章</summary>',
+    '<details id="more"><summary>继续看完整图文 · ' + book.chapters.length + ' 项</summary>',
     '<button id="expand">展开全部</button>', chapters,
     book.analysis?.limits ? html('## 未确认的内容\n\n' + book.analysis.limits) : '',
     '</details>',
@@ -82,19 +82,28 @@ function label(){if(all)all.textContent=rows.every(r=>r.open)?'收起全部':'�
 if(all)all.onclick=()=>{const open=!rows.every(r=>r.open);rows.forEach(r=>r.open=open);label()}
 onbeforeprint=()=>{if(more){wasOpen=more.open;more.open=true}prev=rows.map(r=>r.open);rows.forEach(r=>r.open=true)}
 onafterprint=()=>{rows.forEach((r,i)=>r.open=prev[i]);if(more)more.open=wasOpen}
-function quote(node,text){
+function quote(node,text,frameUrl){
  const a=node.closest('section')?.querySelector('h2 a')
- parent.postMessage({key,quote:[a?.textContent,a?.href,text].filter(Boolean).join(' ')},'*')
+ parent.postMessage({key,quote:frameUrl ? text+' '+frameUrl : [a?.textContent,a?.href,text].filter(Boolean).join(' ')},'*')
  sel.hidden=true
 }
 document.querySelectorAll('article img,#raw img').forEach(img=>{
  img.onclick=()=>{zoom.firstChild.src=img.src;zoom.showModal()}
- if(parent!==window){const b=document.createElement('button');b.textContent='引用画面';b.className='quote';b.onclick=()=>quote(img,'画面定位 · '+img.alt+' '+(img.closest('section')?.querySelector('details a[href*="bilibili"]')?.href||''));img.after(b)}
+ if(parent!==window){
+   const b=document.createElement('button')
+   b.textContent='引用画面';b.className='quote'
+   const stamp=img.alt.match(/^(?:(\\d+):)?(\\d+):(\\d+)(?:\\s|$)/)
+   const url=new URL('https://www.bilibili.com/video/'+${JSON.stringify(meta.bvid).replaceAll('<', '\\u003c')})
+   url.searchParams.set('p',String(${Number(meta.page)||1}))
+   if(stamp)url.searchParams.set('t',String(Number(stamp[1]||0)*3600+Number(stamp[2])*60+Number(stamp[3])))
+   b.onclick=()=>quote(img,'画面定位 · '+img.alt,stamp?url.href:null)
+   img.after(b)
+ }
 })
 zoom.onclick=()=>zoom.close()
 if(parent!==window){
  document.body.className='embedded'
- document.querySelectorAll('section>button').forEach(b=>b.onclick=()=>quote(b,'章节摘要 · '+b.closest('section').querySelector('h2').textContent+' '+(b.closest('section').querySelector('p')?.textContent||'')))
+ document.querySelectorAll('section>button').forEach(b=>b.onclick=()=>quote(b,'摘录 · '+b.closest('section').querySelector('h2').textContent+' '+(b.closest('section').querySelector('p')?.textContent||'')))
  document.onmouseup=e=>{
  if(e.target===sel)return
  const g=getSelection(),v=g.toString().trim()
