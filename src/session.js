@@ -35,17 +35,21 @@ function registry() {
 }
 const quotes = registry()
 const permits = new Map()
-export async function authorizePrepare(store, video, permit) {
-  const id = workIdFor(video)
-  const access = permits.get(permit)
-  if (access && access.id === id && access.expires > Date.now()) {
-    permits.delete(permit)
-    return
-  }
-  const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
-  const t = await store.readTranscript(id).catch(() => null)
-  if (permit || estimate(video, prior?.stats, t?.complete && +t.cid === +video.cid) > 1)
-    throw Error('未获得本片有效授权，停止并由主会话重新规划。')
+async function quoteCost(store,video) {
+ const id=workIdFor(video)
+ const prior=await readJson(join(store.pathsFor(id).dir,'book.json')).catch(()=>null)
+ const t=await store.readTranscript(id).catch(()=>null)
+ return estimate(video,prior?.visualOnly ? null : prior?.stats,t?.complete && +t.cid===+video.cid)
+}
+export async function authorizePrepare(store,video,permit){
+ const access=permits.get(permit)
+ if(access?.id===workIdFor(video) && access.expires>Date.now()){
+   permits.delete(permit)
+   const amount=await quoteCost(store,video)
+   if(!requiresConfirmation(amount)||amount<=access.amount)return
+ }
+ if(permit || requiresConfirmation(await quoteCost(store,video)))
+   throw Error('未获得本片有效授权，停止并由主会话重新规划。')
 }
 const pending = registry()
 // DSH emits assistant/message before executing the tool that starts tracking.
@@ -242,9 +246,7 @@ export function sessionTools(ctx, engine, store) {
         const hit = !args.refresh && (await cached(store, video, args.mode || 'all'))
         if (hit) return hit
         const id = workIdFor(video)
-        const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
-        const transcript = await store.readTranscript(id).catch(() => null)
-        const amount = estimate(video, prior?.stats, transcript?.complete && +transcript.cid === +video.cid)
+        const amount = await quoteCost(store,video)
         const session = exec.agent?.session
         const key = JSON.stringify([id, args.mode || 'all', !!args.refresh])
         const quote = quotes.get(session)
@@ -286,7 +288,7 @@ export function sessionTools(ctx, engine, store) {
         quotes.delete(session)
         const permit = randomUUID()
         for (const [token, x] of permits) if (x.expires < Date.now()) permits.delete(token)
-        permits.set(permit, { id, expires: Date.now() + 3600000 })
+        permits.set(permit, { id, amount, expires: Date.now() + 3600000 })
         if (args.mode !== 'question') {
           track(session, id, 'main', start, seq)
           if (approved && pending.has(session)) {
