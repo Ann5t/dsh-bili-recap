@@ -12,7 +12,10 @@ import { execFile } from 'node:child_process'
 import { mkdir, open, readFile, rename, rm, stat, chmod } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { unzipSync } from 'fflate'
+import { unzip } from 'fflate'
+import pkg from '../package.json' with {type:'json'}
+const agent = 'dsh-bili-recap/' + pkg.version
+const extract = promisify(unzip)
 
 const execFileAsync = promisify(execFile)
 
@@ -200,7 +203,7 @@ export class FfmpegRuntime {
       }
     }
 
-    try {
+    if (!manual) try {
       const found = await inspectFfmpeg(this.managedPath, signal)
       this._setState({ ...found, source: 'managed', status: 'ok', error: null, progress: null, checkedAt: new Date().toISOString() })
       return this.getState()
@@ -228,16 +231,18 @@ export class FfmpegRuntime {
    *
    * @returns {Promise<ReturnType<FfmpegRuntime['getState']>>}
    */
-  downloadManaged() {
+  downloadManaged({signal}={}) {
     if (this._downloadPromise !== null) return this._downloadPromise
     if (this.state.status !== 'downloading' && this.state.status !== 'extracting') {
       this._setState({ status: 'downloading', source: 'managed', error: null, progress: { received: 0, total: null }, checkedAt: new Date().toISOString() })
     }
-    this._downloadPromise = this._downloadManaged().finally(() => { this._downloadPromise = null })
+    this._downloadPromise = this._downloadManaged(signal).finally(() => { this._downloadPromise = null })
     return this._downloadPromise
   }
 
-  async _downloadManaged() {
+  async _downloadManaged(parent) {
+    const deadline=AbortSignal.timeout(600000)
+    const signal=parent ? AbortSignal.any([parent,deadline]) : deadline
     if (this.platform !== 'win32' || this.arch !== 'x64') {
       this._setState({ status: 'error', error: '自动下载仅支持 Windows x64；请安装 FFmpeg 并在设置里填写可执行文件路径。', progress: null, source: null, checkedAt: new Date().toISOString() })
       return this.getState()
@@ -248,7 +253,7 @@ export class FfmpegRuntime {
     this._setState({ status: 'downloading', source: 'managed', error: null, progress: { received: 0, total: null }, checkedAt: new Date().toISOString() })
     try {
       const response = await this.fetchImpl(this.download.url, {
-        headers: { 'User-Agent': 'dsh-bili-recap/0.1.6 (+https://github.com/Ann5t/dsh-bili-recap)' },
+        headers: { 'User-Agent': agent },signal,
         redirect: 'follow',
       })
       if (!response.ok || response.body === null) throw new Error(`下载 FFmpeg 失败：HTTP ${response.status}`)
@@ -275,7 +280,7 @@ export class FfmpegRuntime {
       }
 
       const checksumResponse = await this.fetchImpl(this.download.checksumUrl, {
-        headers: { 'User-Agent': 'dsh-bili-recap/0.1.6' },
+        headers: { 'User-Agent': agent },signal,
       })
       if (!checksumResponse.ok) throw new Error(`下载 FFmpeg 校验值失败：HTTP ${checksumResponse.status}`)
       const checksumText = await checksumResponse.text()
@@ -286,12 +291,14 @@ export class FfmpegRuntime {
 
       this._setState({ status: 'extracting', progress: null })
       const zipBytes = await readFile(archive)
-      const entries = unzipSync(new Uint8Array(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength), {
+      signal.throwIfAborted()
+      const entries = await extract(new Uint8Array(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength), {
         filter: (info) => /(?:^|\/)bin\/ffmpeg\.exe$/i.test(info.name.replaceAll('\\', '/')),
       })
       const entryName = Object.keys(entries).find((name) => /(?:^|\/)bin\/ffmpeg\.exe$/i.test(name.replaceAll('\\', '/')))
       if (!entryName) throw new Error('FFmpeg 压缩包里没有找到 bin/ffmpeg.exe')
-      const tempBinary = `${this.managedPath}.part`
+      signal.throwIfAborted()
+      const tempBinary = `${this.managedPath}.part.exe`
       await rm(tempBinary, { force: true })
       const binaryHandle = await open(tempBinary, 'w')
       try {
@@ -299,7 +306,8 @@ export class FfmpegRuntime {
       } finally {
         await binaryHandle.close()
       }
-      await rm(this.managedPath, { force: true })
+      signal.throwIfAborted()
+      await inspectFfmpeg(tempBinary, signal)
       await rename(tempBinary, this.managedPath)
       try { await chmod(this.managedPath, 0o755) } catch { /* not meaningful on Windows */ }
       await rm(archive, { force: true })
@@ -329,14 +337,14 @@ export class FfmpegRuntime {
     let state = await this.detect({ signal })
     if (state.status === 'ok' && state.path) return state.path
     if (state.status === 'downloading' || state.status === 'extracting') {
-      state = await this.downloadManaged()
+      state = await this.downloadManaged({signal})
       if (state.status === 'ok' && state.path) return state.path
       throw new Error(state.error ?? 'FFmpeg 不可用，请到“B站视频设置”检查。')
     }
     if (!allowDownload || state.status !== 'missing') {
       throw new Error(state.error ?? '找不到 FFmpeg。请在“B站视频设置”中填写 FFmpeg 路径或下载托管版本。')
     }
-    state = await this.downloadManaged()
+    state = await this.downloadManaged({signal})
     if (state.status === 'ok' && state.path) return state.path
     throw new Error(state.error ?? 'FFmpeg 不可用，请到“B站视频设置”检查。')
   }
