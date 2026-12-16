@@ -19,10 +19,10 @@
 在 DeepSeek Harness 的 **插件 → 添加插件** 中粘贴以下地址。
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.3/dsh-bili-recap-0.3.3.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.4/dsh-bili-recap-0.3.4.tgz
 ```
 
-1. 启用 **B站视频回顾**，确认版本为 `0.3.3`。升级后重启 Harness。通过源码安装的用户请更新原目录，避免安装两份。
+1. 启用 **B站视频回顾**，确认版本为 `0.3.4`。升级后重启 Harness。通过源码安装的用户请更新原目录，避免安装两份。
 2. 登录 DeepSeek，确认 Flash 可用。视频没有可用字幕时需要 DeepSeek ASR，可在 Harness 的语音输入设置里检查。看公开视频可以先不填 B 站 Cookie。
 3. 新建会话，直接发送 `https://www.bilibili.com/video/BV1JHJD6fEU8`。Windows x64 首次需要 FFmpeg 时会自动下载并校验；其他平台请先安装 FFmpeg。
 
@@ -38,7 +38,11 @@ https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.3/dsh-bili-recap-
 
 ## 哪些地方需要核对
 
-插件优先读取字幕，必要时转写音频。遇到静音演示会改看画面。热评和弹幕样本能帮忙理解笑点，但观众的猜测和纠错仍需核实。短暂出现的数字、小字和图表可能看错，重要结论请点时间链接回看。
+插件优先读取字幕，必要时转写音频。遇到静音演示会改看画面。
+
+**看到「仅据画面整理」时**，这次回顾没有核对语音。你仍能看截图、点时间回到原片。需要核对作者的原话时，重新发送链接即可重试语音处理，可能产生新费用。[了解视觉版与草稿恢复](docs/guide.md#为什么只拿到了视觉版)
+
+热评和弹幕样本能帮忙理解笑点，但观众的猜测和纠错仍需核实。短暂出现的数字、小字和图表可能看错，重要结论请点时间链接回看。
 
 仅支持账号有权观看的 B 站普通投稿。音频预处理和抽帧在本机完成，转写所需音频、分析用文字和截图会发送给 DeepSeek。不要在聊天或 Issue 里粘贴 Cookie。[数据、权限与故障排查](docs/guide.md)
 

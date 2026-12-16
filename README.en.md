@@ -15,10 +15,10 @@ In Chatchan’s [TextFold demo](https://www.bilibili.com/video/BV1JHJD6fEU8), a 
 In **Plugins → Add plugin**, paste the package URL.
 
 ```text
-https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.3/dsh-bili-recap-0.3.3.tgz
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.3.4/dsh-bili-recap-0.3.4.tgz
 ```
 
-1. Enable version 0.3.3. Restart Harness after upgrading. For a source installation, update the original directory.
+1. Enable version 0.3.4. Restart Harness after upgrading. For a source installation, update the original directory.
 2. Sign in to DeepSeek and check Flash access. Enable DeepSeek ASR in voice input settings if captions are unavailable. Public videos can work without a Bilibili cookie.
 3. Send the example link in a new chat. Windows x64 can download and verify FFmpeg automatically. On other platforms, install FFmpeg and put it on PATH or select the executable in settings.
 
@@ -29,6 +29,8 @@ Tested on Windows with DSH 0.3.0-rc.2. Requires DSH `^0.3.0-rc.2` with Node.js 2
 ## Read, verify and share
 
 Click **查看完整图文** to open the reader beside the chat. Quote a passage or screenshot to ask a follow-up. Find previous recaps under **B站视频**. Share the self-contained `summary.html` or edit `summary.md` alongside its images. Editing Markdown does not update the HTML.
+
+If the recap says **仅据画面整理**, audio processing failed. You can still review screenshots and follow timestamps. Send the link again to retry audio processing. New charges may apply. Silent videos are handled separately.
 
 Short clips, numbers and charts can be misread. Sampled comments and timed reactions provide context and may contain inaccurate claims. Check important details against the linked timestamps.
 

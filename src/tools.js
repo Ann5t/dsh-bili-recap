@@ -3,7 +3,7 @@ import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
 import { authorizePrepare, sessionTools, begin, prepared, finish, seal, completed } from './session.js'
 import { readFile } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { join, basename } from 'node:path'
 
 function requiredString(args, key) {
   const value = args?.[key]
@@ -76,6 +76,17 @@ export function registerTools(ctx, { engine, store }) {
           authorize: (video) => authorizePrepare(store, video, args.permit),
         })
         prepared(exec, result)
+        // Old releases blocked a finished recap solely because ASR failed.
+        if (result.audioFailure && result.hasDraft) {
+          const draft = await readFile(join(result.outputDir, 'draft.json'), 'utf8')
+            .then(JSON.parse).catch(() => null)
+          if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft &&
+              draft.issues?.length === 1 && draft.issues[0] === '语音处理失败，视觉结果为草稿') {
+            await finish(exec, store, result.workId)
+            const saved = await engine.saveSummary(result.workId, '', { analysis: draft.a, signal: exec?.signal })
+            if (saved.chatMarkdown) return seal(exec, saved)
+          }
+        }
         const frames = await store.readFrames(result.workId)
         const changes =
           result.duration <= 360

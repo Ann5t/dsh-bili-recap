@@ -141,6 +141,20 @@ export function canonicalAsrWav(data) {
   return out
 }
 
+// Keep signed URLs, local paths and provider messages out of artifacts.
+function audioCode(error) {
+  const code = error?.cause?.code ?? error?.code
+  if (code === 'MEDIA_HOST') return '媒体域名未获准'
+  if (Number.isInteger(error?.status)) return 'HTTP ' + error.status
+  if (Number.isInteger(code)) return 'API ' + code
+  if (/^(?:E[A-Z_]{2,24}|UND_ERR_[A-Z_]+|sign-in-required|api-key-invalid|quota-exceeded|rate-limited|invalid-audio|service-unavailable|timeout|service-error)$/.test(code)) return code
+  return error?.name === 'TimeoutError' ? 'timeout' : '未返回错误码'
+}
+function temporary(error) {
+  return /^(?:HTTP (?:408|50[0234])|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR_(?:CONNECT_TIMEOUT|SOCKET)|timeout)$/.test(audioCode(error)) ||
+    error?.message === 'fetch failed'
+}
+
 function asrFailureMessage(error, segment, segmentCount, completed) {
   const code = typeof error?.code === 'string' ? error.code : ''
   const labels = {
@@ -292,8 +306,9 @@ export class RecapEngine {
         } else {
           if (typeof subtitles.warning === 'string' && subtitles.warning.trim() !== '')
             warnings.push(subtitles.warning)
+          const diagnostic = { stage: '语音服务初始化', retries: [] }
           try {
-            transcript = await this._transcribeByAsr(video, workId, { signal })
+            transcript = await this._transcribeByAsr(video, workId, { signal, diagnostic })
           } catch (error) {
             if (isAbort(error, signal)) throw error
             const missing = /没有独立音轨|没有可用的音频/.test(error.message)
@@ -303,10 +318,12 @@ export class RecapEngine {
               source: 'visual',
               segments: [],
               complete: missing,
-              reason: missing ? '无音轨' : '转写服务或音频处理失败，待重试',
+              reason: missing ? '无音轨' : diagnostic.stage + '失败（' + audioCode(error) + '），仅据画面分析，未核验语音',
+              ...(!missing && { audioFailure: { ...diagnostic, code: audioCode(error) } }),
             }
             warnings.push(transcript.reason)
           }
+          if (diagnostic.retries.length) transcript.audioRetries = diagnostic.retries
         }
         await writeJson(join(paths.dir, 'checkpoint.json'), { read: [] })
         await this.store.writeTranscript(workId, transcript)
@@ -333,6 +350,7 @@ export class RecapEngine {
         pageCount: meta.pageCount,
         watchUrl: meta.watchUrl,
         timeLinkTemplate: meta.timeLinkTemplate,
+        audioFailure: transcript.audioFailure,
         source: transcript.source,
         sourceLabel: transcriptSourceLabel(transcript),
         language: transcript.language ?? null,
@@ -348,8 +366,9 @@ export class RecapEngine {
         coverageCount: (await checkpoint(paths)).read.length,
         hasDraft: await fileExists(join(paths.dir, 'draft.json')),
         gaps: transcript.gaps ?? [],
-        nextStep:
-          transcript.source === 'visual'
+        nextStep: transcript.audioFailure
+          ? '音频未取得。优先使用缓存截图，按画面可见证据交付视觉版。不要推断口述或重复准备。'
+          : transcript.source === 'visual'
             ? '结合 changes 采样全片代表画面，只有影响主旨的疑点才补查，标明无语音或转写失败。'
             : '先用 bili_recap_read_transcript 分页读完整转写稿，再决定哪些时刻需要 bili_recap_capture_frames。',
       }
@@ -361,15 +380,17 @@ export class RecapEngine {
    * @param {string} workId
    * @param {{signal?: AbortSignal}} options
    */
-  async _transcribeByAsr(video, workId, { signal }) {
+  async _transcribeByAsr(video, workId, { signal, diagnostic = { retries: [] } }) {
     const stt = this.getSpeechToText()
     if (!stt || typeof stt.resolve !== 'function' || typeof stt.transcribe !== 'function') {
       throw new Error(
         'DSH 内置语音转写服务（speechToText）不可用。请确认 DSH 的语音输入与 DeepSeek 账号已可用，再重试。',
       )
     }
+    diagnostic.stage = 'FFmpeg 检测'
     const ffmpeg = await this.ffmpeg.ensureAvailable({ signal })
     const paths = this.store.pathsFor(workId)
+    diagnostic.stage = '音频缓存准备'
     const asrDir = paths.asr
     const stateFile = join(asrDir, 'state.json')
     const chunkSeconds = Math.max(5, Math.min(110, Number(this.asrChunkSeconds) || DEFAULT_ASR_CHUNK_SECONDS))
@@ -389,11 +410,26 @@ export class RecapEngine {
     if (state === null) {
       await rm(asrDir, { recursive: true, force: true })
       await mkdir(asrDir, { recursive: true })
+      diagnostic.stage = '获取播放地址'
       const play = await this.client.getPlayInfo(video.bvid, video.cid, signal)
       const audioSource = play.audioUrl || (play.muxed ? play.videoUrl : '')
       if (!audioSource) throw new Error('这个视频没有独立音轨可用于 ASR；也无法回退到字幕。')
       const audioFile = join(asrDir, 'source.m4s')
-      await this.client.downloadToFile(audioSource, audioFile, { signal })
+      diagnostic.stage = '音频下载'
+      const backup = play.audioBackups?.find(url => url !== audioSource)
+      const download = async url => {
+        const result = await this.client.downloadToFile(url, audioFile, { signal })
+        if (result?.total > 0 && result.bytes !== result.total)
+          throw Object.assign(new Error('音频不完整'), { code: 'ECONNRESET' })
+      }
+      try {
+        await download(audioSource)
+      } catch (error) {
+        if (isAbort(error, signal) || !(temporary(error) || (backup && error.code === 'MEDIA_HOST'))) throw error
+        diagnostic.retries.push({ stage: diagnostic.stage, code: audioCode(error), backup: !!backup })
+        await download(backup || audioSource)
+      }
+      diagnostic.stage = 'FFmpeg 音频切分'
       try {
         await runExecutable(
           ffmpeg,
@@ -426,7 +462,7 @@ export class RecapEngine {
         )
       } catch (error) {
         if (isAbort(error, signal)) throw signal?.reason ?? error
-        throw new Error(`FFmpeg 音频切分失败：${sanitizeFfmpegError(error)}`)
+        throw new Error(`FFmpeg 音频切分失败：${sanitizeFfmpegError(error)}`, { cause: error })
       }
       const names = (await readdir(asrDir)).filter((name) => /^seg-\d+\.wav$/.test(name)).sort()
       if (names.length === 0) throw new Error('FFmpeg 没有生成任何 WAV 分片，无法转写。')
@@ -466,6 +502,7 @@ export class RecapEngine {
       const done = state.chunks[String(segment.index)]
       if (done && typeof done.text === 'string') continue
       signal?.throwIfAborted?.()
+      diagnostic.stage = '读取音频分片 ' + (segment.index + 1) + '/' + segmentCount
       const wavBytes = canonicalAsrWav(await readFile(join(asrDir, segment.file)))
       if (wavBytes.subarray(44).every((byte) => byte === 0)) {
         state.chunks[String(segment.index)] = { text: '', silence: true }
@@ -473,6 +510,7 @@ export class RecapEngine {
         continue
       }
       await progress(paths, '语音转写 ' + (Object.keys(state.chunks).length + 1) + '/' + segmentCount)
+      diagnostic.stage = '准备 ASR 请求 ' + (segment.index + 1) + '/' + segmentCount
       let spec
       try {
         spec = stt.resolve({
@@ -480,15 +518,16 @@ export class RecapEngine {
           providerId: 'deepseek-asr',
         })
       } catch (error) {
-        throw new Error(`无法为 DeepSeek ASR 准备音频：${error?.message ?? error}`)
+        throw new Error(`无法为 DeepSeek ASR 准备音频：${error?.message ?? error}`, { cause: error })
       }
+      diagnostic.stage = 'ASR 转写 ' + (segment.index + 1) + '/' + segmentCount
       let result
       try {
         result = await stt.transcribe(spec, signal)
       } catch (error) {
         if (isAbort(error, signal)) throw signal?.reason ?? error
         const completed = Object.keys(state.chunks).length
-        throw new Error(asrFailureMessage(error, segment, segmentCount, completed))
+        throw new Error(asrFailureMessage(error, segment, segmentCount, completed), { cause: error })
       }
       state.chunks[String(segment.index)] = {
         text: normalizeAsrText(result?.text),
@@ -515,7 +554,7 @@ export class RecapEngine {
       gaps: state.segments
         .filter((s) => !state.chunks[s.index]?.text)
         .map(({ start, end }) => ({ start, end })),
-      reason: Object.values(state.chunks).every((c) => c.silence) ? '全程静音' : '无可识别语音',
+      reason: segments.length ? undefined : Object.values(state.chunks).every((c) => c.silence) ? '全程静音' : '无可识别语音',
       asrSeconds: Object.entries(state.chunks).reduce(
         (n, [k, c]) => n + (priorChunks.has(k) ? 0 : c.audioSeconds || 0),
         0,

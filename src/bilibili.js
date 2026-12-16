@@ -53,6 +53,12 @@ export class BiliInputError extends Error {
 }
 
 /** @param {string} host */
+function trustedMediaUrl(url) {
+  if (typeof url !== 'string' || !URL.canParse(url)) return false
+  const u = new URL(url)
+  return /^https?:$/.test(u.protocol) && !u.username && !u.password && isTrustedHost(u.hostname)
+}
+
 function isTrustedHost(host) {
   const normalized = host.toLowerCase()
   return TRUSTED_SUFFIXES.some((suffix) => normalized === suffix || normalized.endsWith(`.${suffix}`))
@@ -557,6 +563,9 @@ export class BiliClient {
       if (!audio && !video) throw new BiliApiError('这个视频没有可用的音视频流（可能需要登录、会员权限，或视频不可访问）。')
       return {
         audioUrl: audio ? pickUrl(audio) : '',
+        audioBackups: Array.isArray(audio?.backupUrl ?? audio?.backup_url)
+          ? (audio.backupUrl ?? audio.backup_url).filter(trustedMediaUrl)
+          : [],
         audioCodecs: String(audio?.codecs ?? ''),
         audioBandwidth: Number(audio?.bandwidth) || 0,
         videoUrl: video ? pickUrl(video) : '',
@@ -588,6 +597,7 @@ export class BiliClient {
     await mkdir(dirname(destination), { recursive: true })
     return this.queue.run(async () => {
       // CDN URLs are signed by the API; never attach the account Cookie here.
+      if (!trustedMediaUrl(url)) throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
       const headers = await this._headers(url, { auth: false })
       const response = await this.fetchImpl(url, { headers, redirect: 'follow', signal })
       if (!response.ok || response.body === null) {

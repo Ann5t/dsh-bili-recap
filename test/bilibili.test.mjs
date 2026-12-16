@@ -112,3 +112,12 @@ test('resolveVideo rejects PGC redirects and charge-exclusive previews', async (
   client.getView = async () => ({ ...sampleView, is_upower_exclusive: true, is_upower_play: false, is_upower_preview: true })
   await assert.rejects(client.resolveVideo(`https://www.bilibili.com/video/${BV}`), /充电专属/)
 })
+test('media host policy skips untrusted backup entries and never contacts them', async () => {
+  const client = new BiliClient({minIntervalMs:0, fetchImpl:async()=>assert.fail('unexpected network')})
+  const primary='https://edge.mountaintoys.cn/audio'
+  const backup='https://upos-sz-mirrorcoso1.bilivideo.com/audio'
+  client._getJson=async()=>({dash:{audio:[{baseUrl:primary, backupUrl:[primary,backup]}]}})
+  const play=await client.getPlayInfo(BV,1)
+  assert.deepEqual(play.audioBackups,[backup])
+  await assert.rejects(client.downloadToFile(primary,'blocked.m4s'),{code:'MEDIA_HOST'})
+})

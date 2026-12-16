@@ -102,7 +102,7 @@ export async function cached(store, video, mode) {
   const id = workIdFor(video),
     p = store.pathsFor(id)
   const book = await readJson(file(p, 'book')).catch(() => null)
-  if (!book || book.legacy || book.draft || !(await exists(p.summaryHtml)) || !(await exists(p.summaryMd)))
+  if (!book || book.visualOnly || book.legacy || book.draft || !(await exists(p.summaryHtml)) || !(await exists(p.summaryMd)))
     return
   if (!(mode === 'all' ? Object.keys(book.levels).length === 5 : book.levels[mode])) return
   const t = await store.readTranscript(id).catch(() => null)
@@ -129,12 +129,15 @@ export async function publish(store, meta, t, body, a = {}) {
     cp = await checkpoint(p)
   const frames = await store.readFrames(id)
   const old = await readJson(file(p, 'book')).catch(() => null)
+  const visualOnly = t.source === 'visual' && t.complete === false && !t.segments.length
+  const warning = '仅据画面整理，语音处理失败。口述内容未经核验，请回看原片。'
+  const prior = !!old?.visualOnly === visualOnly ? old : null
   if (a.incremental) {
     const draft = await readJson(file(p, 'draft'))
     // The worker may send only the changed fields. Inherit the current
     // draft's mode, never infer one from a previously published book.
     if (a.mode === undefined && draft?.a?.mode) a = { ...a, mode: draft.a.mode }
-    a = mergeAnalysis(draft?.a || old?.analysis, a)
+    a = mergeAnalysis(draft?.a || prior?.analysis, a)
     body = ''
   }
   // Canonicalize model transport variants before validation, drafts and rendering.
@@ -218,7 +221,10 @@ export async function publish(store, meta, t, body, a = {}) {
   if (!['all', 'L1', 'L2', 'L3', 'L4', 'L5'].includes(mode)) throw Error('无效阅读层级')
   if (Object.values(selected).some((s) => !s?.trim())) issues.push('缺少请求层级内容')
   if (mode !== 'L5' && cp.read.length < t.segments.length) issues.push('转写未全部提供，请继续分页读取')
-  if (!t.complete) issues.push('语音处理失败，视觉结果为草稿')
+  if (!t.complete && !visualOnly) issues.push('转写不完整')
+  if (visualOnly && !frames.length) issues.push('语音处理失败，请提供截图证据')
+  if (visualOnly && chapters.some(c => !c.evidence.some(id => frames.some(f => f.id === id))))
+    issues.push('视觉版每节都需要有效截图证据')
   if (!frames.length && /(已(?:经)?(?:核验|查看|检查)画面|画面(?:核验|确认)显示|截图显示)/.test(body))
     issues.push('未提供实际画面')
   if (t.source === 'visual' && !frames.length) issues.push('需要先探索画面')
@@ -240,18 +246,22 @@ export async function publish(store, meta, t, body, a = {}) {
       next: '传 analysis.mode=' + mode + '、analysis.incremental=true 和需修改的字段（章节按 at 定位），无需重传其他字段或正文。',
     }
   }
-  const levels = mode === 'all' ? selected : { ...old?.levels, ...selected }
+  if (visualOnly) {
+    for (const key of Object.keys(selected)) selected[key] = '> ' + warning + '\n\n' + selected[key]
+    if (a.L2 && !a.L2.startsWith(warning)) a = { ...a, L2: warning + '\n' + a.L2 }
+  }
+  const levels = mode === 'all' ? selected : { ...prior?.levels, ...selected }
   const book = {
-    levels,
+    levels, visualOnly,
     analysis: mode === 'all' ? a : {
       ...a,
-      L2: mode === 'L2' ? a.L2 : old?.analysis?.L2,
-      focusAt: mode === 'L2' ? a.focusAt : old?.analysis?.focusAt,
-      limits: a.limits ?? old?.analysis?.limits,
+      L2: mode === 'L2' ? a.L2 : prior?.analysis?.L2,
+      focusAt: mode === 'L2' ? a.focusAt : prior?.analysis?.focusAt,
+      limits: a.limits ?? prior?.analysis?.limits,
     },
-    chapters: chapters.length ? chapters : old?.chapters || [],
-    images: [...new Set([...(mode === 'all' ? [] : old?.images || []), ...images])],
-    legacy: !!old?.legacy && !selected.L4,
+    chapters: chapters.length ? chapters : prior?.chapters || [],
+    images: [...new Set([...(mode === 'all' ? [] : prior?.images || []), ...images])],
+    legacy: !!prior?.legacy && !selected.L4,
     stats: cp.stats,
   }
   const md = (content) => buildSummaryMarkdown({ meta, transcript: t, body: content })
@@ -272,10 +282,11 @@ export async function publish(store, meta, t, body, a = {}) {
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   await writeJson(file(p, 'book'), book)
   await rm(file(p, 'draft'), { force: true })
-  await progress(p, '完成')
+  await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成')
   return {
     ...reply(p, id, initial),
     kind: 'bili-recap-summary-saved',
+    ...(visualOnly && { visualOnly, warning }),
     levels: Object.keys(levels),
     htmlPath: p.summaryHtml,
     mdPath: p.summaryMd,

@@ -518,3 +518,77 @@ test('flat full submissions keep caveats without overriding scoped analysis',asy
   assert.equal(analysisInput({...args,analysis:{mode:'L1',L1:'only'}}).L2,undefined)
   assert.equal(analysisInput({...args,analysis:{mode:'all',incremental:true}}).chapters,undefined)
 })
+test('transient CDN failure retries once on the backup, without exposing signed links', async t => {
+  const { engine, client, id, store } = await setup(t)
+  client.getSubtitles = async () => ({})
+  engine.ffmpeg = { ensureAvailable: async () => '' }
+  engine.getSpeechToText = () => ({ resolve() {}, transcribe() {} })
+  client.getPlayInfo = async () => ({ audioUrl:'first', audioBackups:['second'] })
+  const calls = []
+  client.downloadToFile = async url => {
+    calls.push(url)
+    throw Object.assign(Error('https://example.com/?token=PRIVATE'), {status:503})
+  }
+  const prepared = await engine.prepare('url')
+  assert.deepEqual(calls, ['first','second'])
+  assert.equal(prepared.audioFailure.stage, '音频下载')
+  assert.equal(prepared.audioFailure.code, 'HTTP 503')
+  assert.doesNotMatch(JSON.stringify(await store.readTranscript(id)), /PRIVATE/)
+  calls.length = 0
+  client.downloadToFile = async url => { calls.push(url); throw Object.assign(Error(), {status:429}) }
+  assert.equal((await engine.prepare('url')).audioFailure.code, 'HTTP 429')
+  assert.deepEqual(calls, ['first'])
+})
+test('visual delivery is labelled and never becomes a complete cache hit after audio recovery', async t => {
+  const { engine, client, store, video, id } = await setup(t)
+  const subtitles = client.getSubtitles
+  client.getSubtitles = async () => ({})
+  await engine.prepare('url')
+  const p = store.pathsFor(id)
+  await writeFile(join(p.dir,'images','frame-001.jpg'), 'image')
+  await store.writeFrames(id,[{id:'frame-001',file:'images/frame-001.jpg',at:1,atLabel:'00:01'}])
+  const a = {...analysis, chapters:[{...analysis.chapters[0], detail:body, evidence:['frame-001']}]}
+  assert.ok((await engine.saveSummary(id,'',{analysis})).draft)
+  const saved = await engine.saveSummary(id,'',{analysis:a})
+  assert.ok(saved.visualOnly && saved.chatMarkdown)
+  for (const path of [p.summaryMd,p.summaryHtml]) assert.match(await readFile(path,'utf8'), /仅据画面/)
+  client.getSubtitles = subtitles
+  assert.equal((await engine.prepare('url')).source,'subtitle')
+  assert.equal(await cached(store,video,'all'),undefined)
+})
+test('blocked primary uses the trusted mirror once, local write errors never trigger retries', async t => {
+  const {engine,client}=await setup(t)
+  client.getSubtitles=async()=>({})
+  engine.ffmpeg={ensureAvailable:async()=>''}
+  engine.getSpeechToText=()=>({resolve(){},transcribe(){}})
+  client.getPlayInfo=async()=>({audioUrl:'blocked',audioBackups:['mirror']})
+  const calls=[]
+  client.downloadToFile=async url=>{
+    calls.push(url)
+    throw Object.assign(Error(), {code:url==='blocked'?'MEDIA_HOST':'EACCES'})
+  }
+  const r=await engine.prepare('url')
+  assert.deepEqual(calls,['blocked','mirror'])
+  assert.equal(r.audioFailure.retries[0].code,'媒体域名未获准')
+  assert.equal(r.audioFailure.code,'EACCES')
+  calls.length=0
+  client.getPlayInfo=async()=>({audioUrl:'mirror',audioBackups:['unused']})
+  await engine.prepare('url')
+  assert.deepEqual(calls,['mirror'])
+})
+test('recovered ASR chunks never report a no-speech reason or a second audio charge', async t=>{
+  const {engine,client,video,store,id}=await setup(t)
+  client.getSubtitles=async()=>({})
+  engine.ffmpeg={ensureAvailable:async()=>''}
+  engine.getSpeechToText=()=>({resolve(){},transcribe(){assert.fail('cached')}})
+  const p=await store.ensure(id)
+  const {mkdir}=await import('node:fs/promises')
+  await mkdir(p.asr,{recursive:true})
+  await writeFile(join(p.asr,'state.json'),JSON.stringify({cid:video.cid,durationMs:video.duration*1000,
+    chunkSeconds:60,segments:[{index:0,start:0,end:60}],chunks:{0:{text:'有语音',audioSeconds:60}}}))
+  await engine.prepare('url')
+  const tr=await store.readTranscript(id)
+  assert.equal(tr.source,'asr')
+  assert.equal(tr.reason,undefined)
+  assert.equal(tr.asrSeconds,0)
+})
