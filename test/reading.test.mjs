@@ -280,10 +280,19 @@ test('a structured recap needs a standalone lead and accepts a targeted repair',
 
 test('cost quote returns immediately, requires a later real reply and issues one scoped permit', async (t) => {
   const { store, engine, video } = await setup(t)
+  let now = Date.parse('2026-12-17T13:55:00+08:00')
+  t.mock.method(Date, 'now', () => now)
   video.duration = 4000
   const { sessionTools, authorizePrepare } = await import('../src/session.js')
   const [plan] = sessionTools(
-    { tools: { register: (x) => x }, userQuestions: { ask: () => assert.fail('blocking prompt') } },
+    {
+      tools: { register: (x) => x },
+      userQuestions: {
+        ask: () => {
+          throw Object.assign(Error(), { code: 'NO_PROVIDER' })
+        },
+      },
+    },
     engine,
     store,
   )
@@ -302,7 +311,7 @@ test('cost quote returns immediately, requires a later real reply and issues one
       type: 'user/message',
       data: { message: { content: [{ type: 'text', text }], source: { kind } } },
     })
-  const answer = (q) => q.message.match(/「(.+)」/)[1]
+  const answer = () => '继续'
   const q = await request()
   assert.equal(q.needsConfirmation, true)
   await assert.rejects(authorizePrepare(store, video))
@@ -312,10 +321,15 @@ test('cost quote returns immediately, requires a later real reply and issues one
   say('取消')
   const q3 = await request()
   assert.equal(q3.needsConfirmation, true)
-  const now = Date.now()
-  t.mock.method(Date, 'now', () => now + 600000)
+  now += 600000
   log.push({ type: 'turn/start', time: Date.now() })
   say(answer(q3))
+  const peak = await request()
+  assert.equal(peak.needsConfirmation, true)
+  assert.equal(peak.permit, undefined)
+  now += 600000
+  log.push({ type: 'turn/start', time: Date.now() })
+  say(answer(peak))
   const res = await request()
   assert.ok(res.permit)
   await assert.rejects(authorizePrepare(store, { ...video, cid: 999 }, res.permit))
@@ -397,7 +411,7 @@ test('real user confirmation resumes the original video and counts quote and del
   const answer = {
     role: 'user',
     source: { kind: 'user' },
-    content: [{ type: 'text', text: q.message.match(/「(.+)」/)[1] }],
+    content: [{ type: 'text', text: '继续' }],
   }
   log.push(
     message(30, 1, q.message),
@@ -623,4 +637,48 @@ test('recovered ASR chunks never report a no-speech reason or a second audio cha
   assert.equal(tr.source, 'asr')
   assert.equal(tr.reason, undefined)
   assert.equal(tr.asrSeconds, 0)
+})
+
+test('native choice grants only explicit consent, skip and cancellation stop', async (t) => {
+  const { store, engine, video } = await setup(t)
+  video.duration = 4000
+  const { sessionTools } = await import('../src/session.js')
+  const exec = { agent: { session: { seq: 0, snapshotEvents: () => [] } } }
+  let answer, asked
+  const [plan] = sessionTools(
+    {
+      tools: { register: (x) => x },
+      inject(_, fn) {
+        fn({
+          userQuestions: {
+            ask: async (req) => {
+              asked = req
+              return { answers: [{ id: 'recap-cost', ...answer }] }
+            },
+          },
+        })
+      },
+    },
+    engine,
+    store,
+  )
+  const request = () => plan.execute({ url: video.watchUrl, refresh: true }, exec)
+  for (answer of [
+    { selected: ['取消'] },
+    { selected: [] },
+    { selected: ['继续分析'], skipped: true },
+    { selected: [], custom: '先别继续' },
+  ]) {
+    const r = await request()
+    assert.equal(r.cancelled, true)
+    assert.equal(r.permit, undefined)
+  }
+  answer = { selected: ['继续分析'] }
+  assert.ok((await request()).permit)
+  assert.equal(asked.agent, exec.agent)
+  assert.match(asked.questions[0].question, /¥/)
+  assert.deepEqual(
+    asked.questions[0].options.map((x) => x.label),
+    ['继续分析', '取消'],
+  )
 })

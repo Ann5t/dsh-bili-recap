@@ -2,33 +2,68 @@
 
 Thanks for taking a look at **dsh-bili-recap**.
 
-## Before opening an issue
+## Requirements
 
-- Run `npm test` and include the failing test or error text.
-- For Bilibili API failures, include the endpoint and response code (never include your Cookie or `SESSDATA`).
-- Say which DSH version and OS you use. The plugin is developed against DSH `0.3.0-rc.2` on Windows.
+- Node.js `>=24`
+- DeepSeek Harness `^0.3.0-rc.2`
 
-## Development
+The plugin is developed and manually tested on Windows desktop Harness `0.3.0-rc.2`. CI runs automated checks on `ubuntu-latest` and `windows-latest` with Node.js 24.
 
-```powershell
+## Local workflow
+
+```sh
 npm ci --ignore-scripts
 npm run build
 npm run check
 ```
 
-Host modules run directly. Edit the reader in `ui/` and run `npm run build` to regenerate `client.js` with esbuild. Commit both source and generated client.
+What these commands do:
 
-The plugin is installed into the active DSH profile with the DSH plugin manager. After changing Host files in a linked local checkout, recompose the plugin row (`plugin_manager` `set_plugin` with its entry id, or restart DSH) before testing. Protocol facts and runtime API notes are recorded in `docs/adr/` and in code comments; prefer the running DSH version over assumptions from elsewhere.
+- `npm run build` bundles `ui/client.js`, `ui/reader.tsx`, and `ui/recap-turn.js` into the committed `client.js` using `ui/build.mjs` (esbuild). Host modules (`index.js` and `src/*.js`) run directly as ESM without a build step.
+- `npm run check` runs ESLint (`npm run lint`), Prettier verification (`npm run format:check`), `node --check client.js`, the full Node test suite (`npm test`, 81 tests), and the packaging whitelist check (`npm run check:pack`).
+- `npm run format` reformats JS/TSX source files with Prettier.
+- After editing files in `ui/`, run `npm run build` and commit both the source edits and the regenerated `client.js` (CI verifies `git diff --exit-code client.js`).
+
+### Tarball smoke test
+
+CI also verifies installing the packed tarball into a clean directory:
+
+```sh
+npm pack --ignore-scripts
+```
+
+Install the generated `.tgz` into a fresh temporary directory with `scripts/check-install.mjs` and run `node check-install.mjs`. On a clean `DSH_HOME`, it verifies that the package activates cleanly, registers 7 model tools and 9 HTTP routes, and serves clean initial state and an empty library.
+
+### Testing inside DeepSeek Harness
+
+Install the local checkout directory (or a locally packed `.tgz`) into your active DSH profile via the plugin manager. After changing Host files in a linked local checkout, recompose the plugin row (`plugin_manager` `set_plugin` with its entry id) or restart Harness before testing so Host and client run the same version.
+
+## Repository layout
+
+- `index.js`: Host entrypoint (registers the `bili-recap` skill, pre-step auto-trigger, session accounting, delivery guard, 7 tools, and 9 HTTP routes).
+- `src/`: Host logic (Bilibili client & polite queue, recap engine, `MediaPool`, ASR/WAV handling, local change scanning & Windows-only WinRT OCR hints, numeric measurement hints, audience sampling, library/validation/composition, reader/Markdown/HTML export, billing/timing/session guards, FFmpeg runtime, settings/work storage).
+- `ui/`: Browser client sources (`ui/client.js`, `ui/reader.tsx`, `ui/recap-turn.js`) and `ui/build.mjs`.
+- `locale/`: Plugin display metadata (`zh.json`, `en.json`).
+- `scripts/`: `check-pack.mjs` (tarball file whitelist; blocks experimental files such as `src/risk.js` and `src/verification.js`) and `check-install.mjs` (clean consumer smoke test).
+- `test/`: Node built-in test runner suites (`test/**/*.test.mjs`).
+- `docs/adr/`: Historical architecture decision records. Older ADRs are kept as historical context rather than rewritten; verify against current source code and the running DSH version when they diverge.
 
 ## Design rules that matter
 
-- Do not send the Bilibili Cookie to any CDN or subtitle host; it belongs to `api.bilibili.com` only.
-- Do not dump full transcripts or every frame into the main agent. The child agent is the only reader.
-- Do not add a fixed per-video frame cap; if a safety limit is ever needed it must be explicit and user-driven.
-- Generate Markdown and the offline reader from shared structured data. See [regression checks](docs/guide.md#回归检查).
-- Treat Bilibili requests as polite clients: serialized, spaced, cached, and cooled down on rate limiting/full risk responses.
-- Do not weaken access boundaries to make a video work.
+- **Credential isolation:** Send the Bilibili Cookie (`SESSDATA`) only to `api.bilibili.com` on the first hop. Never send it to CDN or subtitle hosts, never log it, and never store it in plaintext `settings.json`.
+- **Context boundary:** Keep full transcripts and raw frames out of the main agent. The main agent handles planning/confirmation (`bili_recap_plan`) and local history lookups (`bili_recap_history`); the child subagent reads transcripts, inspects frames, and writes the structured summary.
+- **Bounded first-pass capture:** Keep first-pass visual capture within the duration-scaled `initialFrames` allowance (plus supplemental change checkpoints) and the 3-scan `bili_recap_changes` limit, while allowing targeted `question` follow-ups (up to 4 frames per batch) when unresolved evidence affects the conclusion.
+- **Shared structured data & export boundaries:** Generate `summary.md`, level files, embedded reader views, and standalone `summary.html` from structured `book.json` data. Keep usage/cost metrics out of shared offline `summary.html`, and hide send-to-chat quote controls when HTML is opened standalone. See [regression checks](docs/guide.md#回归检查).
+- **Strict cost confirmation:** Prefer native `userQuestions` when available and fall back to in-chat confirmation when unavailable; skipping or cancelling must never authorize, and a higher re-quote or video version change must invalidate lower-quote approval.
+- **Polite Bilibili access:** Keep outbound Bilibili requests serialized, spaced (`PoliteQueue`), cached, and cooled down on rate limits or risk responses.
+- **Respect access boundaries:** Never bypass paywalls, DRM, or account restrictions, and never summarize preview-only or truncated streams as full videos.
+
+## Before opening an issue
+
+- Run `npm test` and include the failing test output or error message.
+- For Bilibili API or audio failures, include the endpoint or `audioFailure` stage and error code from `transcript.json`—never paste your Cookie, `SESSDATA`, signed media URLs, or your entire local data directory.
+- State the plugin version (shown at the bottom of **B站视频设置** / **Bilibili video settings**), DSH version, and OS.
 
 ## Pull requests
 
-Small, focused PRs are easiest to review. Please include tests for pure logic (URL parsing, subtitle selection, WAV handling, export, trigger rules) and a short verification note for anything that touches DSH tools, UI slots, or live Bilibili requests.
+Small, focused PRs are easiest to review. Please include unit tests for pure logic (URL parsing, subtitle selection, WAV handling, billing/confirmation, media pooling, validation, export, trigger/recovery rules) and a concise verification note for any change touching DSH tools, UI slots, or live Bilibili requests.

@@ -58,15 +58,15 @@ test('two ranked pages, remove duplicates, bound hot comments', async () => {
   )
   assert.equal(result.hot.length, 39)
 })
-test('chart checks span transcript, bounded and separated', () => {
+test('chart checks span transcript, including dense and isolated values', () => {
   const lines = Array.from({ length: 50 }, (_, i) => ({
     start: i * 5,
     text: i === 49 ? '利润110万' : '同比10%',
   }))
   const c = chartChecks(lines, 250)
-  assert.equal(c.length, 6)
+  assert.equal(c.length, lines.length)
   assert.equal(c.at(-1).line, 50)
-  assert.deepEqual(chartChecks(lines.slice(0, 2), 250), [])
+  assert.equal(chartChecks(lines.slice(0, 1), 250).length, 1)
 })
 test('completed delivery expires at next turn, no lock on draft', () => {
   const session = { seq: 1, eventAt: () => ({ type: 'turn/start' }) }
@@ -81,15 +81,9 @@ test('completed delivery expires at next turn, no lock on draft', () => {
   assert.equal(completed(exec), undefined)
 })
 
-import { missingChecks } from '../src/numbers.js'
-test('detail checks recognize precision, alternate monetary units and missing facts', () => {
-  const checks = ['利润9900万', '利用率97%', '净利润1200万'].map((spoken, i) => ({
-    spoken,
-    line: i + 1,
-    at: 10,
-    weight: 6,
-  }))
-  assert.deepEqual(missingChecks(checks, [{ at: 0, detail: '盈利0.99亿元，利用率97.3%' }]), checks.slice(2))
-  assert.equal(missingChecks(checks, [{ at: 0, detail: '9,900 万，85.9%，1200万元' }])[0].line, 2)
-  assert.equal(missingChecks(checks, [{ at: 0, detail: '99万，97%，1200万' }])[0].line, 1)
+test('measurement hints preserve signs and precision without duplicating the transcript', () => {
+  const text = '前文'.repeat(500) + '同比 -46%，盈利9,900 万元，利用率97.30%'
+  assert.deepEqual(chartChecks([{ start: 0, text }], 1), [
+    { at: 0, line: 1, measures: ['-46%', '9,900 万元', '97.30%'] },
+  ])
 })

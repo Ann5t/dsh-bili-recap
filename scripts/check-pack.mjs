@@ -26,6 +26,8 @@ const required = [
 ]
 const files = new Set(pack.files.map((x) => x.path))
 for (const f of required) assert(files.has(f), 'Missing ' + f)
+for (const f of ['src/risk.js', 'src/verification.js'])
+  assert(!files.has(f), 'Experimental runtime included: ' + f)
 for (const f of files)
   assert(
     required.includes(f) ||

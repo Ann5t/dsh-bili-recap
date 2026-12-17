@@ -140,3 +140,20 @@ export function parseTimestamp(value) {
 export function timeSlug(seconds) {
   return formatTime(seconds).replaceAll(':', 'm') + 's'
 }
+
+// Only change the copy delegated to the worker, never the user's original message.
+export function cleanShareLinks(text) {
+  return String(text ?? '').replace(URL_IN_TEXT_RE, (raw) => {
+    const link = raw.replace(TRAILING_PUNCTUATION_RE, '')
+    if (!link.includes('?') || extractBilibiliReference(link)?.kind !== 'video') return raw
+    const url = new URL(link.startsWith('//') ? 'https:' + link : link)
+    for (const k of [...url.searchParams.keys()])
+      if (
+        /^(?:share_.*|buvid|from_spmid|is_story_h5|mid|plat_id|spmid|timestamp|unique_k|up_id|vd_source|spm_id_from)$/i.test(
+          k,
+        )
+      )
+        url.searchParams.delete(k)
+    return url.href + raw.slice(link.length)
+  })
+}

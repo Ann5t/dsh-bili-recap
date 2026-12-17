@@ -1,5 +1,4 @@
 import { readLabels } from './local-ocr.js'
-import { evidenceReview, reviewRender } from './verification.js'
 import { timed } from './timing.js'
 import { isSpeechDraft } from './library.js'
 import { createHash } from 'node:crypto'
@@ -129,8 +128,7 @@ export function registerTools(ctx, { engine, store }) {
           remaining:
             Math.min(44, 12 + Math.ceil(result.duration / 180) * 5) + (result.source === 'visual' ? 4 : 0),
           scans: 3,
-          charts: result.chartChecks || [],
-          observed: new Map(),
+          observed: new Set(),
           checkTimes: changes?.checkpoints.map((x) => x.at) ?? [],
           supplemental: changes?.checkpoints.slice() ?? [],
         }
@@ -288,19 +286,9 @@ export function registerTools(ctx, { engine, store }) {
           )
           supplements.push(...budget.supplemental.splice(0, 6))
         }
-        if (budget?.charts?.length) {
-          for (const c of budget.charts)
-            if (!batch.some((x) => !x.crop && x.height >= 720 && Math.abs(parseTimestamp(x.at) - c.at) < 0.5))
-              supplements.push({
-                at: String(c.at),
-                height: 720,
-                reason: '图表核对 line:' + c.line + ' 口述：' + c.spoken,
-              })
-        }
         const result = await engine.captureFrames(workId, [...batch, ...supplements], {
           signal: exec?.signal,
         })
-        if (budget) budget.charts = []
         const fresh = result.frames.filter((f) => !budget?.observed.has(f.id) || args.question?.trim())
         const transient = (f) => budget?.checkTimes.some((t) => Math.abs(f.at - t) < 0.46)
         const inspect = fresh.filter((f) => transient(f) || f.crop || f.height >= 720).slice(0, 12)
@@ -332,15 +320,7 @@ export function registerTools(ctx, { engine, store }) {
             .slice(0, 180),
         }))
         for (const f of frames) {
-          if (budget && f.attachment)
-            budget.observed.set(f.id, {
-              id: f.id,
-              at: f.at,
-              atLabel: f.atLabel,
-              attachment: f.attachment,
-              transient: transient(f),
-              text: f.ocr,
-            })
+          if (budget && f.attachment) budget.observed.add(f.id)
           if (!f.attachment) f.reason = '本轮已提供该图，按 ID 引用。需重看请填写 question。'
         }
         const guidance =
@@ -388,7 +368,6 @@ export function registerTools(ctx, { engine, store }) {
                 anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
                 description: '不确定或尚未演示的内容',
               },
-              reviewedFigures: { type: 'boolean', description: '仅收到精读遗漏提示并复查后传 true' },
               incremental: { type: 'boolean', description: '按 at 合并草稿或成品章节，可单改 evidence' },
               story: {
                 type: 'string',
@@ -428,30 +407,13 @@ export function registerTools(ctx, { engine, store }) {
         required: ['workId', 'analysis'],
         additionalProperties: false,
       },
-      output: { schema: { type: 'object' }, render: reviewRender },
+      output: { schema: { type: 'object' }, render: jsonRender },
       async execute(args, exec) {
         await finish(exec, store, args.workId)
-        const b = budgets.get(exec?.agent)
-        const a = analysisInput(args)
-        const review = b?.id === args.workId && a?.structured ? evidenceReview(a, b) : null
         const saved = await engine.saveSummary(requiredString(args, 'workId'), args.markdown || '', {
-          analysis: review ? { ...a, draft: true } : a,
+          analysis: analysisInput(args),
           signal: exec?.signal,
         })
-        if (review && saved.draft && saved.next) {
-          b.reviewed = true
-          return {
-            ...saved,
-            recheck: review.recheck,
-            review: review.todo,
-            next:
-              '已保留草稿，只复核一次。' +
-              saved.next +
-              ' 若核实无误也需提交 analysis={mode:"' +
-              (a.mode || 'all') +
-              '",incremental:true,draft:false} 完成交付。无需重发全文。',
-          }
-        }
         if (!args.analysis?.draft) {
           const decision = reviewSave(exec, args.workId, saved)
           if (saved.chatMarkdown || decision.paused) await engine.media?.release(args.workId)

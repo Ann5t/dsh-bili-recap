@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { extractBilibiliReference, formatTime, parseTimestamp, timeSlug } from '../src/url.js'
+import {
+  cleanShareLinks,
+  extractBilibiliReference,
+  formatTime,
+  parseTimestamp,
+  timeSlug,
+} from '../src/url.js'
 
 test('extracts a Bilibili video URL with page and strips trailing Chinese punctuation', () => {
   assert.deepEqual(
@@ -62,4 +68,13 @@ test('formats and parses timestamps', () => {
   assert.equal(parseTimestamp('12:60'), null)
   assert.equal(parseTimestamp(-1), null)
   assert.equal(timeSlug(75), '01m15s')
+})
+
+test('worker copy drops share tracking but keeps page, playback time and question', () => {
+  assert.equal(
+    cleanShareLinks(
+      '看看 https://www.bilibili.com/video/BV1w6mQz9ECM/?buvid=secret&p=2&t=32&share_session_id=123 讲了什么？',
+    ),
+    '看看 https://www.bilibili.com/video/BV1w6mQz9ECM/?p=2&t=32 讲了什么？',
+  )
 })

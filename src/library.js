@@ -209,7 +209,7 @@ export async function publish(store, meta, t, body, a = {}) {
   const { mode, link } = normalized
   a = normalized.analysis
   body = normalized.body
-  const issues = checkAnalysis(meta, a, t, mode)
+  const issues = checkAnalysis(a, mode)
   const composed = compose(meta, a, frames, link)
   const { chapters } = composed
   if (a.chapters)

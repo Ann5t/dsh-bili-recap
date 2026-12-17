@@ -26,6 +26,13 @@ jobs:
       - run: git diff --exit-code client.js
       - run: npm run check
       - run: npm pack --ignore-scripts
+      - name: Smoke test the installed tarball
+        shell: bash
+        run: |
+          consumer=$(mktemp -d)
+          cp scripts/check-install.mjs "$consumer/"
+          npm install --prefix "$consumer" --no-audit --no-fund --ignore-scripts ./*.tgz
+          (cd "$consumer" && node check-install.mjs)
       - uses: actions/upload-artifact@v4
         with:
           name: dsh-bili-recap-node-24-${{ matrix.os }}

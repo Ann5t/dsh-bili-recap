@@ -1,7 +1,7 @@
 /**
  * Host half of dsh-bili-recap.
  *
- * Everything model-facing is registered here: four tools used by the
+ * Everything model-facing is registered here: tools used by the
  * delegated child agent, one model-invocable skill that explains the
  * workflow, an auto-trigger that delegates plain Bilibili links, and the
  * authenticated HTTP routes behind the "B站视频设置" sidebar page.

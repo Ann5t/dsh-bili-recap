@@ -1,7 +1,6 @@
 import { completionIssue } from './overview.js'
-import { chartChecks, missingChecks } from './numbers.js'
 import { formatTime } from './url.js'
-export function checkAnalysis(meta, a, t, mode) {
+export function checkAnalysis(a, mode) {
   const issues = []
   if (a.structured && ['all', 'L1', 'L2'].includes(mode)) {
     const conflict = completionIssue([a.L1, a.L2].join('。'), a.limits)
@@ -9,15 +8,6 @@ export function checkAnalysis(meta, a, t, mode) {
   }
   if (a.structured && ['all', 'L2'].includes(mode) && Array.from(a.L2?.trim() || '').length > 135)
     issues.push('L2 超过135字。仅改写为最有价值的一个发现和一个例子，保留必要限定，不要截断句子。')
-  if (a.structured && ['all', 'L4'].includes(mode) && a.chapters?.length && !a.draft) {
-    const gaps = missingChecks(chartChecks(t.segments, meta.duration), a.chapters)
-    if (gaps.length && !a.reviewedFigures) {
-      issues.push(
-        '精读核对遗漏。逐项回看下列原片；可信则按章节 at 补充 detail 和 evidence，注明主体、时期、单位、比较基准。误转写、动画中间值或无法核实时不要照抄，在 limits 解释。核对后传 reviewedFigures:true。' +
-          JSON.stringify(gaps.map(({ at, line, spoken }) => ({ at, line, spoken }))),
-      )
-    }
-  }
   return issues
 }
 export function checkEvidence({ meta, a, chapters, frames, mode, cp, link, issues }) {

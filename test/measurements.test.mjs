@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chartChecks, missingChecks } from '../src/numbers.js'
-test('measurements are selected across domains and units cannot be silently swapped', () => {
+import { chartChecks } from '../src/numbers.js'
+test('measurement hints preserve original units and transcript positions', () => {
   for (const text of [
     '误差下降至85%',
     '功耗250 W',
@@ -15,13 +15,13 @@ test('measurements are selected across domains and units cannot be silently swap
       Array.from({ length: 5 }, (_, i) => ({ text, start: i * 20 })),
       105,
     )
-    assert.ok(checks.length, text)
-    assert.equal(missingChecks(checks, []).length, checks.length, text)
-    assert.deepEqual(missingChecks(checks, [{ at: 0, detail: text }]), [])
+    assert.deepEqual(
+      checks.map((c) => c.line),
+      [1, 2, 3, 4, 5],
+    )
+    assert.ok(checks.every((c) => text.endsWith(c.measures[0])))
   }
-  assert.equal(missingChecks([{ spoken: '50 mm', at: 3, weight: 6 }], [{ at: 0, detail: '50 nm' }]).length, 1)
 })
-
 import { estimate } from '../src/billing.js'
 test('short clips include a model floor, long clips account for transcription and peak exposure', () => {
   assert.ok(estimate({ duration: 15 }) >= 0.18)

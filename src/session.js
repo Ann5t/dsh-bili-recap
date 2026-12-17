@@ -8,10 +8,51 @@ import { reader } from './reader.js'
 import { readJson, writeJson, workIdFor, atomicWriteFile } from './work-store.js'
 import { join } from 'node:path'
 
+function affirmative(text) {
+  return /^(?:继续(?:分析|吧)?|可以(?:继续)?|好(?:的|吧)?|确认(?:继续)?|分析吧|同意|行|yes|ok)[。！!，,]*$/i.test(
+    text.trim(),
+  )
+}
+
+const asking = registry()
+async function confirmCost(service, exec, question) {
+  if (!service?.ask) return
+  const { agent, signal } = exec
+  const session = agent.session
+  if (asking.has(session)) throw Error('已有费用确认等待回答，请勿重复发起。')
+  asking.set(session, { start: Date.now() })
+  try {
+    const result = await service.ask({
+      agent,
+      signal,
+      questions: [
+        {
+          id: 'recap-cost',
+          question,
+          options: [{ label: '继续分析' }, { label: '取消' }],
+          multiSelect: false,
+        },
+      ],
+    })
+    signal?.throwIfAborted()
+    const a = result?.answers?.[0]
+    if (result?.answers?.length !== 1 || a?.id !== 'recap-cost' || a.skipped) return false
+    return a.custom?.trim()
+      ? !a.selected?.length && affirmative(a.custom)
+      : a.selected?.length === 1 && a.selected[0] === '继续分析'
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error?.code === 'NO_PROVIDER') return
+    throw error
+  } finally {
+    asking.delete(session)
+  }
+}
+
 export function resumeQuote(session, text) {
   const q = quotes.get(session)
   if (!q) return
-  if (text.trim() !== q.reply || Date.now() >= q.expires) {
+  if (!affirmative(text) || Date.now() >= q.expires) {
     quotes.delete(session)
     return
   }
@@ -283,6 +324,13 @@ export async function finish(exec, store, id) {
   await writeJson(join(p.dir, 'checkpoint.json'), cp)
 }
 export function sessionTools(ctx, engine, store) {
+  let questions = ctx.inject ? undefined : ctx.userQuestions
+  ctx.inject?.(['userQuestions'], (scope) => {
+    questions = scope.userQuestions
+    return () => {
+      questions = undefined
+    }
+  })
   const tool = (name, description, properties, execute) =>
     ctx.tools.register({
       name,
@@ -306,45 +354,60 @@ export function sessionTools(ctx, engine, store) {
         const { start, seq } = boundary(exec.agent?.session)
         const video = await engine.client.resolveVideo(args.url, exec.signal)
         const hit = !args.refresh && (await cached(store, video, args.mode || 'all'))
-        if (hit) return hit
+        if (hit) {
+          quotes.delete(exec.agent?.session)
+          return hit
+        }
         const id = workIdFor(video)
         const amount = await quoteCost(store, video)
         const session = exec.agent?.session
         const key = JSON.stringify([id, args.mode || 'all', !!args.refresh])
         const quote = quotes.get(session)
-        const reply = session
+        const replies = session
           ?.snapshotEvents?.(quote?.seq ?? seq)
-          ?.findLast(
+          ?.filter(
             (e) => e.type === 'user/message' && (e.data.message?.source ?? e.data.source)?.kind === 'user',
           )
+        const reply = replies?.length === 1 ? replies[0].data : undefined
+        const content = reply?.message?.content ?? reply?.content
         const approved =
           quote &&
           quote.key === key &&
           quote.amount >= amount &&
           Date.now() < quote.expires &&
-          textFromMessageContent(reply?.data.message?.content ?? reply?.data.content).trim() === quote.reply
+          (typeof content === 'string' ||
+            (Array.isArray(content) && content.length === 1 && content[0]?.type === 'text')) &&
+          affirmative(textFromMessageContent(content))
         if (requiresConfirmation(amount) && !approved) {
           if (!session?.snapshotEvents) throw Error('无法核实费用确认，请停止')
-          const answer = '继续分析 ' + randomUUID().slice(0, 6)
-          quotes.set(session, {
-            key,
-            args: { url: video.watchUrl, mode: args.mode, refresh: args.refresh },
-            amount,
-            seq: session.seq,
-            reply: answer,
-            expires: Date.now() + 86400000,
-            start,
-            seqStart: seq,
-          })
-          return {
-            needsConfirmation: true,
-            message:
-              '预计约 ¥' +
-              amount.toFixed(2) +
-              '，实际费用可能更高。如需继续，请在本会话回复「' +
-              answer +
-              '」。',
-            next: '只转达 message，结束本轮。不委派、不等待、不重试。用户回复后以原参数重新调用 bili_recap_plan。',
+          quotes.delete(session)
+          const question =
+            (video.title ? '《' + video.title + '》' : '这条视频') +
+            '预计花费 ¥' +
+            amount.toFixed(2) +
+            '，实际费用可能更高。继续分析吗？'
+          const decision = await confirmCost(questions, exec, question)
+          if (decision === false)
+            return {
+              cancelled: true,
+              message: '已取消，本次没有启动视频分析。',
+              next: '只回复 message，结束本轮。',
+            }
+          if (decision === undefined) {
+            quotes.set(session, {
+              key,
+              args: { url: video.watchUrl, mode: args.mode, refresh: args.refresh },
+              amount,
+              seq: session.seq,
+              expires: Date.now() + 86400000,
+              start,
+              seqStart: seq,
+            })
+            return {
+              needsConfirmation: true,
+              message: question + ' 回复「继续」或「取消」即可。',
+              next: '只转达 message，结束本轮。不委派、不等待、不重试。用户确认后以原参数重新调用 bili_recap_plan。',
+            }
           }
         }
         quotes.delete(session)
@@ -366,7 +429,7 @@ export function sessionTools(ctx, engine, store) {
         return {
           mode: args.mode || 'all',
           permit,
-          next: '请把 permit 原样传给子代理的 prepare。立即委派一次 subagent 并结束本轮，等待异步完成通知。不要轮询、查文件、查会话或验收。完成通知直接原样转交 chatMarkdown。',
+          next: '请把 permit 原样传给子代理的 prepare。成功委派一次 subagent 后只说“视频正在后台分析，结果会发到这里。你可以先做别的。”并结束本轮。不要轮询、查文件、查会话或验收。完成通知直接原样转交 chatMarkdown。',
         }
       },
     ),
