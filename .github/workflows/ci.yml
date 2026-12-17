@@ -33,7 +33,7 @@ jobs:
           cp scripts/check-install.mjs "$consumer/"
           npm install --prefix "$consumer" --no-audit --no-fund --ignore-scripts ./*.tgz
           (cd "$consumer" && node check-install.mjs)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dsh-bili-recap-node-24-${{ matrix.os }}
           path: "*.tgz"
