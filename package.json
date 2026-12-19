@@ -1,7 +1,7 @@
 {
   "name": "dsh-bili-recap",
-  "version": "0.4.1",
-  "description": "DeepSeek Harness plugin that turns a Bilibili video link into a timestamped, image-rich recap.",
+  "version": "0.4.2",
+  "description": "在 DeepSeek Harness 里生成带时间链接和截图的 B 站视频回顾。分析使用你的 DeepSeek 账号，可能产生费用。Bilibili recaps with timestamps and screenshots. DeepSeek usage charges may apply.",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -48,6 +48,8 @@
     "format:check": "prettier --check src test scripts index.js ui eslint.config.js",
     "check:pack": "node scripts/check-pack.mjs",
     "pack:npm": "node scripts/check-pack.mjs --pack",
+    "release:plan": "node scripts/plan-npm.mjs",
+    "release:prepare": "node scripts/plan-npm.mjs --write",
     "verify:npm": "node scripts/verify-npm.mjs"
   },
   "repository": {

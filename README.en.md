@@ -23,7 +23,7 @@ Send a Bilibili link to **DeepSeek Harness** for a Chinese recap with screenshot
 dsh-bili-recap
 ```
 
-**Updating from npm** · Refresh the **Plugins** page or recheck versions on the **Bili Recap** details page. When Harness offers a compatible stable release, review the version and confirm the update.
+**Updating from npm** · Refresh the **Plugins** page or recheck versions on the **Bili Recap** details page. When Harness offers a compatible stable release, review the version and confirm the update. [Troubleshoot updates and activation (Chinese)](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md)
 
 **Installed from a URL, a .tgz file or a local folder?** Follow the [one-time migration steps](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) before removing your old copy. Keep your local recaps.
 

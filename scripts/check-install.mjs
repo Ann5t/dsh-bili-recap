@@ -10,6 +10,7 @@ process.env.DSH_HOME = home
 try {
   const installed = createRequire(join(process.cwd(), 'package.json'))
   const manifest = installed('dsh-bili-recap/package.json')
+  if (process.env.EXPECTED_NPM_VERSION) assert.equal(manifest.version, process.env.EXPECTED_NPM_VERSION)
   const { apply } = await import(pathToFileURL(installed.resolve('dsh-bili-recap')).href)
   const tools = new Map(),
     routes = new Map(),

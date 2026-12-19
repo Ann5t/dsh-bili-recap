@@ -45,6 +45,8 @@ test('public metadata must match the checked archive and the version DSH can upd
   assert.throws(() => checkPublished(pkg, listing, Buffer.from('different archive')))
   for (const change of [
     { deprecated: 'retired' },
+    { description: 'stale description' },
+    { repository: { url: 'https://example.com/' } },
     { dsh: {} },
     { engines: { dsh: '^9' } },
     { dist: { ...found.dist, tarball: 'https://example.com/a.tgz' } },
@@ -126,6 +128,35 @@ test('the first npm placeholder is retried without ever downloading or publishin
     /Check the npm latest tag/,
   )
   assert.equal(polls, 0)
+})
+
+test('wait for an older cached index without downloading the previous release or retrying conflicts', async () => {
+  const { pkg, listing, found } = sample('1.2.3')
+  const old = sample('1.2.2').listing
+  const pauses = []
+  const pause = async (reason) => pauses.push(reason)
+  const request = async (url) => {
+    if (url === found.dist.tarball) return new Response(blob)
+    assert.equal(url, 'https://registry.npmjs.org/dsh-bili-recap')
+    return Response.json(pauses.length ? listing : old)
+  }
+  await verifyPublished(pkg, blob, request, pause)
+  assert.deepEqual(pauses, ['1.2.2'])
+  pauses.length = 0
+  for (const bad of [
+    sample('1.2.4').listing,
+    { ...old, name: 'other' },
+    { ...old, versions: { ...old.versions, ...listing.versions } },
+    { ...old, versions: { ...old.versions, '1.2.4': {} } },
+  ]) {
+    await assert.rejects(verifyPublished(pkg, blob, async () => Response.json(bad), pause))
+    assert.deepEqual(pauses, [])
+  }
+  await assert.rejects(
+    verifyPublished(pkg, blob, async () => Response.json(old), pause),
+    /do not republish/,
+  )
+  assert.equal(pauses.length, 20)
 })
 
 test('retry only a missing tarball after all registry metadata and integrity checks pass', async () => {

@@ -8,10 +8,51 @@ on:
 permissions:
   contents: read
 
+# Serialize the entire plan/test/publish cycle on main. Other refs run independently.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'npm-production' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    if: >-
+      github.repository == 'Ann5t/dsh-bili-recap' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.release.outputs.mode }}
+      base: ${{ steps.release.outputs.base }}
+      version: ${{ steps.release.outputs.version }}
+      digest: ${{ steps.release.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - id: release
+        run: npm run release:plan -- --ci
+      - name: Record the candidate
+        env:
+          MODE: ${{ steps.release.outputs.mode }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "Rehearsal only. Planned decision for $VERSION is $MODE." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "npm decision for $VERSION is $MODE." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   test:
+    needs: plan
+    if: "!cancelled() && (needs.plan.result == 'success' || needs.plan.result == 'skipped')"
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node-version: [24]
@@ -22,14 +63,24 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
-          cache: npm
+          package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - name: Apply the planned version before testing
+        if: needs.plan.outputs.version != ''
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        shell: bash
+        run: npm run release:plan -- --stage "$VERSION"
       - run: npm run build
       - run: git diff --exit-code client.js
       - run: npm run check
       - run: npm run pack:npm
+        env:
+          EXPECTED_NPM_INTEGRITY: ${{ needs.plan.outputs.digest }}
       - name: Smoke test the installed tarball
         shell: bash
+        env:
+          EXPECTED_NPM_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           consumer=$(mktemp -d)
           cp scripts/check-install.mjs "$consumer/"
@@ -40,3 +91,95 @@ jobs:
           name: dsh-bili-recap-node-24-${{ matrix.os }}
           path: "dist/*.tgz"
           if-no-files-found: error
+
+  # Only this job can request an OIDC token. No checkout, dependency install or project scripts.
+  publish:
+    needs: [plan, test]
+    if: >-
+      github.repository == 'Ann5t/dsh-bili-recap' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !github.event.deleted && needs.plan.outputs.mode == 'publish' && needs.test.result == 'success'
+    environment: npm-production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      verify: ${{ steps.publish.outputs.verify }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dsh-bili-recap-node-24-*
+          path: bundles
+      - name: Check both archives and publish from the current main branch
+        id: publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.plan.outputs.digest }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BASE: ${{ needs.plan.outputs.base }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="dsh-bili-recap-$VERSION.tgz"
+          archive="bundles/dsh-bili-recap-node-24-ubuntu-latest/$file"
+          cmp "$archive" "bundles/dsh-bili-recap-node-24-windows-latest/$file"
+          [[ "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" == "$DIGEST" ]]
+          registry=https://registry.npmjs.org/
+          latest=$(npm view dsh-bili-recap dist-tags.latest --prefer-online --registry="$registry")
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          unset GH_TOKEN
+          [[ "$head" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Superseded by a newer main commit. No upload." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ "$latest" == "$VERSION" ]]; then
+            echo "Version already published. Verifying the existing bytes."
+          elif [[ "$latest" == "$BASE" ]]; then
+            npm publish "./$archive" --ignore-scripts --access public --provenance --registry="$registry"
+          else
+            echo "::error::The npm latest tag changed. Re-run the full workflow to recheck the version."
+            exit 1
+          fi
+          echo "verify=true" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: [plan, test, publish]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.plan.result == 'success' && needs.test.result == 'success' &&
+      (needs.plan.outputs.mode == 'verify' ||
+       (needs.publish.result == 'success' && needs.publish.outputs.verify == 'true'))
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dsh-bili-recap-node-24-ubuntu-latest
+          path: dist
+      - run: npm ci --ignore-scripts
+      - run: npm run release:plan -- --stage "$VERSION"
+      - run: npm run verify:npm
+      - name: Install by name from npm and load the plugin
+        env:
+          EXPECTED_NPM_VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          consumer=$(mktemp -d)
+          cp scripts/check-install.mjs "$consumer/"
+          npm install --prefix "$consumer" --no-audit --no-fund --ignore-scripts --prefer-online --registry=https://registry.npmjs.org/ dsh-bili-recap
+          (cd "$consumer" && node check-install.mjs)
+          echo "[dsh-bili-recap@$VERSION](https://www.npmjs.com/package/dsh-bili-recap/v/$VERSION) verified from npm." >> "$GITHUB_STEP_SUMMARY"

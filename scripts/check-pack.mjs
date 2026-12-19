@@ -60,6 +60,13 @@ try {
   if (save) {
     const candidate = staging + '/' + filename
     assert.equal(pack.integrity, integrity(readFileSync(candidate)))
+    if (process.env.EXPECTED_NPM_INTEGRITY) {
+      assert.equal(
+        pack.integrity,
+        process.env.EXPECTED_NPM_INTEGRITY,
+        'Package differs from the release plan',
+      )
+    }
     renameSync(candidate, 'dist/' + filename)
     console.log('dist/' + filename, tag, pack.integrity)
   }

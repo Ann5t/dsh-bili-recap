@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.2](https://www.npmjs.com/package/dsh-bili-recap/v/0.4.2)
+
+- 通过 npm 安装后，在 **插件 → 刷新** 查看兼容的新正式版。插件改动通过双平台验收后会自动发布，你可以在 DSH 中核对版本并确认安装。
+- 补充安装时的费用提示和[更新排查步骤](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md)。如果从本地包迁移后启用失败，先检查组件是否运行，再排查旧路径。原有回顾无需重新分析。
+
 ## [0.4.1](https://www.npmjs.com/package/dsh-bili-recap/v/0.4.1)
 
 - 在 Harness 的 **插件 → 添加插件** 中输入 `dsh-bili-recap` 安装。以后可以在插件页刷新、检查更新并确认升级。

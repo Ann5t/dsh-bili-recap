@@ -24,18 +24,22 @@ What these commands do:
 - `npm run format` reformats JS/TSX source files with Prettier.
 - After editing files in `ui/`, run `npm run build` and commit both the source edits and the regenerated `client.js` (CI verifies `git diff --exit-code client.js`).
 
-### Prepare an npm release
+### Automatic npm releases
 
-Use a fresh checkout of the reviewed commit with Node.js 24 and npm 11. Keep `dsh-bili-recap` as the registry name. Harness checks packages installed by registry name. A GitHub tarball URL stays a manual installation.
+A push to `main` in `Ann5t/dsh-bili-recap` starts the [release workflow](.github/workflows/ci.yml). Pull requests and other branches run tests only. **Run workflow** rehearses version selection and both builds without publishing. GitHub Releases are separate.
 
-1. Check the version in `package.json` and `package-lock.json`. If it needs to change, run `npm version <version> --no-git-tag-version`. Review the changelog, both READMEs and the migration steps in the guide. Keep the bare npm name as the install example. Check package ownership and the intended registry account.
-2. Run the local workflow above. Check `git diff --exit-code client.js`, then run `npm run pack:npm`. It checks the file list, version, bundle declaration and digest and writes the archive to `dist/`. Use that same file for all remaining steps.
-3. Smoke-test the archive in a fresh consumer as described below. In an isolated Harness profile, switch an old tarball installation to a registry installation. Check an old recap, the version panel, a cancelled update, a confirmed update and a restart. Keep test versions on a private test registry.
-4. From an authenticated npm CLI, use the exact filename printed in step 2. For a stable release, run `npm publish ./dist/<filename> --access public --ignore-scripts --dry-run`. Confirm that npm selects `latest` by default. Do not force that tag over a newer stable release. For a prerelease, add `--tag next`. Review the name, version, registry and contents. If authorized, rerun the same command without `--dry-run`. Never put tokens or one-time codes in repository files or command arguments.
-5. Run `npm run verify:npm` with the original archive still in `dist/`. It reads the public registry without credentials and checks metadata, the intended tag, integrity and downloaded bytes. If npm still serves `0.0.0-stage` or the verified tarball URL returns HTTP 404, the verifier waits 15 seconds between checks, up to 20 retries per condition. A download that times out after two minutes gets one retry. If verification fails, check the registry and rerun verification without republishing. A published name and version cannot be reused.
-6. Install by name in an empty Harness profile from the public registry. Check that the component is running, compare both version labels and recheck updates. On upgrades, reopen a saved recap. See [installation troubleshooting](SUPPORT.md) if Harness still loads an old local path.
+1. Describe user-visible changes under `## 未发布` at the top of [CHANGELOG.md](CHANGELOG.md). Run `npm run release:plan` to compare the files npm ships and the plugin metadata against the latest stable package. This command only reports the decision.
+2. Run `npm run release:prepare` before committing a plugin change to keep the checkout at the published version. It updates `package.json`, both lockfile version fields and the changelog heading. Review these changes and run the local checks above. A higher stable version set deliberately takes precedence. Keep prereleases off `main`.
+3. If a runtime change reaches `main` without a version bump, CI prepares the next patch from npm in the runner checkout. CI never pushes a commit back to the repository. Documentation, tests and development tools alone leave the version unchanged. Use [npm](https://www.npmjs.com/package/dsh-bili-recap) to check the installed release line.
+4. Windows and Ubuntu rebuild the committed client, run all checks and install the tarball in clean directories. Both archives must match the planned SHA-512 and each other. The publish job checks that the commit still heads `main` and the registry has not advanced. It publishes the tested file as a public stable release with provenance.
+5. A separate job checks the public tag, metadata and downloaded bytes, then installs by name and loads the plugin. In Harness, refresh **插件** and recheck **版本**. Confirm the component is running and reopen a saved recap. See [安装与更新排查](SUPPORT.md) for migration problems.
 
-Normal pushes run CI only. npm and GitHub Releases have separate publication steps.
+#### If publishing stops
+
+- In [Actions](https://github.com/Ann5t/dsh-bili-recap/actions/workflows/ci.yml), inspect the failed job. For a network failure, rerun failed jobs on the same push. If the version already exists, the workflow verifies the existing bytes. A new head supersedes an older queued upload.
+- A different digest, unexpected owner repository or changed `latest` needs investigation. Compare the package and workflow artifacts before proceeding. Never overwrite a version or force a tag backward. After a registry change, rerun the full workflow on the current `main` push.
+- To verify a downloaded artifact locally, check out the corresponding commit, run `npm ci --ignore-scripts`, copy the tested archive into `dist/`, then run `npm run verify:npm`. If CI assigned the patch, first run `npm run release:plan -- --stage <version>` in a disposable checkout to reproduce the release files. A pending registry entry or tarball HTTP 404 is retried up to 20 times at 15-second intervals. A download timeout gets one retry.
+- For an authentication error, check the [npm trusted publisher](https://docs.npmjs.com/trusted-publishers/) for `dsh-bili-recap`. It must match `Ann5t/dsh-bili-recap`, workflow file `ci.yml` and environment `npm-production`, with permission for direct publishing. Restrict this environment to the `main` branch. Only the publish job needs `id-token: write`. Keep personal tokens out of CI.
 
 ### Tarball smoke test
 
@@ -59,7 +63,7 @@ Check the public-video path with no Bilibili cookie, then try an invalid FFmpeg 
 - `src/`: Host logic (Bilibili client & polite queue, recap engine, `MediaPool`, ASR/WAV handling, local change scanning & Windows-only WinRT OCR hints, numeric measurement hints, audience sampling, library/validation/composition, reader/Markdown/HTML export, billing/timing/session guards, FFmpeg runtime, settings/work storage).
 - `ui/`: Browser client sources (`ui/client.js`, `ui/reader.tsx`, `ui/recap-turn.js`) and `ui/build.mjs`.
 - `locale/`: Plugin display metadata (`zh.json`, `en.json`).
-- `scripts/`: `check-pack.mjs` (tarball file whitelist; blocks experimental files such as `src/risk.js` and `src/verification.js`) and `check-install.mjs` (clean consumer smoke test).
+- `scripts/`: `check-pack.mjs` (tarball file whitelist; blocks experimental files such as `src/risk.js` and `src/verification.js`), `check-install.mjs` (clean consumer smoke test), `plan-npm.mjs` (release decision and version preparation) and `verify-npm.mjs` (public package verification).
 - `test/`: Node built-in test runner suites (`test/**/*.test.mjs`).
 - `docs/adr/`: Historical architecture decision records. Older ADRs are kept as historical context rather than rewritten; verify against current source code and the running DSH version when they diverge.
 

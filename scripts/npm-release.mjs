@@ -46,7 +46,7 @@ export function checkPublished(pkg, listing, localBytes) {
   const found = listing.versions?.[pkg.version]
   assert.ok(found, `Missing npm version ${pkg.version}`)
   assert.ok(!found.deprecated, 'npm marks this release deprecated')
-  for (const key of ['name', 'version', 'engines', 'dsh', 'dependencies']) {
+  for (const key of ['name', 'version', 'description', 'repository', 'engines', 'dsh', 'dependencies']) {
     assert.deepEqual(found[key], pkg[key], `Published ${key} differs from package.json`)
   }
   assert.equal(found.dist?.tarball, tarball)
@@ -93,10 +93,22 @@ export async function verifyPublished(pkg, localBytes, request = fetch, waitForR
       await retry('tarball HTTP 404', missing++)
     }
   }
-  // First publication can reserve the name before the real version is visible.
+  // npm can serve the previous stable index while a new release propagates.
+  // Never retry a tag conflict with an existing version or a newer stable release.
+  function pending(index) {
+    if (index.name !== pkg.name || !index.versions || index.versions[pkg.version]) return false
+    const latest = index['dist-tags']?.latest
+    if (latest === '0.0.0-stage') return true
+    return (
+      releaseInfo(pkg).tag === 'latest' &&
+      semver.valid(latest) &&
+      semver.lt(latest, pkg.version) &&
+      latest === semver.maxSatisfying(Object.keys(index.versions), '*')
+    )
+  }
   let listing = await metadata()
-  for (let i = 0; listing['dist-tags']?.latest === '0.0.0-stage' && !listing.versions?.[pkg.version]; i++) {
-    await retry('0.0.0-stage', i)
+  for (let i = 0; pending(listing); i++) {
+    await retry(listing['dist-tags'].latest, i)
     listing = await metadata()
   }
   const url = checkPublished(pkg, listing, localBytes)
