@@ -79,8 +79,12 @@ test('documentation links lead to existing project files and headings', () => {
     }
     marked.walkTokens(marked.lexer(read(file)), (token) => {
       if (token.type === 'link' || token.type === 'image') check(token.href)
-      if (token.type === 'html')
-        for (const match of token.raw.matchAll(/(?:src|href)="([^"]+)"/g)) check(match[1])
+      if (token.type !== 'html') return
+      for (const [, attr, value] of token.raw.matchAll(/\s(src|href|srcset)="([^"]+)"/g)) {
+        if (attr === 'srcset') {
+          for (const image of value.split(',')) check(image.trim().split(/\s+/)[0])
+        } else check(value)
+      }
     })
   }
 })

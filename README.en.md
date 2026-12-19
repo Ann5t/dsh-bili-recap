@@ -1,61 +1,73 @@
-# Bili Recap
+<h1 align="center"><img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/icon.svg" width="36" align="top" alt=""> Bili Recap</h1>
 
-Send a Bilibili link to **DeepSeek Harness** for a Chinese recap with screenshots and links back to the exact moments in the video.
+<div align="center">
 
-[Install](#install) · [Example](#example) · [Upgrade](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) · [Guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [Changelog](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [中文](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.md)
+**A DeepSeek Harness plugin**\
+Turn Bilibili videos into searchable Chinese notes with screenshots and timestamps.
 
-> **[00:10](https://www.bilibili.com/video/BV1JHJD6fEU8?t=10) · From a paper to chapter cards**
->
-> Drag the slider to condense the paper into chapter cards. Expand a passage to compare it with the original.
->
-> From Chatchan’s [TextFold demo](https://www.bilibili.com/video/BV1JHJD6fEU8) · [Full screenshot](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/preview-summary.png)
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-bili-recap"><img src="https://img.shields.io/npm/v/dsh-bili-recap?color=d5537a" alt="npm version"></a>
+  <a href="https://github.com/Ann5t/dsh-bili-recap/actions/workflows/ci.yml"><img src="https://github.com/Ann5t/dsh-bili-recap/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and tests"></a>
+</p>
 
-<a href="https://www.bilibili.com/video/BV1JHJD6fEU8?t=10"><img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/preview-frame.png" width="530" alt="The TextFold demo at 00:10 shows five reading depths. Select the image to jump to this moment in the video."></a>
+**[Install](#install)** · [Guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [Updates](#updates-and-troubleshooting) · [中文](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.md)
+
+</div>
+
+<a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
+<picture>
+  <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
+  <source media="(max-width: 767px)" srcset="./.github/images/chapter-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/reader-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./.github/images/reader-light.png">
+  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="The Zotero chapter at 04:14 with two screenshots. Open the full Harness view.">
+</picture>
+</a>
+
+**“Where’s the Zotero import step?”**
+
+Search **Bilibili videos** for **文献库**. In this [saved recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png), selecting the result opens the [Zotero chapter at 04:14](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254). [Watch from 04:27](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267) to see the import dialog in Chatchan’s TextFold demo.
 
 ## Install
 
-**Sending just a link starts a full analysis.** DeepSeek processes captions or transcripts, screenshots, metadata and sampled comments. Without usable captions, audio may go to DeepSeek ASR. Your account is billed for usage. **Only estimates above ¥1 prompt for approval.** Actual charges may be higher. [Billing and data handling (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#费用确认与用量)
+Sign in to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) with a DeepSeek account that can use Flash. You need Harness `^0.3.0-rc.2` and Node.js 24 or later. The desktop app includes Node.js. On Windows x64 the plugin downloads FFmpeg if needed. On other platforms, [install FFmpeg](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#ffmpeg) first.
 
-1. Sign in to DeepSeek in Harness and check that Flash is available. You need Harness `^0.3.0-rc.2` and Node.js 24 or later. The plugin downloads FFmpeg if needed on Windows x64. On other platforms, install FFmpeg on your `PATH` first.
-2. Open **Plugins → Add plugin** and enter the [npm package name](https://www.npmjs.com/package/dsh-bili-recap) below. Check the source and version, then choose **Install → Enable now**.
+> **New analyses are billed to your DeepSeek account.** A link on its own requests a full recap. Only estimates above ¥1 prompt for approval. The actual charge may be higher. DeepSeek processes video metadata, subtitles or transcripts, screenshots, and samples of comments and on-screen chat. Without usable subtitles, audio may go to DeepSeek ASR. [Billing and data use (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#费用确认与用量)
+
+1. Open **Plugins → Add plugin**, enter the [npm package name](https://www.npmjs.com/package/dsh-bili-recap) below, check the source and select **Install**.
 
 ```text
 dsh-bili-recap
 ```
 
-**Updating from npm** · Refresh the **Plugins** page or recheck versions on the **Bili Recap** details page. When Harness offers a compatible stable release, review the version and confirm the update. [Troubleshoot updates and activation (Chinese)](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md)
-
-**Installed from a URL, a .tgz file or a local folder?** Follow the [one-time migration steps](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) before removing your old copy. Keep your local recaps.
-
-### Try a public video
-
-Start a new chat and send this link. No Bilibili account is needed. DeepSeek processes the video materials and bills your account. Only estimates above ¥1 prompt for approval.
+2. When you see **Installed**, check the version and select **Enable now**. Look for **Bilibili videos** in the sidebar.
+3. Start a new chat and send a regular Bilibili video link. You can try this public video without a Bilibili account.
 
 ```text
 https://www.bilibili.com/video/BV1JHJD6fEU8
 ```
 
-Look for a **recap card in the same chat**. Select a timestamp to revisit the video or **阅读图文** to open the illustrated reader. For a narrower request, send a question with the link, such as “Show only the export settings and give me the timestamp.”
+When the analysis finishes, a **recap card** appears in the same chat. Choose **阅读图文** to browse chapters and screenshots, or select a timestamp to open the video.
 
-## Return to a recap
+## Using Bili Recap
 
-- **Ask a follow-up.** In the embedded reader, quote a section (**引用本节**), a frame (**引用画面**) or selected text (**引用选文**). Verify small labels, numbers and charts against the original video.
-- **Find an earlier video.** Open **Bilibili videos** in the sidebar and search by chapter, part title, creator or BV ID. Resending a link reuses a complete recap when the source version and requested coverage match.
-- **Share offline.** Send just `summary.html` for a self-contained illustrated copy. To edit the text, keep `summary.md` next to its `images/` directory. Markdown edits stay separate from the reader and HTML.
+- **Focus on one step.** Add a question to the link, such as “Just show me how to import a paper and give me the timestamp.”
+- **Find a moment again.** Search saved recaps by chapter, part title, creator or BV ID. Sending the same link [reuses a complete recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界) when the source version and requested scope match.
+- **Ask a follow-up.** In the Harness side panel, quote a chapter (**引用本节**), a frame (**引用画面**) or selected text (**引用选文**). Select **去追问** to continue writing in your draft. If prompted, copy and paste the reference into chat. You decide when to send it.
+- **Share offline.** Send `summary.html` on its own. It includes the screenshots. To edit the Markdown, keep `summary.md` next to `images/`. Your edits stay separate from the reader and HTML. [Files and privacy (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
 
-Only regular uploads you can access are supported, including multi-part videos and short links. Series, livestreams and interactive videos are out of scope. **仅据画面整理** means speech could not be verified. Check the connection and speech service before resending the link. A retry may incur charges.
+Bili Recap supports regular uploads you can access, including short links. For multi-part videos it processes one part per link, defaulting to P1. Series, livestreams and interactive videos are out of scope. Check important numbers and small print against the video. **仅据画面整理** indicates a visual-only recap with unverified speech. [Recover speech (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#为什么只拿到了视觉版) · [Limitations (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#支持范围与能力限制)
 
-## Example
+## Updates and troubleshooting
 
-Open **Bilibili videos** and search for “文献库”. In this TextFold recap, selecting the result takes you to **04:14**. Select **引用本节** to quote the section, then **去追问** to continue writing your question. You decide when to send it.
+- **npm installs.** Choose **Plugins → Refresh**. To recheck just this plugin, open **Bili Recap → Versions → Check again**. Review the proposed version before updating.
+- **Tarballs and local directories.** Update manually or [keep your recaps when switching to npm (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级).
 
-![The recap and quoted draft on the left, with the chapter at 04:14 and its screenshots on the right](https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png)
+[Changelog](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [Troubleshooting (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md) · [Older packages](https://github.com/Ann5t/dsh-bili-recap/releases)
 
-[GitHub tarballs](https://github.com/Ann5t/dsh-bili-recap/releases) are available for manual installation and rollback. Harness skips npm version checks for tarballs.
+## Contributing
 
-## Run from source
-
-Run these commands in the repository root.
+Run these commands in the repository root. After building, enter the absolute path to the checkout in **Plugins → Add plugin**. Use one installation method at a time.
 
 ```sh
 npm ci --ignore-scripts
@@ -63,10 +75,8 @@ npm run build
 npm run check
 ```
 
-Enter the absolute repository path in **Plugins → Add plugin**, or run `npm pack --ignore-scripts` and install the `.tgz` file named in its output. Use one installation method at a time. Restart Harness after upgrading and check the version in the plugin settings.
-
-[Contributing](https://github.com/Ann5t/dsh-bili-recap/blob/main/CONTRIBUTING.md) · [Glossary](https://github.com/Ann5t/dsh-bili-recap/blob/main/GLOSSARY.md) · [Design decisions](https://github.com/Ann5t/dsh-bili-recap/tree/main/docs/adr) · [Issues](https://github.com/Ann5t/dsh-bili-recap/issues)
+[Contributing guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/CONTRIBUTING.md) · [Install from source (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从源码安装) · [Design decisions](https://github.com/Ann5t/dsh-bili-recap/tree/main/docs/adr) · [Glossary](https://github.com/Ann5t/dsh-bili-recap/blob/main/GLOSSARY.md) · [Report an issue](https://github.com/Ann5t/dsh-bili-recap/issues)
 
 ---
 
-Independent community project, unaffiliated with Bilibili or DeepSeek. Released under the [MIT License](https://github.com/Ann5t/dsh-bili-recap/blob/main/LICENSE). Built with [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect), [marked](https://github.com/markedjs/marked), and [fflate](https://github.com/101arrowz/fflate).
+Independent community project, unaffiliated with Bilibili or DeepSeek. Released under the [MIT License](https://github.com/Ann5t/dsh-bili-recap/blob/main/LICENSE). Thanks to [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect), [marked](https://github.com/markedjs/marked) and [fflate](https://github.com/101arrowz/fflate).

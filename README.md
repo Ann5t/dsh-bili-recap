@@ -1,61 +1,73 @@
-# B 站视频回顾
+<h1 align="center"><img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/icon.svg" width="36" align="top" alt=""> Bili Recap</h1>
 
-在 **DeepSeek Harness** 里发一条 B 站普通投稿链接，先读简述，再点时间回看原片或展开图文。
+<div align="center">
 
-[安装](#安装) · [图文示例](#图文示例) · [升级](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) · [使用指南](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [更新记录](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [English](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.en.md)
+**DeepSeek Harness 的 B 站插件**\
+把视频变成可搜索、可引用的图文笔记。
 
-> **[00:10](https://www.bilibili.com/video/BV1JHJD6fEU8?t=10) · 一篇论文怎么折成几张卡片？**
->
-> 拖动滑杆，论文从全文逐步缩成章节卡片。点开感兴趣的一段，就能对照原文细读。
->
-> Chatchan 的 [TextFold 演示](https://www.bilibili.com/video/BV1JHJD6fEU8) · [回顾全图](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/preview-summary.png)
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-bili-recap"><img src="https://img.shields.io/npm/v/dsh-bili-recap?color=d5537a" alt="npm 版本"></a>
+  <a href="https://github.com/Ann5t/dsh-bili-recap/actions/workflows/ci.yml"><img src="https://github.com/Ann5t/dsh-bili-recap/actions/workflows/ci.yml/badge.svg?branch=main" alt="构建与测试"></a>
+</p>
 
-<a href="https://www.bilibili.com/video/BV1JHJD6fEU8?t=10"><img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/preview-frame.png" width="530" alt="TextFold 演示第 10 秒的画面，展示同一篇文章的五种阅读深度。点击回看原片。"></a>
+**[安装](#安装)** · [使用指南](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [更新](#更新与排查) · [English](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.en.md)
+
+</div>
+
+<a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
+<picture>
+  <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
+  <source media="(max-width: 767px)" srcset="./.github/images/chapter-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/reader-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./.github/images/reader-light.png">
+  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="Bili Recap 示例，04:14 的 Zotero 章节含两张可引用的截图。点击查看 Harness 完整界面。">
+</picture>
+</a>
+
+**「导入文献那一步在哪？」**
+
+打开侧栏的 **B站视频**，搜「文献库」。在 Chatchan 的 [TextFold 演示回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png)里，点搜索结果就能跳到 [04:14 的 Zotero 章节](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254)。[从 04:27 看原片](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267)，可以直接看到导入窗口。
 
 ## 安装
 
-**先了解费用。** 只发链接默认分析整条视频。DeepSeek 会处理字幕或转写、截图、视频信息及抽样评论和弹幕。无可用字幕时，音频可能会发给 DeepSeek ASR。费用计入你的账号，**预计新增费用超过 ¥1 才会先询问**，实际扣费可能更高。[费用与数据去向](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#费用确认与用量)
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中登录 DeepSeek，确认能使用 Flash。需要 Harness `^0.3.0-rc.2` 和 Node.js 24 或更高版本（桌面版自带）。Windows x64 会按需下载 FFmpeg，其他平台请[先安装 FFmpeg](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#ffmpeg)。
 
-1. 在 DeepSeek Harness 中登录 DeepSeek，确认可以使用 Flash。需要 Harness `^0.3.0-rc.2` 和 Node.js 24 或更高版本。Windows x64 缺少 FFmpeg 时插件会自动下载，其他平台请[先安装 FFmpeg](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#ffmpeg)。
-2. 打开 **插件 → 添加插件**，输入下面的 [npm 包名](https://www.npmjs.com/package/dsh-bili-recap)。核对来源和版本，点 **安装 → 立即启用**。
+> **新分析会产生 DeepSeek 费用。** 只发链接时默认分析整条视频。预计新增费用超过 ¥1 才会先询问，实际扣费可能更高。DeepSeek 会处理视频信息、字幕或转写、截图及抽样评论和弹幕。没有可用字幕时，音频可能发给 DeepSeek ASR。[费用与数据去向](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#费用确认与用量)
+
+1. 打开 **插件 → 添加插件**，输入下面的 [npm 包名](https://www.npmjs.com/package/dsh-bili-recap)，核对安装源后点 **安装**。
 
 ```text
 dsh-bili-recap
 ```
 
-**后续更新**　打开 **插件**，点右上角 **刷新**。有兼容的新正式版时，点 **B站视频回顾 → 更新到…**，核对版本并确认。也可以在详情页的 **版本** 区点 **重新检查**。[看不到更新或启用失败](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md)
-
-**以前用过压缩包？** GitHub 下载链接、本地 `.tgz` 和源码目录都不会自动切换到 npm。请先看[只需做一次的迁移步骤](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级)，保留本地回顾。
-
-### 发第一条链接
-
-新建会话，发送下面这条公开视频链接。无需登录 B 站。发送后 DeepSeek 会处理视频材料并按账号计费，预计新增费用超过 ¥1 才会先询问。
+2. 看到 **已安装** 后，核对版本并点 **立即启用**。确认侧栏出现 **B站视频**。
+3. 新建会话，发送一条 B 站普通投稿链接。下面的示例无需登录 B 站。
 
 ```text
 https://www.bilibili.com/video/BV1JHJD6fEU8
 ```
 
-分析完成后，原会话里会出现**回顾卡片**。点时间看原片，点 **阅读图文** 看章节和截图。若只关心一步，把问题和链接一起发，例如「只看导出设置，给我原片时间」。
+分析完成后，你会在原会话看到**回顾卡片**。点 **阅读图文** 看章节和截图，点时间回看原片。
 
-## 看完以后
+## 怎么用
 
-- **继续追问**　在内嵌阅读器点 **引用本节**、**引用画面**，或划词后点 **引用选文**。关键数字、小字和图表请对照原片核实。
-- **找回旧视频**　打开左侧 **B站视频**，搜章节标题、分 P 名称、UP 主或 BV 号。命中同一片源的完整记录时，重发链接会复用回顾。[历史与复用条件](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)
-- **离线分享**　只发 `summary.html` 就能离线看图文。要改文字，保留 `summary.md` 和同目录的 `images/`。修改 Markdown 不会同步到阅读器。[文件与隐私](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
+- **只找一个步骤**　把问题和链接一起发，例如「只讲怎么导入文献，给我原片时间」。
+- **引用后追问**　在 Harness 右侧阅读器点 **引用本节**、**引用画面** 或 **引用选文**。加入草稿后点 **去追问** 继续写。若提示复制，请手动粘贴到会话。消息由你发送。
+- **找回旧视频**　在侧栏按章节标题、分 P 名称、UP 主或 BV 号搜索。重发链接时，片源和请求范围匹配且资料完整，就能[复用已有回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)。
+- **离线分享**　单独发送 `summary.html`，对方断网也能看图文。要编辑 `summary.md`，请保留同级的 `images/`。手动修改不会同步到阅读器或 HTML。[文件与隐私](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
 
-仅支持有权观看的普通投稿，包括分 P 和短链。番剧、直播、互动视频等[不在支持范围内](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#支持范围与能力限制)。若看到 **仅据画面整理**，口述内容未经核验。[如何补回语音](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#为什么只拿到了视觉版)
+支持短链和分 P 链接。多 P 视频每次只分析指定的一集，默认 P1。仅处理你有权观看的普通投稿，番剧、直播和互动视频等[暂不支持](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#支持范围与能力限制)。重要数字请对照原片。若提示 **仅据画面整理**，口述内容未经核验。[如何补回语音](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#为什么只拿到了视觉版)
 
-## 图文示例
+## 更新与排查
 
-打开左侧 **B站视频**，搜「文献库」。在这份 TextFold 回顾中，点结果会直接跳到 **04:14**。点 **引用本节**，再点 **去追问**，就能接着写问题。插件只添加引用，消息由你发送。
+- **按包名安装**　点 **插件 → 刷新**，或到 **B站视频回顾 → 版本** 点 **重新检查**。有兼容的新正式版时，核对版本后确认更新。
+- **用压缩包或源码安装**　这两种方式需要手动更新。想在 Harness 内升级，请先[保留回顾并迁移到 npm](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级)。
 
-![Harness 左侧显示视频简述和已加入草稿的引用，右侧显示 04:14 的讲解与截图](https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png)
+[更新记录](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [安装与更新排查](https://github.com/Ann5t/dsh-bili-recap/blob/main/SUPPORT.md) · [历史安装包](https://github.com/Ann5t/dsh-bili-recap/releases)
 
-[GitHub 历史安装包](https://github.com/Ann5t/dsh-bili-recap/releases)可用于手动安装与回退。通过压缩包安装的版本需要手动更换，无法在 DSH 内检查 npm 更新。
+## 参与开发
 
-## 从源码运行
-
-在仓库根目录执行以下命令。
+在仓库根目录运行以下命令。构建完成后，在 **插件 → 添加插件** 填入仓库的绝对路径。请勿同时加载多份插件。
 
 ```sh
 npm ci --ignore-scripts
@@ -63,10 +75,8 @@ npm run build
 npm run check
 ```
 
-将仓库的绝对路径填入 **插件 → 添加插件**，或运行 `npm pack --ignore-scripts` 后用命令输出的 `.tgz` 文件安装。只保留一种安装方式。[源码安装说明](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从源码安装)
-
-[贡献指南](https://github.com/Ann5t/dsh-bili-recap/blob/main/CONTRIBUTING.md) · [术语表](https://github.com/Ann5t/dsh-bili-recap/blob/main/GLOSSARY.md) · [设计记录](https://github.com/Ann5t/dsh-bili-recap/tree/main/docs/adr) · [反馈问题](https://github.com/Ann5t/dsh-bili-recap/issues)
+[贡献指南](https://github.com/Ann5t/dsh-bili-recap/blob/main/CONTRIBUTING.md) · [源码安装](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从源码安装) · [设计记录](https://github.com/Ann5t/dsh-bili-recap/tree/main/docs/adr) · [术语表](https://github.com/Ann5t/dsh-bili-recap/blob/main/GLOSSARY.md) · [反馈问题](https://github.com/Ann5t/dsh-bili-recap/issues)
 
 ---
 
-独立社区项目，与哔哩哔哩及 DeepSeek 官方无关联。采用 [MIT 许可](https://github.com/Ann5t/dsh-bili-recap/blob/main/LICENSE)。感谢 [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)、[marked](https://github.com/markedjs/marked) 与 [fflate](https://github.com/101arrowz/fflate)。
+独立社区项目，与哔哩哔哩及 DeepSeek 官方无关联。采用 [MIT 许可](https://github.com/Ann5t/dsh-bili-recap/blob/main/LICENSE)。感谢 [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)、[marked](https://github.com/markedjs/marked) 和 [fflate](https://github.com/101arrowz/fflate)。
