@@ -2,7 +2,7 @@
 
 Send a Bilibili link to **DeepSeek Harness** for a Chinese recap with screenshots and links back to the exact moments in the video.
 
-[Install](#install) · [Upgrade](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) · [Guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [Changelog](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [中文](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.md)
+[Install](#install) · [Preview](#preview) · [Upgrade](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) · [Guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md) · [Changelog](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md) · [中文](https://github.com/Ann5t/dsh-bili-recap/blob/main/README.md)
 
 > **[00:10](https://www.bilibili.com/video/BV1JHJD6fEU8?t=10) · From a paper to chapter cards**
 >
@@ -25,25 +25,37 @@ https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.4.0/dsh-bili-recap-
 
 ### Try a public video
 
-Start a new chat and send this link. You can try it without a Bilibili account or cookie.
+Start a new chat and send this link. No Bilibili account is needed. DeepSeek processes the video materials and bills your account. Only estimates above ¥1 prompt for approval.
 
 ```text
 https://www.bilibili.com/video/BV1JHJD6fEU8
 ```
 
-The first analysis can take a while. Look for a **recap card in the same chat**. Select a timestamp to revisit the video or **查看完整图文 ↗** to open the illustrated reader. For a narrower request, send a question with the link, such as “Show only the export settings and give me the timestamp.”
+Look for a **recap card in the same chat**. Select a timestamp to revisit the video or **查看完整图文 ↗** to open the illustrated reader. The preview calls this **阅读图文**. For a narrower request, send a question with the link, such as “Show only the export settings and give me the timestamp.”
 
 ## Return to a recap
 
 - **Ask a follow-up.** In the embedded reader, quote a section (**引用本节**), a frame (**引用画面**) or selected text (**引用选文**). Verify small labels, numbers and charts against the original video.
-- **Find an earlier video.** Open **Bilibili videos** in the sidebar and search by title, creator or BV ID. The development build also supports part titles. Resending a link reuses a complete recap when the source version and requested coverage match.
+- **Find an earlier video.** Open **Bilibili videos** in the sidebar and search by title, creator or BV ID. The preview also supports part titles. Resending a link reuses a complete recap when the source version and requested coverage match.
 - **Share offline.** Send just `summary.html` for a self-contained illustrated copy. To edit the text, keep `summary.md` next to its `images/` directory. Markdown edits stay separate from the reader and HTML.
 
 Only regular uploads you can access are supported, including multi-part videos and short links. Series, livestreams and interactive videos are out of scope. **仅据画面整理** means speech could not be verified. Check the connection and speech service before resending the link. A retry may incur charges.
 
+## Preview
+
+Open **Bilibili videos** and search for “文献库”. In this TextFold recap, selecting the result takes you to **04:14**. Select **引用本节** to quote the section, then **去追问** to continue writing your question. You decide when to send it.
+
+![The recap and quoted draft on the left, with the chapter at 04:14 and its screenshots on the right](docs/reader-preview.png)
+
+To try this interface, paste the preview URL below into **Plugins → Add plugin**. If you already have the plugin, follow the [upgrade guide](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#从旧版本升级) first. The same [billing rules](#install) apply.
+
+```text
+https://github.com/Ann5t/dsh-bili-recap/releases/download/v0.4.1-preview.1/dsh-bili-recap-0.4.1-preview.1.tgz
+```
+
 ## Run from source
 
-The [stable package](https://github.com/Ann5t/dsh-bili-recap/releases/tag/v0.4.0) is v0.4.0. Restoring reading positions, repairing missing exports and the revised setup screen are [unreleased changes](https://github.com/Ann5t/dsh-bili-recap/blob/main/CHANGELOG.md#未发布). In the repository root, run these commands.
+Run these commands in the repository root.
 
 ```sh
 npm ci --ignore-scripts

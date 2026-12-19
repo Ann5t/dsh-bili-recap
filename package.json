@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili-recap",
-  "version": "0.4.1-dev.2",
+  "version": "0.4.1-preview.1",
   "description": "DeepSeek Harness plugin that turns a Bilibili video link into a timestamped, image-rich recap.",
   "license": "MIT",
   "author": "Ann5t",
@@ -39,9 +39,9 @@
     "test": "node --test \"test/**/*.test.mjs\"",
     "check": "npm run lint && npm run format:check && node --check client.js && npm test && npm run check:pack",
     "build": "node ui/build.mjs",
-    "lint": "eslint src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js",
-    "format": "prettier --write src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js ui/reader.tsx ui/client.js",
-    "format:check": "prettier --check src test scripts index.js ui/build.mjs ui/recap-turn.js eslint.config.js ui/reader.tsx ui/client.js",
+    "lint": "eslint src test scripts index.js ui/build.mjs ui/recap-turn.js ui/reading.js eslint.config.js",
+    "format": "prettier --write src test scripts index.js ui eslint.config.js",
+    "format:check": "prettier --check src test scripts index.js ui eslint.config.js",
     "check:pack": "node scripts/check-pack.mjs"
   },
   "repository": {

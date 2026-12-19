@@ -1,5 +1,5 @@
 import { checkAnalysis, checkEvidence } from './validation.js'
-import { mkdir, readdir, readFile, copyFile, stat, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, copyFile, stat, lstat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   atomicWriteFile,
@@ -17,7 +17,7 @@ import {
   recapTitle,
 } from './summary-export.js'
 import { compose, mergeAnalysis } from './compose.js'
-import { reader } from './reader.js'
+import { hasTimeline, reader } from './reader.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
 export const checkpoint = (p) => readJson(file(p, 'checkpoint'), { read: [] })
@@ -35,6 +35,29 @@ const exists = (path) =>
   )
 const entries = (dir) => readdir(dir).catch(() => [])
 const validImage = (path) => /^images\/frame-[\w-]+\.jpg$/.test(path)
+
+// Only load a referenced, local frame. Never contact a cover CDN while browsing
+// history or return the full set of embedded images just to show a thumbnail.
+export async function previewFrame(p, book) {
+  if (!Array.isArray(book?.images) || !book.images.length) return
+  if (!(await lstat(p.images).catch(() => null))?.isDirectory()) return
+  const focus = book.analysis?.focusAt
+  const byFocus = Array.isArray(book.chapters)
+    ? book.chapters.filter((c) => typeof c?.figure === 'string')
+    : []
+  if (Number.isFinite(focus)) byFocus.sort((a, b) => Math.abs(a.at - focus) - Math.abs(b.at - focus))
+  const frames = new Set(book.images.filter(validImage))
+  const first = byFocus.map((c) => c.figure?.match(/\]\((images\/frame-[\w-]+\.jpg)\)/)?.[1])
+  for (const file of new Set([...first.filter((f) => frames.has(f)), ...frames])) {
+    const path = join(p.dir, file)
+    const info = await lstat(path).catch(() => null)
+    if (!info?.isFile() || info.size < 3 || info.size > 384 * 1024) continue
+    const bytes = await readFile(path).catch(() => null)
+    if (bytes?.[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+      return 'data:image/jpeg;base64,' + bytes.toString('base64')
+  }
+}
+
 export async function migrate(store, video) {
   const old = baseId(video),
     id = workIdFor(video)
@@ -65,7 +88,7 @@ export async function migrate(store, video) {
   }
 }
 
-export async function history(store, { sizes = true } = {}) {
+export async function history(store, { sizes = true, forReader = false } = {}) {
   const items = []
   for (const base of await entries(store.root)) {
     if (!/^BV[a-zA-Z0-9]+-p\d+$/.test(base)) continue
@@ -86,7 +109,12 @@ export async function history(store, { sizes = true } = {}) {
         createdAt,
         fetchedAt,
         topic: book?.levels?.L1?.slice(0, 160),
-        headings: book?.chapters?.map((c) => c.title).join(' '),
+        headings: Array.isArray(book?.chapters) ? book.chapters.map((c) => c?.title).join(' ') : undefined,
+        ...(forReader && {
+          duration: meta.duration,
+          hasPreview: !!book?.images?.length,
+          chapters: hasTimeline(book) ? book.chapters.map(({ at, title }) => ({ at, title })) : [],
+        }),
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
         readable:

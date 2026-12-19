@@ -10,16 +10,25 @@ const repo = manifest.homepage.split('#')[0]
 const readmes = ['README.md', 'README.en.md']
 const pages = [...readmes, 'docs/guide.md']
 
-test('stable installation examples match the latest release, not the checkout version', () => {
-  const version = read('CHANGELOG.md').match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1]
-  assert.ok(version)
-  const url = `${repo}/releases/download/v${version}/${manifest.name}-${version}.tgz`
+test('installation examples keep the stable release first and identify the preview separately', () => {
+  const log = read('CHANGELOG.md')
+  const stable = log.match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1]
+  const preview = log.match(/^## \[(\d+\.\d+\.\d+-preview\.\d+)\]/m)?.[1]
+  assert.ok(stable)
+  assert.ok(preview)
+  const urls = [stable, preview].map((v) => `${repo}/releases/download/v${v}/${manifest.name}-${v}.tgz`)
   for (const file of pages) {
     const source = read(file)
-    assert.ok(source.includes(url), file)
+    const downloads = marked.lexer(source).filter((t) => t.type === 'code' && t.text.endsWith('.tgz'))
+    assert.deepEqual(
+      downloads.map((t) => t.text),
+      urls,
+      file,
+    )
     assert.ok(source.includes(manifest.engines.dsh), file)
-    // A local pack can have a different version. Only the release URL may pin a filename.
-    assert.doesNotMatch(source.replaceAll(url, ''), /dsh-bili-recap-[\w.-]+\.tgz/, file)
+    // A local pack can have a different version. Only release URLs may pin filenames.
+    const rest = urls.reduce((s, url) => s.replaceAll(url, ''), source)
+    assert.doesNotMatch(rest, /dsh-bili-recap-[\w.-]+\.tgz/, file)
   }
 })
 

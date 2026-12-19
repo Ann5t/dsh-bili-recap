@@ -830,7 +830,20 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
+        ctx.effect(() => {
+          const style = document.createElement('style')
+          style.textContent = recapCss
+          document.head.appendChild(style)
+          return () => style.remove()
+        })
         const t = ctx.locale.bind(NS)
+        ctx.inject(['theme'], (c) => {
+          updateReaderTheme(c.theme?.getTheme?.())
+          c.on('theme/change', updateReaderTheme)
+          c.on('dispose', () => {
+            hostScheme = undefined
+          })
+        })
         ctx.inject(['sidebarRightTabs', 'sidebarRight', 'layout'], (c) => {
           const id = 'dsh-bili-recap/article'
           c.effect(() =>
@@ -895,7 +908,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'bili-recap-page', style: { height: '100%', overflow: 'auto' } },
                 h('style', null, CSS),
-                h('div', { className: 'bili-recap-inner' }, h(History, props)),
+                h(History, props),
               ),
           ),
         )

@@ -25,6 +25,43 @@
     return text.includes("/" + base + "/versions/" + version + "/summary.html") ? raw[1] + " " + raw[2] + (raw[3] ? " cached" : "") : "";
   }
 
+  // ui/recap.css
+  var recap_default = ".br-ui {\n  --ink: var(--dsw-alias-label-primary, #18202d);\n  --muted: color-mix(in srgb, var(--dsw-alias-label-secondary, #707783) 88%, var(--ink));\n  --sheet: var(--dsw-alias-bg-base, #fff);\n  --line: var(--dsw-alias-border-l2, #e2e6ec);\n  --soft: color-mix(in srgb, var(--ink) 5%, var(--sheet));\n  --blue: color-mix(in srgb, #4077fc 72%, var(--ink));\n  --wash: color-mix(in srgb, var(--blue) 10%, var(--sheet));\n  color: var(--ink);\n  box-sizing: border-box;\n  font: inherit;\n  line-height: 1.6;\n  text-align: left;\n  overflow-wrap: anywhere;\n  container-type: inline-size;\n  min-width: 0;\n  width: 100%;\n}\n.br-ui *,\n.br-ui *::before,\n.br-ui *::after {\n  box-sizing: border-box;\n}\n.br-ui ::selection {\n  color: var(--ink);\n  background: color-mix(in srgb, var(--blue) 20%, var(--sheet));\n}\n.br-ui button,\n.br-ui a.br-link {\n  color: inherit;\n  font: inherit;\n  min-width: 0;\n  cursor: pointer;\n  padding: 0;\n  border: 0;\n  background: none;\n  margin: 0;\n  text-decoration: none;\n  text-align: inherit;\n}\n.br-ui button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.br-ui :is(button, a, textarea, summary):focus-visible {\n  outline: 2px solid var(--blue);\n  outline-offset: 2px;\n}\n.br-ui svg {\n  display: block;\n  flex-shrink: 0;\n}\n.br-ui :is(.br-link, .br-main, .br-square),\n.br-ui a.br-link {\n  display: inline-flex;\n  justify-content: center;\n  align-items: center;\n  gap: 6px;\n  font-size: 13px;\n  line-height: 1.45;\n  font-weight: 500;\n  border-radius: 8px;\n  min-height: 34px;\n  padding: 6px 10px;\n}\n.br-ui .br-square {\n  width: 34px;\n  flex-shrink: 0;\n  color: var(--muted);\n  padding: 0;\n}\n.br-ui :is(.br-square, .br-link):hover,\n.br-ui a.br-link:hover {\n  background: var(--soft);\n  color: var(--ink);\n}\n.br-ui .br-main {\n  color: var(--sheet);\n  background: var(--ink);\n  padding-inline: 14px;\n  font-weight: 600;\n}\n.br-ui .br-main:hover {\n  background: color-mix(in srgb, var(--ink) 84%, var(--sheet));\n}\n.br-ui .br-main:active {\n  transform: translateY(1px);\n}\n.br-ui .br-message,\n.br-ui.br-message {\n  font-size: 14px;\n  color: var(--muted);\n  padding: 14px;\n}\n.br-ui .br-meta,\n.br-ui .br-charge {\n  font-size: 12.5px;\n  line-height: 1.6;\n  color: var(--muted);\n  font-weight: 400;\n}\n.br-ui .br-still {\n  display: block;\n  position: relative;\n  flex: none;\n  align-self: start;\n  width: var(--still-width, 146px);\n  aspect-ratio: 16/9;\n  margin: 0;\n  border-radius: 9px;\n  overflow: hidden;\n  background: var(--soft);\n  color: var(--muted);\n}\n.br-ui .br-still > img {\n  display: block;\n  box-shadow: inset 0 0 0 1px var(--line);\n  margin: 0;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  border: 0;\n  border-radius: 0;\n}\n.br-no-still > svg {\n  position: absolute;\n  inset: 0;\n  margin: auto;\n  opacity: 0.6;\n}\n.br-ui .br-still > span {\n  position: absolute;\n  bottom: 5px;\n  right: 5px;\n  padding: 1px 5px;\n  font-size: 11px;\n  line-height: 17px;\n  font-weight: 550;\n  border-radius: 4px;\n  background: rgb(12 15 22 / 78%);\n  color: #fff;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-copyline {\n  display: flex;\n  flex-direction: column;\n  align-items: start;\n  gap: 5px;\n  flex: 1;\n  min-width: 0;\n}\n.br-ui .br-copyline > strong {\n  display: block;\n  font-weight: 600;\n  font-size: 16px;\n  color: var(--ink);\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n  max-width: 100%;\n}\n.br-ui .br-head,\n.br-ui .br-entry {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: 16px;\n  line-height: 1.5;\n  text-align: left;\n}\n.br-ui button:is(.br-head, .br-entry):hover strong {\n  color: var(--blue);\n}\n.br-ui .br-recap {\n  border: 1px solid var(--line);\n  padding: 18px;\n  border-radius: 14px;\n  background: var(--sheet);\n  margin: 8px 0 10px;\n}\n.br-ui .br-head {\n  border-radius: 7px;\n}\n.br-ui .br-head strong {\n  font-size: 17px;\n  text-wrap: balance;\n}\n.br-ui p.br-brief {\n  font-size: 14.5px;\n  line-height: 1.85;\n  white-space: pre-line;\n  margin: 14px 0 16px;\n  color: var(--ink);\n}\n.br-ui .br-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n.br-ui .br-charge {\n  margin: 0 0 0 auto;\n  max-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-charge summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.br-ui .br-charge[open] {\n  flex-basis: 100%;\n  padding-top: 5px;\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-charge[open] > div {\n  padding: 4px 0;\n}\n.br-ui.br-library {\n  max-width: 860px;\n  margin: 0 auto;\n  position: relative;\n  padding-top: 6px;\n  --still-width: 158px;\n  /* The host animates the departing reader's width. Do not let native scroll\n     anchoring move the restored list while titles wrap during the transition. */\n  overflow-anchor: none;\n}\n.bili-recap-page:has(.br-library) {\n  scroll-padding-top: 68px;\n}\n.br-library-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 18px;\n}\n.br-library-head h1 {\n  font-size: 21px;\n  line-height: 1.45;\n  font-weight: 600;\n  margin: 0;\n}\n.br-library-head .br-square {\n  margin-left: auto;\n}\n.br-search-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  background: var(--sheet);\n  padding: 10px 0;\n  margin: -10px 0;\n}\n.br-search {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  border: 1px solid var(--line);\n  background: var(--sheet);\n  border-radius: 10px;\n  color: var(--muted);\n  padding: 0 4px 0 13px;\n}\n.br-search:focus-within {\n  border-color: var(--blue);\n  box-shadow: 0 0 0 2px var(--wash);\n}\n.br-search input {\n  padding: 0;\n  min-width: 0;\n  flex: 1;\n  background: none;\n  color: var(--ink);\n  caret-color: var(--blue);\n  font: inherit;\n  font-size: 14px;\n  border: 0;\n  height: 40px;\n  outline: none;\n}\n.br-search input::-webkit-search-cancel-button {\n  display: none;\n}\n.br-search input::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.br-list {\n  margin: 10px 0;\n  padding: 0;\n  list-style: none;\n}\n.br-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  position: relative;\n  gap: 6px;\n}\n.br-row + .br-row {\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-entry {\n  padding: 19px 0;\n  align-items: flex-start;\n  border-radius: 6px;\n}\n.br-entry .br-meta {\n  max-width: 100%;\n}\n.br-owner {\n  display: inline-block;\n  max-width: min(22em, 100%);\n  vertical-align: top;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.br-options {\n  margin-top: 14px;\n  position: relative;\n}\n.br-details {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 9px;\n  border-radius: 10px;\n  background: var(--sheet);\n  position: absolute;\n  right: 0;\n  top: 100%;\n  width: max-content;\n  max-width: 210px;\n  box-shadow: 0 5px 24px #0002;\n  z-index: 3;\n}\n.br-details span {\n  color: var(--muted);\n  padding: 3px 7px;\n  font-size: 12px;\n}\n.br-details button {\n  padding: 6px 8px;\n  border-radius: 6px;\n}\n.br-details button:hover {\n  background: var(--soft);\n}\n.br-caption {\n  font-size: 13px;\n  line-height: 1.65;\n  color: var(--muted);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  max-width: 100%;\n  overflow: hidden;\n}\n.br-ui mark {\n  background: var(--wash);\n  color: var(--blue);\n  font-weight: 600;\n}\n.br-ui .br-hit {\n  display: block;\n  font-size: 14px;\n  line-height: 1.65;\n  color: var(--ink);\n}\n.br-hit time {\n  display: inline-block;\n  font-variant-numeric: tabular-nums;\n  font-weight: 600;\n  margin-right: 8px;\n  color: var(--blue);\n}\n.br-matches {\n  grid-column: 1/-1;\n  padding-left: calc(var(--still-width) + 16px);\n  padding-bottom: 12px;\n  margin-top: -15px;\n}\n.br-row:has(.br-matches) .br-entry {\n  padding-left: calc(var(--still-width) + 16px);\n}\n.br-row:has(.br-matches) .br-still {\n  position: absolute;\n  left: 0;\n}\n.br-matches .br-hit {\n  padding: 6px 0;\n  text-align: left;\n}\n.br-matches .br-hit:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.br-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  margin: clamp(34px, 12vh, 124px) auto 0;\n  gap: 12px;\n  max-width: 390px;\n  font-size: 14px;\n}\n.br-empty > svg {\n  color: var(--blue);\n}\n.br-empty h2 {\n  margin: 4px 0 0;\n  font-weight: 600;\n  font-size: 19px;\n  line-height: 1.5;\n}\n.br-empty p {\n  margin: 0;\n  text-wrap: pretty;\n}\n.br-empty p + p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.br-empty .br-main {\n  margin-top: 6px;\n}\n.br-reader {\n  display: flex;\n  flex-direction: column;\n  height: 76vh;\n  min-height: 0;\n  position: relative;\n  overflow: hidden;\n}\n.br-full {\n  height: 100%;\n}\n.br-bar {\n  padding: 2px 10px;\n  display: flex;\n  flex-shrink: 0;\n  justify-content: space-between;\n  align-items: center;\n  color: var(--muted);\n  background: var(--sheet);\n  border-bottom: 1px solid var(--line);\n}\n.br-bar .br-link {\n  font-size: 12.5px;\n}\n.br-reader iframe {\n  display: block;\n  flex: 1;\n  border: 0;\n  min-height: 0;\n  width: 100%;\n}\n.br-notice {\n  position: absolute;\n  bottom: 22px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 12px;\n  padding: 9px 15px;\n  z-index: 4;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  background: var(--ink);\n  color: var(--sheet);\n  font-size: 13px;\n  max-width: calc(100% - 20px);\n  width: max-content;\n}\n.br-library > .br-notice {\n  position: fixed;\n  top: 20px;\n  bottom: auto;\n}\n.br-notice button {\n  font-size: 13px;\n  line-height: 20px;\n  color: inherit;\n  font-weight: 600;\n  padding: 3px 5px;\n  text-decoration: underline;\n  text-underline-offset: 4px;\n}\n.br-copy {\n  padding: 10px;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  font-size: 13px;\n}\n.br-copy label {\n  flex: 1;\n}\n.br-copy textarea {\n  display: block;\n  font: inherit;\n  resize: none;\n  width: 100%;\n  color: inherit;\n  background: var(--soft);\n  border: 1px solid var(--line);\n  padding: 6px;\n}\n@container (max-width:540px) {\n  .br-ui .br-recap {\n    padding: 14px;\n    --still-width: 116px;\n  }\n  .br-ui .br-actions {\n    gap: 5px;\n  }\n  .br-ui .br-head strong,\n  .br-ui .br-copyline > strong {\n    font-size: 15px;\n  }\n  .br-ui .br-entry,\n  .br-ui .br-head {\n    gap: 12px;\n  }\n  .br-entry .br-still {\n    width: 114px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 126px;\n  }\n  .br-ui .br-charge {\n    margin-left: 0;\n  }\n  .br-ui p.br-brief {\n    font-size: 14px;\n    line-height: 1.75;\n  }\n}\n@container (max-width:380px) {\n  .br-ui .br-entry {\n    padding: 14px 0;\n    gap: 10px;\n  }\n  .br-entry .br-still {\n    width: 90px;\n  }\n  .br-ui .br-still > span {\n    bottom: 3px;\n    right: 3px;\n    font-size: 10px;\n    line-height: 14px;\n    padding: 0 3px;\n  }\n  .br-ui .br-head {\n    gap: 10px;\n    --still-width: 94px;\n  }\n  .br-ui .br-head .br-still {\n    align-self: start;\n  }\n  .br-ui .br-head .br-meta {\n    font-size: 12px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 100px;\n  }\n  .br-ui .br-copyline > strong {\n    font-size: 14px;\n  }\n  .br-options {\n    margin-top: 9px;\n  }\n  .br-ui .br-square {\n    width: 29px;\n  }\n}\n@media (prefers-reduced-motion: no-preference) {\n  .br-notice {\n    animation: br-confirm 0.18s ease-out;\n  }\n  @keyframes br-confirm {\n    from {\n      opacity: 0;\n      transform: translate(-50%, 6px);\n    }\n  }\n}\n";
+
+  // ui/reading.js
+  function matchVideos(items, query) {
+    const term = query.trim().toLowerCase();
+    const matches = [];
+    for (const video of items) {
+      const hits = [];
+      if (term) {
+        video.chapters?.forEach(({ at, title }, index) => {
+          if (title.toLowerCase().includes(term)) hits.push({ at, title, index });
+        });
+        if (!hits.length && ![video.title, video.owner, video.id, video.version, video.topic, video.headings].some(
+          (text) => text?.toLowerCase().includes(term)
+        ))
+          continue;
+      }
+      matches.push({ video, hits });
+    }
+    return matches;
+  }
+  function quoteText(title, id, text) {
+    return text.trim() + "\n" + (title || "B\u7AD9\u89C6\u9891\u8D44\u6599") + " [" + id + "]";
+  }
+
+  // src/url.js
+  function formatTime(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor(total % 3600 / 60);
+    const s = total % 60;
+    const mm = String(m).padStart(2, "0");
+    const ss = String(s).padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
   // <stdin>
   window.__ModuleLoader__.load({
     id: "dsh-bili-recap",
@@ -33,69 +70,218 @@
       const h = React.createElement;
       const { useEffect, useRef, useState } = React;
       let side, layout;
+      let hostScheme;
+      const themeListeners = /* @__PURE__ */ new Set();
+      function updateReaderTheme(snapshot) {
+        const scheme = snapshot?.active?.colorScheme;
+        if (scheme !== "dark" && scheme !== "light") return;
+        hostScheme = scheme;
+        for (const listener of themeListeners) listener(scheme);
+      }
+      const libraryView = { query: "", scroll: 0 };
+      let navigation = 0;
+      const consumedJumps = /* @__PURE__ */ new Map();
+      const icons = {
+        open: "M4 4h16v16H4zM14 4v16",
+        arrow: "M5 12h14m-6-6 6 6-6 6",
+        chat: "M6 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4z",
+        back: "M19 12H5m6 6-6-6 6-6",
+        refresh: "M20 5v5h-5M4 19v-5h5M5 9a7.5 7.5 0 0 1 13-2l2 3M4 14l2 3a7.5 7.5 0 0 0 13-2",
+        search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6",
+        external: "M6 18 18 6M7 6h11v11",
+        close: "M6 6l12 12M6 18 18 6",
+        video: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm6 4 5 3-5 3z",
+        check: "M5 12l5 5L20 6",
+        more: "M5 12h.1m6.9 0h.1m6.9 0h.1"
+      };
+      function Icon({ name, size = 16 }) {
+        return /* @__PURE__ */ React.createElement(
+          "svg",
+          {
+            "aria-hidden": "true",
+            width: size,
+            height: size,
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: name === "more" ? 3 : 1.8,
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          },
+          /* @__PURE__ */ React.createElement("path", { d: icons[name] })
+        );
+      }
       function Tab({ useTabInfo, inputActions, sessionId }) {
         const { tab } = useTabInfo();
         const k = "bili-tab:" + sessionId + ":" + tab.id;
-        const id = tab.navigation.params?.id || localStorage.getItem(k);
+        const params = tab.navigation.params;
+        let id = params?.id;
+        if (!id) {
+          try {
+            id = localStorage.getItem(k);
+          } catch {
+          }
+        }
         useEffect(() => {
-          if (id) localStorage.setItem(k, id);
-        }, [id]);
-        return id ? /* @__PURE__ */ React.createElement(Reader, { key: id, id, inputActions, full: true }) : /* @__PURE__ */ React.createElement(History, null);
+          try {
+            if (id) localStorage.setItem(k, id);
+          } catch {
+          }
+        }, [id, k]);
+        return id ? /* @__PURE__ */ React.createElement(
+          Reader,
+          {
+            key: id + (params?.fromChat ? ":chat" : ""),
+            id,
+            fromChat: params?.fromChat,
+            inputActions,
+            full: true,
+            tabId: tab.id,
+            jump: params?.jump,
+            chapter: params?.chapter
+          }
+        ) : /* @__PURE__ */ React.createElement(History, null);
       }
-      function Reader({ id, inputActions, full = false }) {
+      function Reader({ id, inputActions, full = false, tabId, jump, chapter, onBack, fromChat }) {
         const [manual, copy] = useState("");
+        const [notice, notify] = useState("");
         const [html, set] = useState("");
         const [error, fail] = useState("");
+        const [attempt, retry] = useState(0);
         const frame = useRef(null);
+        const loaded = useRef(false);
+        const composer = useRef(null);
+        const slot = tabId || "inline";
+        const actions = useRef(inputActions);
+        actions.current = inputActions;
         const key = "bili:" + id;
+        const insert = !!inputActions?.insertQuote;
+        function returnToChat() {
+          const editor = composer.current;
+          side.hide(tabId);
+          if (editor)
+            requestAnimationFrame(() => {
+              if (editor.isConnected && editor.getClientRects().length) editor.focus({ preventScroll: true });
+            });
+        }
+        function post(data) {
+          frame.current?.contentWindow?.postMessage({ key, ...data }, "*");
+        }
+        function move() {
+          if (!loaded.current || !jump || consumedJumps.get(slot) === jump || !Number.isInteger(chapter)) return;
+          consumedJumps.set(slot, jump);
+          if (consumedJumps.size > 60) consumedJumps.delete(consumedJumps.keys().next().value);
+          post({ chapter });
+        }
+        useEffect(move, [jump, chapter]);
         useEffect(() => {
           let active = true;
           let title = "";
-          const fetchReader = async () => {
+          let timer;
+          let last;
+          async function fetchReader() {
             try {
               const r = await api("/reader", { id });
               if (!active) return;
               title = r.title || "";
-              if (r.html) set(r.html);
+              if (!r.html) throw Error("\u672A\u627E\u5230\u56FE\u6587\u5185\u5BB9");
+              set(r.html);
             } catch (e) {
               if (active) fail(e.message);
             }
-          };
+          }
           fetchReader();
-          const save = (e) => {
+          function showNotice(text) {
+            clearTimeout(timer);
+            notify(text);
+            timer = setTimeout(() => notify(""), 3600);
+          }
+          const save = async (e) => {
             if (e.source !== frame.current?.contentWindow || e.data?.key !== key) return;
             if (typeof e.data.quote === "string") {
-              const text = (title || "B\u7AD9\u89C6\u9891\u8D44\u6599") + " \xB7 " + e.data.quote + " [" + id + "]";
-              if (!inputActions?.insertQuote?.(text)) copy(text);
-              return;
+              const text = quoteText(title, id, e.data.quote);
+              if (last?.text === text && Date.now() - last.at < 2500) return;
+              last = { text, at: Date.now() };
+              let added = false;
+              try {
+                added = !!actions.current?.insertQuote?.(text);
+              } catch {
+              }
+              if (!added) {
+                if (actions.current?.insertQuote) {
+                  notify("");
+                  copy(text);
+                  last = null;
+                  return;
+                }
+                try {
+                  await navigator.clipboard.writeText(text);
+                } catch {
+                  if (active) {
+                    last = null;
+                    notify("");
+                    copy(text);
+                  }
+                  return;
+                }
+              }
+              if (!active) return;
+              if (added)
+                requestAnimationFrame(() => {
+                  if (active && document.activeElement?.isContentEditable) composer.current = document.activeElement;
+                });
+              copy("");
+              const feedback = added ? "\u5DF2\u52A0\u5165\u4F1A\u8BDD\u8349\u7A3F" : "\u5DF2\u590D\u5236\uFF0C\u53EF\u7C98\u8D34\u5230\u4F1A\u8BDD";
+              showNotice(feedback);
+              post({ done: e.data.token, feedback: added ? "\u5DF2\u5F15\u7528" : "\u5DF2\u590D\u5236" });
+            } else if (e.data.state) {
+              try {
+                localStorage.setItem(key, JSON.stringify(e.data.state));
+              } catch {
+              }
             }
-            if (e.data.state) localStorage.setItem(key, JSON.stringify(e.data.state));
           };
           window.addEventListener("message", save);
+          const setTheme = (scheme) => post({ scheme });
+          themeListeners.add(setTheme);
           return () => {
             active = false;
+            clearTimeout(timer);
+            themeListeners.delete(setTheme);
             window.removeEventListener("message", save);
           };
-        }, [id, inputActions]);
+        }, [id, attempt]);
         function restore() {
           let state;
           try {
             state = JSON.parse(localStorage.getItem(key) || "null");
           } catch {
           }
-          frame.current?.contentWindow?.postMessage({ key, state: { more: true, ...state } }, "*");
+          post({ state: { more: true, ...state }, insert, fromChat, scheme: hostScheme });
+          loaded.current = true;
+          move();
         }
-        return error ? /* @__PURE__ */ React.createElement("p", null, error) : html ? /* @__PURE__ */ React.createElement("div", { style: { height: full ? "100%" : "72vh", display: "flex", flexDirection: "column" } }, manual && /* @__PURE__ */ React.createElement("div", null, "\u590D\u5236\u5230\u9700\u8981\u7684\u4F1A\u8BDD", /* @__PURE__ */ React.createElement("input", { readOnly: true, onFocus: (e) => e.target.select(), value: manual }), /* @__PURE__ */ React.createElement("button", { onClick: () => copy("") }, "\u5173\u95ED")), /* @__PURE__ */ React.createElement(
+        const back = onBack || (full && layout ? () => layout.selectPanel(PANEL_ID) : null);
+        return /* @__PURE__ */ React.createElement("div", { className: "br-ui br-reader" + (full ? " br-full" : "") }, back && /* @__PURE__ */ React.createElement("div", { className: "br-bar" }, /* @__PURE__ */ React.createElement("button", { className: "br-link", onClick: back }, /* @__PURE__ */ React.createElement(Icon, { name: "back" }), "\u89C6\u9891\u8D44\u6599\u5E93"), full && side?.hide && /* @__PURE__ */ React.createElement("button", { className: "br-link", onClick: returnToChat }, /* @__PURE__ */ React.createElement(Icon, { name: "chat" }), "\u56DE\u5230\u4F1A\u8BDD")), error ? /* @__PURE__ */ React.createElement("div", { className: "br-message", role: "alert" }, error, " ", /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            className: "br-link",
+            onClick: () => {
+              fail("");
+              retry((n) => n + 1);
+            }
+          },
+          "\u91CD\u65B0\u52A0\u8F7D"
+        )) : html ? /* @__PURE__ */ React.createElement(
           "iframe",
           {
             ref: frame,
             title: "\u89C6\u9891\u9605\u8BFB",
             sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox",
             onLoad: restore,
-            srcDoc: html,
-            style: { width: "100%", flex: 1, minHeight: 0, border: 0, borderRadius: 12 }
+            srcDoc: html
           }
-        )) : /* @__PURE__ */ React.createElement("p", null, "\u8F7D\u5165\u9605\u8BFB\u8BB0\u5F55\u2026");
+        ) : /* @__PURE__ */ React.createElement("p", { className: "br-message", role: "status" }, "\u6B63\u5728\u6253\u5F00\u56FE\u6587\u2026"), manual && /* @__PURE__ */ React.createElement("div", { className: "br-copy" }, /* @__PURE__ */ React.createElement("label", null, insert ? "\u6682\u65F6\u65E0\u6CD5\u52A0\u5165\u8349\u7A3F" : "\u6D4F\u89C8\u5668\u672A\u5141\u8BB8\u590D\u5236", "\uFF0C\u8BF7\u624B\u52A8\u590D\u5236\u5230\u4F1A\u8BDD", /* @__PURE__ */ React.createElement("textarea", { autoFocus: true, readOnly: true, onFocus: (e) => e.target.select(), value: manual })), /* @__PURE__ */ React.createElement("button", { className: "br-link", onClick: () => copy("") }, "\u5173\u95ED")), notice && /* @__PURE__ */ React.createElement("div", { className: "br-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "check" }), notice, full && side?.hide && /* @__PURE__ */ React.createElement("button", { onClick: returnToChat }, "\u53BB\u8FFD\u95EE")));
       }
       function RecapTail({ turn, useChat, inputActions }) {
         const code = useChat((snapshot) => recapForTurn(snapshot, turn));
@@ -106,15 +292,40 @@
         if (streaming || !/^BV\w+-p\d+__\d+-\d+$/.test(id)) return children;
         return /* @__PURE__ */ React.createElement(Preview, { key: id, id, cached: reuse === "cached", mode, inputActions });
       }
-      const link = {
-        color: "color-mix(in srgb, #4776db 68%, var(--dsw-alias-label-primary, currentColor))",
-        background: "transparent",
-        cursor: "pointer",
-        border: 0,
-        margin: 0,
-        padding: "6px 0",
-        font: "inherit"
-      };
+      function Still({ video }) {
+        const ref = useRef(null);
+        const [url, change] = useState();
+        const [broken, hide] = useState(false);
+        const src = !broken && (url || video.thumbnail);
+        useEffect(() => {
+          if (!video.hasPreview || video.thumbnail || url) return;
+          let live = true;
+          function load() {
+            api("/reader", { id: video.id, thumbnailOnly: true }).then((r) => {
+              if (live) change(r.thumbnail);
+            }).catch(() => {
+            });
+          }
+          let observer;
+          if (typeof IntersectionObserver === "function") {
+            observer = new IntersectionObserver(
+              (entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                  observer.disconnect();
+                  load();
+                }
+              },
+              { rootMargin: "140px" }
+            );
+            observer.observe(ref.current);
+          } else load();
+          return () => {
+            live = false;
+            observer?.disconnect();
+          };
+        }, [video.id, video.hasPreview, video.thumbnail, url]);
+        return /* @__PURE__ */ React.createElement("span", { ref, className: "br-still" + (src ? "" : " br-no-still") }, src ? /* @__PURE__ */ React.createElement("img", { src, decoding: "async", alt: "", onError: () => hide(true) }) : /* @__PURE__ */ React.createElement(Icon, { name: "video", size: 28 }), video.duration > 0 && /* @__PURE__ */ React.createElement("span", null, formatTime(video.duration)));
+      }
       function Preview({ id, cached, mode, inputActions }) {
         const [info, set] = useState(null), [inline, show] = useState(false);
         const [attempt, retry] = useState(0);
@@ -122,9 +333,9 @@
           let stop = false, timer;
           async function load(n = 0) {
             try {
-              const r = await api("/reader", { id, preview: true });
+              const r = await api("/reader", { id, preview: true, skipThumbnail: n > 0 });
               if (stop) return;
-              set(r);
+              set((prev) => n === 0 ? r : { ...r, thumbnail: prev?.thumbnail });
               if (cached || !r.waiting) return;
             } catch {
               if (stop) return;
@@ -144,7 +355,7 @@
         function open() {
           try {
             if (side) {
-              side.openTab("biliReading", { params: { id } });
+              side.openTab("biliReading", { params: { id, fromChat: true } });
               return;
             }
           } catch {
@@ -154,35 +365,55 @@
         const intro = mode !== "L1" ? info?.intro : null;
         const brief = intro?.text || info?.lead || info?.summary || info?.briefs?.[0];
         const s = info?.stats;
-        return /* @__PURE__ */ React.createElement("div", { style: { lineHeight: 1.85, overflowWrap: "anywhere" } }, /* @__PURE__ */ React.createElement("p", { style: { whiteSpace: "pre-line", marginBottom: 4 } }, !info ? "\u6B63\u5728\u8BFB\u53D6\u89C6\u9891\u8D44\u6599\u2026" : brief || "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u7B80\u8FF0\u3002"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 20px" } }, info && !brief && /* @__PURE__ */ React.createElement(
+        if (!info)
+          return /* @__PURE__ */ React.createElement("div", { className: "br-ui br-message", role: "status" }, "\u6B63\u5728\u8BFB\u53D6\u89C6\u9891\u8D44\u6599\u2026");
+        return /* @__PURE__ */ React.createElement("div", { className: "br-ui br-result" }, /* @__PURE__ */ React.createElement("div", { className: "br-recap" }, info.title && /* @__PURE__ */ React.createElement("button", { className: "br-head", onClick: open }, info.thumbnail && /* @__PURE__ */ React.createElement(Still, { video: info }), /* @__PURE__ */ React.createElement("span", { className: "br-copyline" }, /* @__PURE__ */ React.createElement("strong", null, info.title), /* @__PURE__ */ React.createElement("span", { className: "br-meta" }, [info.owner, info.count && info.count + " \u4E2A\u7AE0\u8282", info.visualOnly && "\u4EC5\u753B\u9762\uFF0C\u8BED\u97F3\u672A\u6838\u9A8C"].filter(Boolean).join(" \xB7 ")))), /* @__PURE__ */ React.createElement("p", { className: "br-brief" }, brief || "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u7B80\u8FF0\u3002"), /* @__PURE__ */ React.createElement("div", { className: "br-actions" }, !brief && /* @__PURE__ */ React.createElement(
           "button",
           {
-            type: "button",
-            style: link,
+            className: "br-link",
             onClick: () => {
               set(null);
               retry((n) => n + 1);
             }
           },
           "\u91CD\u65B0\u8BFB\u53D6\u7B80\u8FF0"
-        ), intro?.url && /* @__PURE__ */ React.createElement("a", { href: intro.url, target: "_blank", rel: "noreferrer", style: link }, intro.label), /* @__PURE__ */ React.createElement("button", { type: "button", style: link, onClick: open }, inline ? "\u6536\u8D77\u56FE\u6587" : "\u67E5\u770B\u5B8C\u6574\u56FE\u6587 \u2197")), cached ? /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "\u5DF2\u590D\u7528\u5386\u53F2\u8D44\u6599 \xB7 \u672A\u91CD\u65B0\u5206\u6790\u89C6\u9891")) : s && /* @__PURE__ */ React.createElement("details", { style: { fontSize: 13, opacity: 0.78 } }, /* @__PURE__ */ React.createElement("summary", { style: { cursor: "pointer" } }, s.combined ? "" : "\u5B50\u4EE3\u7406\u5C0F\u8BA1 \xB7 ", s.seconds, " \u79D2 \xB7 ", s.price || "\u8D39\u7528\u672A\u77E5"), s.tokens ?? "\u672A\u77E5", " Token \xB7 \u4E3B\u4F1A\u8BDD ", s.main?.tokens ?? "\u2014", " \xB7 \u5B50\u4EE3\u7406 ", s.worker?.tokens ?? "\u2014", /* @__PURE__ */ React.createElement("br", null), "ASR ", s.audio ?? "\u2014", " \u79D2 \xB7 ", s.asrPrice, "\u3000\u6A21\u578B ", s.modelPrice, "\uFF08\u542B\u753B\u9762\uFF09", /* @__PURE__ */ React.createElement("br", null), s.basis), inline && /* @__PURE__ */ React.createElement(Reader, { id, inputActions }));
+        ), /* @__PURE__ */ React.createElement("button", { type: "button", className: "br-main", onClick: open }, /* @__PURE__ */ React.createElement(Icon, { name: "open" }), inline ? "\u6536\u8D77\u56FE\u6587" : "\u9605\u8BFB\u56FE\u6587"), intro?.url && /* @__PURE__ */ React.createElement("a", { href: intro.url, target: "_blank", rel: "noreferrer", className: "br-link" }, intro.label.replace(" \u2197", ""), /* @__PURE__ */ React.createElement(Icon, { name: "external", size: 14 })), cached ? /* @__PURE__ */ React.createElement("span", { className: "br-charge" }, "\u5DF2\u590D\u7528\u5386\u53F2\u8D44\u6599 \xB7 \u672A\u91CD\u65B0\u5206\u6790\u89C6\u9891") : s && /* @__PURE__ */ React.createElement("details", { className: "br-charge" }, /* @__PURE__ */ React.createElement("summary", null, s.combined ? "" : "\u5B50\u4EE3\u7406\u5C0F\u8BA1 \xB7 ", s.seconds, " \u79D2 \xB7 ", s.price || "\u8D39\u7528\u672A\u77E5"), /* @__PURE__ */ React.createElement("div", null, s.tokens ?? "\u672A\u77E5", " Token \xB7 \u4E3B\u4F1A\u8BDD ", s.main?.tokens ?? "\u2014", " \xB7 \u5B50\u4EE3\u7406", " ", s.worker?.tokens ?? "\u2014", /* @__PURE__ */ React.createElement("br", null), "ASR ", s.audio ?? "\u2014", " \u79D2 \xB7 ", s.asrPrice, "\u3000\u6A21\u578B ", s.modelPrice, "\uFF08\u542B\u753B\u9762\uFF09", /* @__PURE__ */ React.createElement("br", null), s.basis)))), inline && /* @__PURE__ */ React.createElement(Reader, { id, fromChat: true, inputActions }));
+      }
+      function Highlight({ text, term }) {
+        const i = term ? text.toLowerCase().indexOf(term) : -1;
+        if (i < 0) return text;
+        return /* @__PURE__ */ React.createElement(React.Fragment, null, text.slice(0, i), /* @__PURE__ */ React.createElement("mark", null, text.slice(i, i + term.length)), text.slice(i + term.length));
+      }
+      function readingPoint(video) {
+        try {
+          const spot = JSON.parse(localStorage.getItem("bili:" + video.id));
+          if (Number.isInteger(spot?.anchor)) return video.chapters?.[spot.anchor];
+        } catch {
+        }
       }
       function History({ inputActions } = {}) {
         const [items, set] = useState(null);
-        const [query, search] = useState("");
-        const [selected, show] = useState("");
+        const [query, search] = useState(libraryView.query);
+        const [selected, show] = useState(null);
         const [err, fail] = useState("");
         const [notice, notify] = useState("");
-        const request = useRef(0);
-        const reload = async () => {
+        const [busy, loading] = useState(false);
+        const request = useRef(0), root = useRef(null), field = useRef(null);
+        const [more, options] = useState("");
+        const scroll = useRef(libraryView.scroll);
+        const reload = async (manual = false) => {
           const seq = ++request.current;
+          loading(true);
           try {
             const r = await api("/history");
             if (seq !== request.current) return;
-            set(r.items);
+            set(r.items.map((r2) => ({ ...r2, resume: readingPoint(r2) })));
             fail("");
+            if (manual) notify("\u5DF2\u66F4\u65B0\u89C6\u9891\u8D44\u6599");
           } catch (e) {
-            if (seq === request.current) fail(e.message);
+            if (seq === request.current) fail("\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002" + e.message);
+          } finally {
+            if (seq === request.current) loading(false);
           }
         };
         useEffect(() => {
@@ -191,84 +422,162 @@
             if (!document.hidden) reload();
           };
           document.addEventListener("visibilitychange", refresh);
-          return () => document.removeEventListener("visibilitychange", refresh);
+          return () => {
+            request.current++;
+            document.removeEventListener("visibilitychange", refresh);
+          };
         }, []);
+        useEffect(() => {
+          if (!notice) return;
+          const timer = setTimeout(() => notify(""), 3e3);
+          return () => clearTimeout(timer);
+        }, [notice]);
+        React.useLayoutEffect(() => {
+          if (!items || selected) return;
+          const page = root.current?.closest(".bili-recap-page");
+          if (!page) return;
+          page.scrollTop = scroll.current;
+          const remember = () => {
+            scroll.current = libraryView.scroll = page.scrollTop;
+          };
+          page.addEventListener("scroll", remember);
+          return () => page.removeEventListener("scroll", remember);
+        }, [!!items, selected]);
+        function change(value) {
+          libraryView.query = value;
+          scroll.current = libraryView.scroll = 0;
+          const page = root.current?.closest(".bili-recap-page");
+          if (page) page.scrollTop = 0;
+          options("");
+          search(value);
+        }
         async function cleanup(r) {
+          options("");
           if (!window.confirm("\u4EC5\u6E05\u7406\u5F53\u524D\u7248\u672C\u672A\u88AB\u6587\u6863\u6216\u8BC1\u636E\u5F15\u7528\u7684\u63A2\u7D22\u622A\u56FE\uFF1F")) return;
           try {
             const result = await api("/cleanup", { id: r.id, confirm: "unused-frames" });
             notify("\u5DF2\u6E05\u7406 " + result.count + " \u5F20\u672A\u5F15\u7528\u622A\u56FE");
             await reload();
           } catch (e) {
-            fail(e.message);
+            fail("\u65E0\u6CD5\u6E05\u7406\u622A\u56FE\u3002" + e.message);
           }
         }
+        function open(r, chapter) {
+          if (!r.readable) return;
+          const params = { id: r.id, ...Number.isInteger(chapter) && { chapter, jump: ++navigation } };
+          if (!side || !layout || r.legacy) {
+            show(params);
+            return;
+          }
+          try {
+            layout.selectPanel(null);
+            const openWhenMounted = (remaining) => {
+              try {
+                if (!side) throw Error();
+                side.openTab("biliReading", { params });
+              } catch {
+                if (remaining > 0) requestAnimationFrame(() => openWhenMounted(remaining - 1));
+                else {
+                  libraryView.fallback = params;
+                  layout?.selectPanel(PANEL_ID);
+                }
+              }
+            };
+            requestAnimationFrame(() => openWhenMounted(12));
+          } catch {
+            show(params);
+          }
+        }
+        useEffect(() => {
+          if (libraryView.fallback) {
+            show(libraryView.fallback);
+            delete libraryView.fallback;
+          }
+        }, []);
+        if (selected) return /* @__PURE__ */ React.createElement(Reader, { ...selected, inputActions, onBack: () => show(null) });
         const term = query.trim().toLowerCase();
-        const results = (items || []).filter(
-          (r) => [r.id, r.title, r.owner, r.topic, r.headings, r.version].join(" ").toLowerCase().includes(term)
-        );
-        return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("div", { className: "bili-recap-card-head" }, /* @__PURE__ */ React.createElement("h2", { className: "bili-recap-h2" }, "\u89C6\u9891\u8D44\u6599"), /* @__PURE__ */ React.createElement(
-          "button",
+        const results = matchVideos(items || [], query);
+        const clear = () => {
+          change("");
+          field.current?.focus();
+        };
+        return /* @__PURE__ */ React.createElement(
+          "section",
           {
-            className: "bili-recap-btn",
-            onClick: () => {
-              notify("");
-              reload();
+            ref: root,
+            className: "br-ui br-library",
+            onKeyDown: (e) => {
+              if (e.key === "Escape") options("");
             }
           },
-          "\u5237\u65B0\u8FDB\u5EA6"
-        )), (items?.length > 0 || query) && /* @__PURE__ */ React.createElement(
-          "input",
-          {
-            className: "bili-recap-input",
-            type: "search",
-            "aria-label": "\u641C\u7D22\u89C6\u9891\u8D44\u6599",
-            placeholder: "\u6807\u9898\u3001\u5206 P\u3001\u4E3B\u9898\u3001UP \u4E3B\u6216 BV \u53F7",
-            value: query,
-            onChange: (e) => search(e.target.value)
-          }
-        ), err && /* @__PURE__ */ React.createElement("p", { role: "alert" }, "\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002", err), !err && notice && /* @__PURE__ */ React.createElement("div", { role: "status" }, notice), !err && !results.length && /* @__PURE__ */ React.createElement("div", { role: "status", className: "bili-recap-desc" }, !items ? "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026" : !items.length ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, "\u8FD8\u6CA1\u6709\u89C6\u9891\u8D44\u6599\u3002\u628A\u4E00\u6761 B \u7AD9\u666E\u901A\u6295\u7A3F\u94FE\u63A5\u53D1\u5230\u4F1A\u8BDD\u91CC\uFF0C\u56DE\u987E\u4F1A\u51FA\u73B0\u5728\u8FD9\u91CC\u3002"), /* @__PURE__ */ React.createElement("p", null, "\u516C\u5F00\u89C6\u9891\u65E0\u9700\u586B\u5199 B \u7AD9\u51ED\u636E\u3002DeepSeek \u4F1A\u5904\u7406\u5B57\u5E55\u3001\u622A\u56FE\u6216\u97F3\u9891\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u9884\u8BA1\u65B0\u589E\u8D39\u7528\u8D85\u8FC7 \xA51 \u65F6\u4F1A\u5148\u8BE2\u95EE\u3002"), layout && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => layout.selectPanel(null) }, "\u8FD4\u56DE\u4F1A\u8BDD")) : /* @__PURE__ */ React.createElement(React.Fragment, null, "\u6CA1\u6709\u5339\u914D\u7684\u89C6\u9891\u3002", /* @__PURE__ */ React.createElement("button", { style: link, onClick: () => search("") }, "\u6E05\u7A7A\u641C\u7D22"))), results.map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, style: { padding: "10px 0", overflowWrap: "anywhere" } }, r.readable ? /* @__PURE__ */ React.createElement(
-          "button",
-          {
-            className: "bili-recap-btn",
-            style: { maxWidth: "100%", whiteSpace: "normal", textAlign: "left" },
-            "aria-label": r.version ? r.title + " \xB7 " + r.version : void 0,
-            "aria-expanded": selected === r.id,
-            onClick: () => show(selected === r.id ? "" : r.id)
-          },
-          r.title
-        ) : /* @__PURE__ */ React.createElement("strong", null, r.title), /* @__PURE__ */ React.createElement("div", { className: "bili-recap-desc" }, [
-          r.owner,
-          r.version,
-          r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.readable ? "\u56FE\u6587\u8D44\u6599" : "\u6682\u65E0\u6210\u7A3F",
-          r.status,
-          formatBytes(r.bytes)
-        ].filter(Boolean).join(" \xB7 ")), r.topic && /* @__PURE__ */ React.createElement("p", null, r.topic), r.readable && !r.legacy && side && layout && /* @__PURE__ */ React.createElement(
-          "button",
-          {
-            style: link,
-            "aria-label": ["\u5728\u5F53\u524D\u4F1A\u8BDD\u9605\u8BFB", r.title, r.version].filter(Boolean).join(" \xB7 "),
-            onClick: () => {
-              try {
-                layout.selectPanel(null);
-                const openWhenMounted = (remaining) => {
-                  if (!side) return;
-                  try {
-                    side.openTab("biliReading", { params: { id: r.id } });
-                  } catch {
-                    if (remaining > 0) requestAnimationFrame(() => openWhenMounted(remaining - 1));
-                    else layout?.selectPanel(PANEL_ID);
-                  }
-                };
-                requestAnimationFrame(() => openWhenMounted(12));
-              } catch {
-                show(r.id);
-                notify("\u8BF7\u5728\u4F1A\u8BDD\u4E2D\u6253\u5F00\u4FA7\u680F\uFF0C\u5F53\u524D\u5DF2\u5C55\u5F00\u6B63\u6587");
+          /* @__PURE__ */ React.createElement("div", { className: "br-library-head" }, /* @__PURE__ */ React.createElement("h1", null, "\u89C6\u9891\u8D44\u6599\u5E93"), !!items?.length && /* @__PURE__ */ React.createElement("span", { className: "br-meta", role: "status" }, term ? "\u627E\u5230 " + results.length + " \u6761" : items.length + " \u6761\u8BB0\u5F55"), /* @__PURE__ */ React.createElement(
+            "button",
+            {
+              className: "br-square",
+              "aria-label": "\u5237\u65B0\u8FDB\u5EA6",
+              title: "\u5237\u65B0\u8FDB\u5EA6",
+              disabled: busy,
+              onClick: () => reload(true)
+            },
+            /* @__PURE__ */ React.createElement(Icon, { name: "refresh", size: 18 })
+          )),
+          (!!items?.length || query) && /* @__PURE__ */ React.createElement("div", { className: "br-search-bar" }, /* @__PURE__ */ React.createElement("div", { className: "br-search" }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 18 }), /* @__PURE__ */ React.createElement(
+            "input",
+            {
+              ref: field,
+              type: "search",
+              "aria-label": "\u641C\u7D22\u89C6\u9891\u8D44\u6599",
+              "aria-keyshortcuts": "Enter Escape",
+              placeholder: "\u641C\u7D22\u89C6\u9891\u3001\u7AE0\u8282\u3001\u5206 P\u3001UP \u4E3B\u6216 BV \u53F7",
+              value: query,
+              onChange: (e) => change(e.target.value),
+              onKeyDown: (e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  clear();
+                }
+                if (e.key === "Enter" && term && results[0]?.video.readable)
+                  open(results[0].video, results[0].hits[0]?.index);
               }
             }
-          },
-          "\u5728\u5F53\u524D\u4F1A\u8BDD\u9605\u8BFB \u2197"
-        ), selected === r.id && r.canClean && /* @__PURE__ */ React.createElement("button", { className: "bili-recap-btn", onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"), r.readable && selected === r.id ? /* @__PURE__ */ React.createElement(Reader, { id: r.id, inputActions }) : null)));
+          ), query && /* @__PURE__ */ React.createElement("button", { className: "br-square", "aria-label": "\u6E05\u7A7A\u641C\u7D22", title: "\u6E05\u7A7A\u641C\u7D22", onClick: clear }, /* @__PURE__ */ React.createElement(Icon, { name: "close" })))),
+          err && /* @__PURE__ */ React.createElement("div", { className: "br-message", role: "alert" }, err, " ", /* @__PURE__ */ React.createElement("button", { className: "br-link", onClick: () => reload() }, "\u91CD\u8BD5")),
+          !err && notice && /* @__PURE__ */ React.createElement("div", { className: "br-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "check" }), notice),
+          !err && !results.length && /* @__PURE__ */ React.createElement("div", { role: "status", className: "br-empty" }, !items ? "\u6B63\u5728\u8BFB\u53D6\u8D44\u6599\u2026" : !items.length ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Icon, { name: "video", size: 38 }), /* @__PURE__ */ React.createElement("h2", null, "\u8FD8\u6CA1\u6709\u89C6\u9891\u56DE\u987E"), /* @__PURE__ */ React.createElement("p", null, "\u5728\u4F1A\u8BDD\u4E2D\u53D1\u4E00\u6761 B \u7AD9\u666E\u901A\u6295\u7A3F\u94FE\u63A5\uFF0C\u751F\u6210\u7684\u56FE\u6587\u4F1A\u4FDD\u5B58\u5728\u8FD9\u91CC\u3002\u516C\u5F00\u89C6\u9891\u65E0\u9700\u767B\u5F55 B \u7AD9\u3002"), /* @__PURE__ */ React.createElement("p", null, "DeepSeek \u4F1A\u5904\u7406\u5B57\u5E55\u3001\u622A\u56FE\u7B49\u8D44\u6599\uFF0C\u7F3A\u5C11\u5B57\u5E55\u65F6\u53EF\u80FD\u53D1\u9001\u97F3\u9891\u3002\u6309\u8D26\u53F7\u8BA1\u8D39\uFF0C\u9884\u8BA1\u65B0\u589E\u8D39\u7528\u8D85\u8FC7 \xA51 \u624D\u4F1A\u5148\u8BE2\u95EE\uFF0C\u5B9E\u9645\u8D39\u7528\u53EF\u80FD\u66F4\u9AD8\u3002"), layout && /* @__PURE__ */ React.createElement("button", { className: "br-main", onClick: () => layout.selectPanel(null) }, "\u53BB\u4F1A\u8BDD\u53D1\u94FE\u63A5", /* @__PURE__ */ React.createElement(Icon, { name: "arrow" }))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u6CA1\u6709\u5339\u914D\u7684\u89C6\u9891"), /* @__PURE__ */ React.createElement("p", null, "\u8BD5\u8BD5\u7AE0\u8282\u91CC\u7684\u5173\u952E\u8BCD\u3001UP \u4E3B\u6216 BV \u53F7\u3002"), /* @__PURE__ */ React.createElement("button", { className: "br-link", onClick: clear }, "\u67E5\u770B\u5168\u90E8\u89C6\u9891"))),
+          /* @__PURE__ */ React.createElement("ul", { className: "br-list" }, results.map(({ video: r, hits }) => {
+            const primary = hits[0];
+            const title = r.title || r.id.split("__")[0];
+            const meta = [
+              r.version,
+              r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.chapters?.length ? r.chapters.length + " \u4E2A\u7AE0\u8282" : "",
+              r.status === "\u5B8C\u6210" && r.readable ? "" : r.status || (!r.readable ? "\u6682\u65E0\u6210\u7A3F" : "")
+            ].filter(Boolean);
+            const caption = r.topic || "";
+            const contents = /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Still, { video: r }), /* @__PURE__ */ React.createElement("span", { className: "br-copyline" }, /* @__PURE__ */ React.createElement("strong", null, /* @__PURE__ */ React.createElement(Highlight, { text: title, term })), (r.owner || meta.length > 0) && /* @__PURE__ */ React.createElement("span", { className: "br-meta" }, r.owner && /* @__PURE__ */ React.createElement("span", { className: "br-owner", title: r.owner }, r.owner), r.owner && meta.length > 0 && " \xB7 ", meta.join(" \xB7 ")), primary ? /* @__PURE__ */ React.createElement("span", { className: "br-hit" }, /* @__PURE__ */ React.createElement("time", null, formatTime(primary.at)), /* @__PURE__ */ React.createElement(Highlight, { text: primary.title, term })) : !term && r.resume ? /* @__PURE__ */ React.createElement("span", { className: "br-hit" }, "\u4E0A\u6B21\u8BFB\u5230 ", /* @__PURE__ */ React.createElement("time", null, formatTime(r.resume.at)), r.resume.title) : caption && /* @__PURE__ */ React.createElement("span", { className: "br-caption" }, /* @__PURE__ */ React.createElement(Highlight, { text: caption, term }))));
+            return /* @__PURE__ */ React.createElement("li", { key: r.id, className: "br-row" }, r.readable ? /* @__PURE__ */ React.createElement("button", { type: "button", className: "br-entry", onClick: () => open(r, primary?.index) }, contents) : /* @__PURE__ */ React.createElement("div", { className: "br-entry" }, contents), /* @__PURE__ */ React.createElement(
+              "div",
+              {
+                className: "br-options",
+                onBlur: (e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) options("");
+                }
+              },
+              /* @__PURE__ */ React.createElement(
+                "button",
+                {
+                  className: "br-square",
+                  title: "\u8D44\u6599\u8BE6\u60C5",
+                  "aria-label": "\u8D44\u6599\u8BE6\u60C5 \xB7 " + title,
+                  "aria-expanded": more === r.id,
+                  onClick: () => options(more === r.id ? "" : r.id)
+                },
+                /* @__PURE__ */ React.createElement(Icon, { name: "more", size: 18 })
+              ),
+              more === r.id && /* @__PURE__ */ React.createElement("div", { className: "br-details" }, /* @__PURE__ */ React.createElement("span", null, r.status || "\u672C\u5730\u8D44\u6599", " \xB7 ", formatBytes(r.bytes)), r.canClean && /* @__PURE__ */ React.createElement("button", { onClick: () => cleanup(r) }, "\u6E05\u7406\u672A\u5F15\u7528\u622A\u56FE"))
+            ), hits.length > 1 && /* @__PURE__ */ React.createElement("div", { className: "br-matches" }, hits.slice(1).map((hit) => /* @__PURE__ */ React.createElement("button", { key: hit.index, className: "br-hit", onClick: () => open(r, hit.index) }, /* @__PURE__ */ React.createElement("time", null, formatTime(hit.at)), /* @__PURE__ */ React.createElement(Highlight, { text: hit.title, term })))));
+          }))
+        );
       }
       const NS = "bili-recap";
       const PANEL_ID = "bili-recap-settings";
@@ -1024,7 +1333,20 @@
         inject: ["slots", "locale"],
         apply(ctx) {
           ctx.effect(() => ctx.locale.register(NS, { en, zh }));
+          ctx.effect(() => {
+            const style = document.createElement("style");
+            style.textContent = recap_default;
+            document.head.appendChild(style);
+            return () => style.remove();
+          });
           const t = ctx.locale.bind(NS);
+          ctx.inject(["theme"], (c) => {
+            updateReaderTheme(c.theme?.getTheme?.());
+            c.on("theme/change", updateReaderTheme);
+            c.on("dispose", () => {
+              hostScheme = void 0;
+            });
+          });
           ctx.inject(["sidebarRightTabs", "sidebarRight", "layout"], (c) => {
             const id = "dsh-bili-recap/article";
             c.effect(
@@ -1094,7 +1416,7 @@
                 "div",
                 { className: "bili-recap-page", style: { height: "100%", overflow: "auto" } },
                 h("style", null, CSS),
-                h("div", { className: "bili-recap-inner" }, h(History, props))
+                h(History, props)
               )
             )
           );

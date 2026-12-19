@@ -350,7 +350,11 @@ test('structured save generates illustrated overview, chapter and detailed Markd
   assert.ok(page.indexOf('先找具体实验。') >= 0 && page.indexOf('先找具体实验。') < page.indexOf('id="more"'))
   assert.match(page, /从 00:03 看原片/)
   assert.match(page, /<article id="L2"[^>]*>[\s\S]*?<img src="data:image\/jpeg/)
-  assert.match(page, /<details data-index="0">[\s\S]*?<img src="data:image\/jpeg/)
+  const firstChapter = page.match(/<section data-index="0"[^>]*>([\s\S]*?)<\/section>/)[1]
+  assert.match(firstChapter, /<figure>[\s\S]*?<img src="data:image\/jpeg/)
+  assert.ok(firstChapter.indexOf('<figure>') < firstChapter.indexOf('<details'))
+  assert.match(firstChapter, /<details data-index="0">[\s\S]*?展开讲解[\s\S]*?拖动滑块/)
+  assert.match(firstChapter, /p=1&amp;t=3" target="_blank"/)
   assert.match(await readFile(p.summaryMd, 'utf8'), /拖动滑块.*\n\n!\[00:03/)
   const patch = { mode: 'all', incremental: true, chapters: [{ at: 0, detail: '修正说明' }] }
   await engine.saveSummary(id, '', { analysis: patch })
@@ -398,7 +402,9 @@ test('a structured recap needs a standalone lead and accepts a targeted repair',
   const page = await readFile(saved.htmlPath, 'utf8')
   assert.match(page, /看懂例子。<\/p><p>&lt;iframe&gt;核对限制。/)
   assert.match(page, /从 00:00 看原片/)
-  assert.match(page, /<details id="more"><summary>继续看完整图文 · 1 项/)
+  assert.match(page, /<div id="more"><nav>[\s\S]*?章节目录 · 1/)
+  assert.match(page, /<option value="0">00:01　起点<\/option>/)
+  assert.match(page, /<section data-index="0"[^>]*>[\s\S]*?<span>起点<\/span>/)
 })
 
 test('cost quote returns immediately, requires a later real reply and issues one scoped permit', async (t) => {

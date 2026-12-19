@@ -14,6 +14,7 @@ const required = [
   'package.json',
   'index.js',
   'client.js',
+  'src/reader.css',
   'icon.svg',
   'cordis.patch.yml',
   'locale/en.json',

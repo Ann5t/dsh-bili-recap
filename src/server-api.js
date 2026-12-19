@@ -5,9 +5,9 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
-import { intro, reader } from './reader.js'
+import { hasTimeline, intro, reader } from './reader.js'
 import { recapTitle } from './summary-export.js'
-import { clearExploration, history } from './library.js'
+import { clearExploration, history, previewFrame } from './library.js'
 import { join } from 'node:path'
 import { readJson } from './work-store.js'
 import { readFile } from 'node:fs/promises'
@@ -73,26 +73,37 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
         return json({ ok: false }, 400)
       return json({ ok: true, count: await clearExploration(store, id) })
     })
-    route('/api/bili-recap/history', ['GET'], async () => json({ ok: true, items: await history(store) }))
+    route('/api/bili-recap/history', ['GET'], async () =>
+      json({ ok: true, items: await history(store, { forReader: true }) }),
+    )
     route('/api/bili-recap/reader', ['POST'], async (request) => {
       try {
-        const { id, statusOnly, preview } = await readObject(request)
+        const { id, statusOnly, preview, thumbnailOnly, skipThumbnail } = await readObject(request)
         const p = store.pathsFor(id)
         const book = await readJson(join(p.dir, 'book.json')).catch(() => null)
+        if (thumbnailOnly) return json({ ok: true, thumbnail: await previewFrame(p, book) })
         const stats = book?.stats
         const waiting = !!stats?.started && !stats.combined && Date.now() - stats.started < 3600000
         if (statusOnly && waiting) return json({ ok: true, waiting })
+        const meta = await store.readMeta(id)
         if (preview)
           return json({
             ok: true,
             waiting,
             stats,
-            intro: intro(await store.readMeta(id), book),
+            title: recapTitle(meta),
+            owner: meta?.owner,
+            duration: meta?.duration,
+            count: hasTimeline(book) ? book.chapters.length : 0,
+            visualOnly: !!book?.visualOnly,
+            thumbnail: skipThumbnail ? undefined : await previewFrame(p, book),
+            intro: intro(meta, book),
             lead: book?.levels?.L1,
-            briefs: book?.chapters?.map((c) => c.brief).filter(Boolean),
+            briefs: Array.isArray(book?.chapters)
+              ? book.chapters.map((c) => c?.brief).filter(Boolean)
+              : undefined,
             summary: book?.levels?.L2?.slice(0, 600),
           })
-        const meta = await store.readMeta(id)
         return json({
           ok: true,
           waiting,
