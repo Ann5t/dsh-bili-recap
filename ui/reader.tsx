@@ -45,8 +45,11 @@ function Reader({ id, inputActions, full = false }) {
     }
   }, [id, inputActions])
   function restore() {
-    const state = JSON.parse(localStorage.getItem(key) || 'null')
-    frame.current?.contentWindow?.postMessage({ key, state: { ...state, more: true } }, '*')
+    let state
+    try {
+      state = JSON.parse(localStorage.getItem(key) || 'null')
+    } catch {}
+    frame.current?.contentWindow?.postMessage({ key, state: { more: true, ...state } }, '*')
   }
   return error ? (
     <p>{error}</p>
@@ -170,14 +173,23 @@ function Preview({ id, cached, mode, inputActions }) {
   )
 }
 function History({ inputActions } = {}) {
-  const [items, set] = useState([])
+  const [items, set] = useState(null)
   const [query, search] = useState('')
   const [selected, show] = useState('')
   const [err, fail] = useState('')
-  const reload = () =>
-    api('/history')
-      .then((r) => set(r.items))
-      .catch((e) => fail(e.message))
+  const [notice, notify] = useState('')
+  const request = useRef(0)
+  const reload = async () => {
+    const seq = ++request.current
+    try {
+      const r = await api('/history')
+      if (seq !== request.current) return
+      set(r.items)
+      fail('')
+    } catch (e) {
+      if (seq === request.current) fail(e.message)
+    }
+  }
   useEffect(() => {
     reload()
     const refresh = () => {
@@ -190,67 +202,115 @@ function History({ inputActions } = {}) {
     if (!window.confirm('仅清理当前版本未被文档或证据引用的探索截图？')) return
     try {
       const result = await api('/cleanup', { id: r.id, confirm: 'unused-frames' })
-      fail('已清理 ' + result.count + ' 张未引用截图')
+      notify('已清理 ' + result.count + ' 张未引用截图')
       await reload()
     } catch (e) {
       fail(e.message)
     }
   }
+  const term = query.trim().toLowerCase()
+  const results = (items || []).filter((r) =>
+    [r.id, r.title, r.owner, r.topic, r.headings].join(' ').toLowerCase().includes(term),
+  )
   return (
     <section className="bili-recap-card">
-      <h2>视频资料</h2>
-      <input placeholder="标题、主题、UP 主或 BV 号" value={query} onChange={(e) => search(e.target.value)} />
-      <button className="bili-recap-btn" onClick={reload}>
-        刷新进度
-      </button>
-      <p>{err}</p>
-      {items
-        .filter((r) =>
-          [r.id, r.title, r.owner, r.topic, r.headings].join(' ').toLowerCase().includes(query.toLowerCase()),
-        )
-        .map((r) => (
-          <div key={r.id} style={{ padding: '10px 0' }}>
-            <button className="bili-recap-btn" onClick={() => show(selected === r.id ? '' : r.id)}>
+      <div className="bili-recap-card-head">
+        <h2 className="bili-recap-h2">视频资料</h2>
+        <button
+          className="bili-recap-btn"
+          onClick={() => {
+            notify('')
+            reload()
+          }}
+        >
+          刷新进度
+        </button>
+      </div>
+      <input
+        className="bili-recap-input"
+        type="search"
+        aria-label="搜索视频资料"
+        placeholder="标题、主题、UP 主或 BV 号"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      {err && <p role="alert">刷新失败，请重试。{err}</p>}
+      {!err && notice && <div role="status">{notice}</div>}
+      {!err && !results.length && (
+        <div role="status" className="bili-recap-desc">
+          {!items ? (
+            '正在读取资料…'
+          ) : !items.length ? (
+            '还没有视频资料。在会话里发送 B 站视频链接即可开始。'
+          ) : (
+            <>
+              没有匹配的视频。
+              <button style={link} onClick={() => search('')}>
+                清空搜索
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {results.map((r) => (
+        <div key={r.id} style={{ padding: '10px 0', overflowWrap: 'anywhere' }}>
+          {r.readable ? (
+            <button
+              className="bili-recap-btn"
+              style={{ maxWidth: '100%', whiteSpace: 'normal', textAlign: 'left' }}
+              aria-expanded={selected === r.id}
+              onClick={() => show(selected === r.id ? '' : r.id)}
+            >
               {r.title}
             </button>
-            <div>
-              {r.owner} · {r.legacy ? '历史记录' : '图文资料'} · {r.status} · {formatBytes(r.bytes)}
-            </div>
-            {r.topic && <p>{r.topic}</p>}
-            {!r.legacy && side && layout && (
-              <button
-                style={link}
-                onClick={() => {
-                  try {
-                    layout.selectPanel(null)
-                    // The right surface mounts only after the conversation is visible.
-                    const openWhenMounted = (remaining) => {
-                      if (!side) return
-                      try {
-                        side.openTab('biliReading', { params: { id: r.id } })
-                      } catch {
-                        if (remaining > 0) requestAnimationFrame(() => openWhenMounted(remaining - 1))
-                        else layout?.selectPanel(PANEL_ID)
-                      }
-                    }
-                    requestAnimationFrame(() => openWhenMounted(12))
-                  } catch {
-                    show(r.id)
-                    fail('请在会话中打开侧栏，当前已展开正文')
-                  }
-                }}
-              >
-                在当前会话阅读 ↗
-              </button>
-            )}
-            {selected === r.id && r.canClean && (
-              <button className="bili-recap-btn" onClick={() => cleanup(r)}>
-                清理未引用截图
-              </button>
-            )}
-            {selected === r.id ? <Reader id={r.id} inputActions={inputActions} /> : null}
+          ) : (
+            <strong>{r.title}</strong>
+          )}
+          <div className="bili-recap-desc">
+            {[
+              r.owner,
+              r.legacy ? '历史记录' : r.readable ? '图文资料' : '暂无成稿',
+              r.status,
+              formatBytes(r.bytes),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </div>
-        ))}
+          {r.topic && <p>{r.topic}</p>}
+          {r.readable && !r.legacy && side && layout && (
+            <button
+              style={link}
+              onClick={() => {
+                try {
+                  layout.selectPanel(null)
+                  // The right surface mounts only after the conversation is visible.
+                  const openWhenMounted = (remaining) => {
+                    if (!side) return
+                    try {
+                      side.openTab('biliReading', { params: { id: r.id } })
+                    } catch {
+                      if (remaining > 0) requestAnimationFrame(() => openWhenMounted(remaining - 1))
+                      else layout?.selectPanel(PANEL_ID)
+                    }
+                  }
+                  requestAnimationFrame(() => openWhenMounted(12))
+                } catch {
+                  show(r.id)
+                  notify('请在会话中打开侧栏，当前已展开正文')
+                }
+              }}
+            >
+              在当前会话阅读 ↗
+            </button>
+          )}
+          {selected === r.id && r.canClean && (
+            <button className="bili-recap-btn" onClick={() => cleanup(r)}>
+              清理未引用截图
+            </button>
+          )}
+          {r.readable && selected === r.id ? <Reader id={r.id} inputActions={inputActions} /> : null}
+        </div>
+      ))}
     </section>
   )
 }

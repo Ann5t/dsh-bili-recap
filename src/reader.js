@@ -113,13 +113,22 @@ ${book.levels.L5 && (initial !== 'L5' || book.levels.L4) ? '<details id="raw"><s
 <dialog aria-label="放大画面"><img alt=""></dialog><button class="quote" id="pick" hidden>引用选文</button>
 <script nonce="${nonce}">
 const key='bili:'+${JSON.stringify(meta.workId).replaceAll('<', '\\u003c')},rows=[...document.querySelectorAll('details[data-index]')]
-const more=document.querySelector('#more')
-let timer,prev,wasOpen
+const more=document.querySelector('#more'),raw=document.querySelector('#raw')
+const sections=[...document.querySelectorAll('section[data-index]')]
+let timer,prev
 const all=document.querySelector('#expand'),sel=document.querySelector('#pick'),zoom=document.querySelector('dialog')
 function label(){if(all)all.textContent=rows.every(r=>r.open)?'收起全部':'展开全部'}
 if(all)all.onclick=()=>{const open=!rows.every(r=>r.open);rows.forEach(r=>r.open=open);label()}
-onbeforeprint=()=>{if(more){wasOpen=more.open;more.open=true}prev=rows.map(r=>r.open);rows.forEach(r=>r.open=true)}
-onafterprint=()=>{rows.forEach((r,i)=>r.open=prev[i]);if(more)more.open=wasOpen}
+onbeforeprint=()=>{
+ if(prev)return
+ clearTimeout(timer)
+ prev=[more,...rows].filter(Boolean).map(el=>[el,el.open])
+ prev.forEach(([el])=>el.open=true)
+}
+onafterprint=()=>{
+ prev?.forEach(([el,open])=>el.open=open)
+ prev=null
+}
 function quote(node,text,frameUrl){
  const a=node.closest('section')?.querySelector('h2 a')
  parent.postMessage({key,quote:frameUrl ? text+' '+frameUrl : [a?.textContent,a?.href,text].filter(Boolean).join(' ')},'*')
@@ -154,18 +163,43 @@ if(parent!==window){
  sel.onclick=()=>quote(a,(a.closest('#raw')?'原始材料':'总结')+' · '+v)
  }
 }
-function save(){
- clearTimeout(timer)
- timer=setTimeout(()=>{
- const state={more:more?.open,scroll:scrollY,open:rows.map(r=>r.open)}
+function persist(){
+ if(prev)return
+ timer=undefined
+ const anchor=[...sections,raw].findLast(el=>el?.getClientRects().length && el.getBoundingClientRect().top<=24)
+ const state={more:more?.open,raw:raw?.open,scroll:scrollY,open:rows.map(r=>r.open)}
+ if(anchor){
+   state.anchor=anchor===raw?'raw':sections.indexOf(anchor)
+   state.offset=anchor.getBoundingClientRect().top
+ }
  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
  if(parent!==window)parent.postMessage({key,state},'*')
- },150)
 }
-function restore(s){if(more)more.open=s?.more??!!s?.open?.some(Boolean);rows.forEach((r,i)=>r.open=!!s?.open?.[i]);requestAnimationFrame(()=>scrollTo(0,s?.scroll||0))}
-try{restore(JSON.parse(localStorage.getItem(key)))}catch{}
+function save(){
+ clearTimeout(timer)
+ if(!prev)timer=setTimeout(persist,150)
+}
+function restore(s){
+ if(more)more.open=s?.more??!!s?.open?.some(Boolean)
+ if(raw)raw.open=!!s?.raw
+ rows.forEach((r,i)=>r.open=!!s?.open?.[i])
+ label()
+ requestAnimationFrame(()=>{
+   const anchor=s?.anchor==='raw'?raw:Number.isInteger(s?.anchor)?sections[s.anchor]:null
+   const y=anchor?.getClientRects().length&&Number.isFinite(s.offset)
+     ?scrollY+anchor.getBoundingClientRect().top-s.offset:s?.scroll||0
+   scrollTo(0,y)
+ })
+}
+if(parent===window)try{
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(saved&&window.history)history.scrollRestoration='manual'
+ restore(saved)
+}catch{}
 addEventListener('message',e=>{if(e.source===parent&&e.data?.key===key)restore(e.data.state)})
 if(more)more.ontoggle=save
+if(raw)raw.ontoggle=save
+addEventListener('pagehide',()=>{if(timer!==undefined)persist()})
 addEventListener('scroll',save)
 rows.forEach(r=>r.ontoggle=()=>{label();save()})
 </script></html>`

@@ -6,7 +6,7 @@
  * is disposable staging for bounded WAV chunks and is removed after success.
  */
 
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { formatTime, isValidWorkId } from './url.js'
 import { transcriptSourceLabel } from './summary-export.js'
@@ -60,6 +60,13 @@ export function formatTranscriptText(meta, transcript) {
   }
   lines.push('')
   return lines.join('\n')
+}
+
+export async function ensureTranscriptText(path, meta, transcript) {
+  const info = await stat(path).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (!info?.size) await atomicWriteFile(path, formatTranscriptText(meta, transcript))
 }
 
 export class WorkStore {

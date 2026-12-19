@@ -100,6 +100,31 @@ test('incomplete books or missing screenshots cannot trigger export recovery', a
   }
 })
 
+test('reuse repairs a missing transcript export and only offers reading after publication', async (t) => {
+  const { engine, store, client, video, id } = await setup(t)
+  const { transcriptPath } = await engine.prepare('url')
+  const original = await readFile(transcriptPath, 'utf8')
+  assert.equal((await history(store))[0].readable, false)
+  client.getSubtitles = () => assert.fail('must not fetch subtitles again')
+  for (const empty of [true, false]) {
+    if (empty) await writeFile(transcriptPath, '')
+    else await rm(transcriptPath)
+    assert.ok((await engine.prepare('url')).transcriptReused)
+    assert.equal(await readFile(transcriptPath, 'utf8'), original)
+  }
+  await engine.readTranscript(id)
+  await rm(transcriptPath)
+  await engine.saveSummary(id, body, { analysis })
+  assert.equal((await history(store))[0].readable, true)
+  assert.equal(await readFile(transcriptPath, 'utf8'), original)
+  await rm(transcriptPath)
+  assert.ok(await cached(store, video, 'all'))
+  assert.equal(await readFile(transcriptPath, 'utf8'), original)
+  await writeFile(transcriptPath, 'edited')
+  await engine.prepare('url')
+  assert.equal(await readFile(transcriptPath, 'utf8'), 'edited')
+  assert.equal((await history(store))[0].readable, true)
+})
 test('missing audio proceeds to visual and requires evidence', async (t) => {
   const { engine, client, id } = await setup(t)
   client.getSubtitles = async () => ({})

@@ -1,7 +1,14 @@
 import { checkAnalysis, checkEvidence } from './validation.js'
 import { mkdir, readdir, readFile, copyFile, stat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { atomicWriteFile, readJson, writeJson, baseId, workIdFor } from './work-store.js'
+import {
+  atomicWriteFile,
+  ensureTranscriptText,
+  readJson,
+  writeJson,
+  baseId,
+  workIdFor,
+} from './work-store.js'
 import { buildSummaryMarkdown, buildSummaryFileLinks, markdownToStaticHtml } from './summary-export.js'
 import { compose, mergeAnalysis } from './compose.js'
 import { reader } from './reader.js'
@@ -74,6 +81,10 @@ export async function history(store, { sizes = true } = {}) {
         headings: book?.chapters?.map((c) => c.title).join(' '),
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
+        readable:
+          book?.legacy || !book?.levels
+            ? await exists(p.summaryHtml)
+            : Object.values(book.levels).some((value) => typeof value === 'string' && value.trim()),
         status: state?.status,
         canClean: await canClean(p, id, book, state),
         bytes: sizes ? await usage(p.dir) : undefined,
@@ -131,6 +142,7 @@ export async function cached(store, video, mode) {
     Object.assign(meta, { title: video.title, cover: video.cover, owner: video.owner })
     await store.writeMeta(id, meta)
   }
+  await ensureTranscriptText(p.transcriptText, meta, t)
   await writeMarkdown({ p, meta, t, book, initial })
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   const result = reply(p, id, mode === 'all' ? 'L2' : mode)
@@ -231,6 +243,7 @@ export async function publish(store, meta, t, body, a = {}) {
     }
   if (!body) body = composed.L4
   const structured = checkEvidence({ meta, a, chapters, frames, mode, cp, link, issues })
+  await ensureTranscriptText(p.transcriptText, meta, t)
   const all = {
     L1: composed.L1,
     L2: composed.L2,

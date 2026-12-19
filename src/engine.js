@@ -17,7 +17,7 @@ import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BILI_REFERER, BILI_UA } from './bilibili.js'
 import { runExecutable } from './ffmpeg.js'
-import { writeJson, workIdFor } from './work-store.js'
+import { ensureTranscriptText, writeJson, workIdFor } from './work-store.js'
 import { formatTime, parseTimestamp, timeSlug } from './url.js'
 import {
   buildChatMarkdown,
@@ -152,6 +152,7 @@ export class RecapEngine {
         Array.isArray(transcript.segments) &&
         (transcript.segments.length > 0 || transcript.source === 'visual')
       ) {
+        await ensureTranscriptText(paths.transcriptText, meta, transcript)
         reused = true
       } else {
         const subtitles = await this.client.getSubtitles(video.bvid, video.cid, signal)
