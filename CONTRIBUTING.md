@@ -24,12 +24,25 @@ What these commands do:
 - `npm run format` reformats JS/TSX source files with Prettier.
 - After editing files in `ui/`, run `npm run build` and commit both the source edits and the regenerated `client.js` (CI verifies `git diff --exit-code client.js`).
 
+### Prepare an npm release
+
+Use a fresh checkout of the reviewed commit with Node.js 24 and npm 11. Keep `dsh-bili-recap` as the registry name. Harness checks packages installed by registry name. A GitHub tarball URL stays a manual installation.
+
+1. Check the version in `package.json` and `package-lock.json`. If it needs to change, run `npm version <version> --no-git-tag-version`. Review the changelog, both READMEs and the migration steps in the guide. Check package ownership and the intended registry account before the first publish. For the first release, replace the temporary GitHub download examples with the bare package name, remove the pending notices and link the changelog to the npm version. Verify the public package before merging those documentation changes.
+2. Run the local workflow above. Check `git diff --exit-code client.js`, then run `npm run pack:npm`. It checks the file list, version, bundle declaration and digest and writes the archive to `dist/`. Use that same file for all remaining steps.
+3. Smoke-test the archive in a fresh consumer as described below. In an isolated Harness profile, switch an old tarball installation to a registry installation. Check an old recap, the version panel, a cancelled update, a confirmed update and a restart. Keep test versions on a private test registry.
+4. From an authenticated npm CLI, use the exact filename printed in step 2. For a stable release, run `npm publish ./dist/<filename> --access public --ignore-scripts --dry-run`. Confirm that npm selects `latest` by default. Do not force that tag over a newer stable release. For a prerelease, add `--tag next`. Review the name, version, registry and contents. If authorized, rerun the same command without `--dry-run`. Never put tokens or one-time codes in repository files or command arguments.
+5. Run `npm run verify:npm` with the original archive still in `dist/`. It reads the public registry without credentials and checks metadata, the intended tag, integrity and downloaded bytes. If publication is interrupted, check the public version before retrying. A published name and version cannot be reused.
+6. Install by name in an empty Harness profile from the public registry. Verify the loaded version and recheck updates before marking the release available. On the first release there is no earlier public npm version, so record the private upgrade test separately.
+
+Normal pushes run CI only. npm and GitHub Releases have separate publication steps.
+
 ### Tarball smoke test
 
-CI also verifies installing the packed tarball into a clean directory:
+CI verifies installation in a clean directory. To produce the same archive locally, run
 
 ```sh
-npm pack --ignore-scripts
+npm run pack:npm
 ```
 
 Install the generated `.tgz` into a fresh temporary directory with `scripts/check-install.mjs` and run `node check-install.mjs`. On a clean `DSH_HOME`, it verifies that the package activates cleanly, registers 7 model tools and 9 HTTP routes, and serves clean initial state and an empty library.
