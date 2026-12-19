@@ -205,7 +205,7 @@
         }
         const term = query.trim().toLowerCase();
         const results = (items || []).filter(
-          (r) => [r.id, r.title, r.owner, r.topic, r.headings].join(" ").toLowerCase().includes(term)
+          (r) => [r.id, r.title, r.owner, r.topic, r.headings, r.version].join(" ").toLowerCase().includes(term)
         );
         return /* @__PURE__ */ React.createElement("section", { className: "bili-recap-card" }, /* @__PURE__ */ React.createElement("div", { className: "bili-recap-card-head" }, /* @__PURE__ */ React.createElement("h2", { className: "bili-recap-h2" }, "\u89C6\u9891\u8D44\u6599"), /* @__PURE__ */ React.createElement(
           "button",
@@ -223,7 +223,7 @@
             className: "bili-recap-input",
             type: "search",
             "aria-label": "\u641C\u7D22\u89C6\u9891\u8D44\u6599",
-            placeholder: "\u6807\u9898\u3001\u4E3B\u9898\u3001UP \u4E3B\u6216 BV \u53F7",
+            placeholder: "\u6807\u9898\u3001\u5206 P\u3001\u4E3B\u9898\u3001UP \u4E3B\u6216 BV \u53F7",
             value: query,
             onChange: (e) => search(e.target.value)
           }
@@ -232,12 +232,14 @@
           {
             className: "bili-recap-btn",
             style: { maxWidth: "100%", whiteSpace: "normal", textAlign: "left" },
+            "aria-label": r.version ? r.title + " \xB7 " + r.version : void 0,
             "aria-expanded": selected === r.id,
             onClick: () => show(selected === r.id ? "" : r.id)
           },
           r.title
         ) : /* @__PURE__ */ React.createElement("strong", null, r.title), /* @__PURE__ */ React.createElement("div", { className: "bili-recap-desc" }, [
           r.owner,
+          r.version,
           r.legacy ? "\u5386\u53F2\u8BB0\u5F55" : r.readable ? "\u56FE\u6587\u8D44\u6599" : "\u6682\u65E0\u6210\u7A3F",
           r.status,
           formatBytes(r.bytes)
@@ -245,6 +247,7 @@
           "button",
           {
             style: link,
+            "aria-label": ["\u5728\u5F53\u524D\u4F1A\u8BDD\u9605\u8BFB", r.title, r.version].filter(Boolean).join(" \xB7 "),
             onClick: () => {
               try {
                 layout.selectPanel(null);

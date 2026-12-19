@@ -54,6 +54,58 @@ test('unread pages and false evidence stay draft, five-level result is reusable'
   assert.notEqual((await engine.prepare('url')).workId, id)
   assert.equal((await history(store)).length, 2)
 })
+test('history distinguishes parts and recordings without changing the source title', async (t) => {
+  const { store, video } = await setup(t)
+  const add = async (page, pageTitle, cid, createdAt) => {
+    const meta = { ...video, page, pageCount: 2, pageTitle, cid, createdAt, fetchedAt: createdAt }
+    meta.workId = workIdFor(meta)
+    await store.ensure(meta.workId)
+    await store.writeMeta(meta.workId, meta)
+    return meta.workId
+  }
+  const first = await add(1, '选择镜头', 11, '2026-12-16T12:00:00Z')
+  const second = await add(2, '测光和曝光', 12, '2026-12-17T12:00:00Z')
+  const revision = await add(2, '测光和曝光', 13, '2026-12-19T12:00:00Z')
+  const items = await history(store)
+  assert.deepEqual(
+    items.map((item) => item.id),
+    [revision, second, first],
+  )
+  assert.match(items[2].title, /P1 选择镜头/)
+  assert.equal(items[2].version, undefined)
+  for (const item of items.slice(0, 2)) {
+    assert.match(item.title, /P2 测光和曝光/)
+    assert.match(item.version, /收录/)
+  }
+  assert.notEqual(items[0].version, items[1].version)
+  assert.equal((await store.readMeta(second)).title, video.title)
+  await add(2, '测光和曝光', 14, '2026-12-19T12:00:00Z')
+  const [, list] = sessionTools({ tools: { register: (tool) => tool } }, {}, store)
+  const rows = (await list.execute({}, { agent: {} })).items.filter((r) => r.title.includes('测光和曝光'))
+  assert.equal(rows.length, 3)
+  assert.equal(new Set(rows.map((r) => r.version)).size, 3)
+})
+
+test('a renamed part refreshes history and escaped reader headings on a cache hit', async (t) => {
+  const { store, engine, video } = await setup(t)
+  Object.assign(video, { page: 2, pageCount: 3, pageTitle: '旧标题', watchUrl: video.watchUrl + '?p=2' })
+  const id = workIdFor(video)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, body, { analysis })
+  video.pageTitle = '光圈 <快门> & ISO'
+  const hit = await cached(store, video, 'all')
+  assert.match(hit.chatMarkdown, /L2 cached/)
+  const [row] = await history(store)
+  assert.equal(row.title, '演示 · P2 光圈 <快门> & ISO')
+  assert.equal(row.id, id)
+  assert.equal(row.watchUrl, video.watchUrl)
+  const html = await readFile(store.pathsFor(id).summaryHtml, 'utf8')
+  assert.ok(html.includes('<h1>演示 · P2 光圈 &lt;快门&gt; &amp; ISO</h1>'))
+  assert.ok(html.includes('?p=2'))
+  assert.doesNotMatch(html, /旧标题|<快门>/)
+})
+
 test('planning restores missing exports from the saved book without overwriting notes', async (t) => {
   const { engine, store, video, id } = await setup(t)
   await engine.prepare('url')
@@ -746,6 +798,7 @@ test('closing the native cost dialog cancels without a permit or a pending chat 
 test('native choice grants only explicit consent, skip and cancellation stop', async (t) => {
   const { store, engine, video } = await setup(t)
   video.duration = 4000
+  Object.assign(video, { page: 2, pageCount: 3, pageTitle: '测光和曝光' })
   const { sessionTools } = await import('../src/session.js')
   const exec = { agent: { session: { seq: 0, snapshotEvents: () => [] } } }
   let answer, asked
@@ -780,6 +833,7 @@ test('native choice grants only explicit consent, skip and cancellation stop', a
   answer = { selected: ['继续分析'] }
   assert.ok((await request()).permit)
   assert.equal(asked.agent, exec.agent)
+  assert.match(asked.questions[0].question, /P2 测光和曝光/)
   assert.match(asked.questions[0].question, /¥/)
   assert.deepEqual(
     asked.questions[0].options.map((x) => x.label),

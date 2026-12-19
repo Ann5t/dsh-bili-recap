@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { textFromMessageContent } from './bilibili.js'
 import { history, cached, checkpoint } from './library.js'
 import { reader } from './reader.js'
+import { recapTitle } from './summary-export.js'
 import { readJson, writeJson, workIdFor, atomicWriteFile } from './work-store.js'
 import { join } from 'node:path'
 
@@ -384,7 +385,7 @@ export function sessionTools(ctx, engine, store) {
           if (!session?.snapshotEvents) throw Error('无法核实费用确认，请停止')
           quotes.delete(session)
           const question =
-            (video.title ? '《' + video.title + '》' : '这条视频') +
+            (video.title ? '《' + recapTitle(video) + '》' : '这条视频') +
             '预计花费 ¥' +
             amount.toFixed(2) +
             '，实际费用可能更高。继续分析吗？'
@@ -446,11 +447,12 @@ export function sessionTools(ctx, engine, store) {
       async ({ workId, level, includeDraft }) => {
         if (!workId)
           return {
-            items: (await history(store, { sizes: false })).map(({ id, title, owner, topic }) => ({
+            items: (await history(store, { sizes: false })).map(({ id, title, owner, topic, version }) => ({
               id,
               title,
               owner,
               topic,
+              version,
             })),
           }
         const p = store.pathsFor(workId),

@@ -5,8 +5,8 @@
  * server route: only the owner browser reaches an exact Fetch route.
  */
 
-import { intro } from './reader.js'
-import { reader } from './reader.js'
+import { intro, reader } from './reader.js'
+import { recapTitle } from './summary-export.js'
 import { clearExploration, history } from './library.js'
 import { join } from 'node:path'
 import { readJson } from './work-store.js'
@@ -96,7 +96,7 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
         return json({
           ok: true,
           waiting,
-          title: meta?.title,
+          title: recapTitle(meta),
           html:
             book?.levels && meta && !book.legacy
               ? reader(p, meta, book, book.initial || 'L2')

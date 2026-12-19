@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { escapeHtml as esc, markdownToStaticHtml } from './summary-export.js'
+import { escapeHtml as esc, markdownToStaticHtml, recapTitle } from './summary-export.js'
 
 export function intro(meta, book) {
   const a = book?.analysis
@@ -26,6 +26,7 @@ export function intro(meta, book) {
 }
 
 export function reader(p, meta, book, initial) {
+  const title = esc(recapTitle(meta))
   const start = intro(meta, book)
   const lead = start.text
     ? start.text
@@ -91,7 +92,7 @@ export function reader(p, meta, book, initial) {
 
   return `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'">
-<title>${esc(meta.title)}</title><style>
+<title>${title}</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light dark;--bg:white;--ink:#242930;--accent:#2658a0;--line:#dfe4eb}
 @media screen and (prefers-color-scheme:dark){:root{--bg:#191c21;--ink:#e6ebf2;--accent:#98bffd;--line:#3a414a}}
@@ -107,7 +108,7 @@ blockquote{border-left:3px solid var(--line);padding-left:1em;margin-left:0}
 img{max-width:100%;border-radius:9px;cursor:zoom-in}dialog{border:0;padding:3px}dialog img{max-height:88vh;cursor:zoom-out}dialog::backdrop{background:#000a}
 body:not(.embedded) .quote{display:none}#pick{position:fixed;background:#2351a0;color:white;padding:6px;border-radius:6px}
 @media print{button,#more>summary,section summary{display:none!important}section{break-inside:avoid}}
-</style><small>${esc(meta.owner)} · P${Number(meta.page)} · <a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/${esc(meta.bvid)}?p=${Number(meta.page)}">原视频 ↗</a></small><h1>${esc(meta.title)}</h1>
+</style><small>${esc(meta.owner)} · <a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/${esc(meta.bvid)}?p=${Number(meta.page) || 1}">原视频 ↗</a></small><h1>${title}</h1>
 <article id="L2">${rich ? overview + details : html(content(initial) || book.levels[keys[0]] || '') + extra}</article>
 ${book.levels.L5 && (initial !== 'L5' || book.levels.L4) ? '<details id="raw"><summary>原始材料</summary>' + html(book.levels.L5) + '</details>' : ''}
 <dialog aria-label="放大画面"><img alt=""></dialog><button class="quote" id="pick" hidden>引用选文</button>

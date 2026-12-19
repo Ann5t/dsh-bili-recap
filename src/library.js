@@ -9,7 +9,13 @@ import {
   baseId,
   workIdFor,
 } from './work-store.js'
-import { buildSummaryMarkdown, buildSummaryFileLinks, markdownToStaticHtml } from './summary-export.js'
+import {
+  buildSummaryMarkdown,
+  buildSummaryFileLinks,
+  formatLocalTime,
+  markdownToStaticHtml,
+  recapTitle,
+} from './summary-export.js'
 import { compose, mergeAnalysis } from './compose.js'
 import { reader } from './reader.js'
 
@@ -64,18 +70,20 @@ export async function history(store, { sizes = true } = {}) {
   for (const base of await entries(store.root)) {
     if (!/^BV[a-zA-Z0-9]+-p\d+$/.test(base)) continue
     const versions = await entries(join(store.dirFor(base), 'versions'))
+    const group = []
     for (const id of [base, ...versions.filter((v) => /^\d+-\d+$/.test(v)).map((v) => base + '__' + v)]) {
       const p = store.pathsFor(id)
       const meta = await store.readMeta(id).catch(() => null)
       if (!meta) continue
-      const { title, owner, watchUrl, fetchedAt } = meta
+      const { owner, watchUrl, createdAt, fetchedAt } = meta
       const book = await readJson(file(p, 'book')).catch(() => null)
       const state = await readJson(file(p, 'progress')).catch(() => null)
-      items.push({
+      group.push({
         id,
-        title,
+        title: recapTitle(meta),
         owner,
         watchUrl,
+        createdAt,
         fetchedAt,
         topic: book?.levels?.L1?.slice(0, 160),
         headings: book?.chapters?.map((c) => c.title).join(' '),
@@ -90,6 +98,18 @@ export async function history(store, { sizes = true } = {}) {
         bytes: sizes ? await usage(p.dir) : undefined,
       })
     }
+    if (group.length > 1) {
+      const seen = new Set()
+      for (const item of group) {
+        const time = formatLocalTime(item.createdAt || item.fetchedAt)
+        const source = item.id.split('__')[1]
+        item.version = time ? time + ' 收录' : ''
+        if (source && (!time || seen.has(time)))
+          item.version = [item.version, '片源 ' + source].filter(Boolean).join(' · ')
+        seen.add(time)
+      }
+    }
+    items.push(...group)
   }
   return items.sort((a, b) => String(b.fetchedAt).localeCompare(String(a.fetchedAt)))
 }
@@ -138,8 +158,11 @@ export async function cached(store, video, mode) {
   )
     return
   for (const frame of book.images) if (!validImage(frame) || !(await exists(join(p.dir, frame)))) return
-  if (meta.title !== video.title || meta.cover !== video.cover || meta.owner !== video.owner) {
-    Object.assign(meta, { title: video.title, cover: video.cover, owner: video.owner })
+  const current = { title: video.title, cover: video.cover, owner: video.owner }
+  if (video.pageTitle) current.pageTitle = video.pageTitle
+  if (video.pageCount) current.pageCount = video.pageCount
+  if (Object.entries(current).some(([key, value]) => meta[key] !== value)) {
+    Object.assign(meta, current)
     await store.writeMeta(id, meta)
   }
   await ensureTranscriptText(p.transcriptText, meta, t)

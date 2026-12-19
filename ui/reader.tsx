@@ -223,7 +223,7 @@ function History({ inputActions } = {}) {
   }
   const term = query.trim().toLowerCase()
   const results = (items || []).filter((r) =>
-    [r.id, r.title, r.owner, r.topic, r.headings].join(' ').toLowerCase().includes(term),
+    [r.id, r.title, r.owner, r.topic, r.headings, r.version].join(' ').toLowerCase().includes(term),
   )
   return (
     <section className="bili-recap-card">
@@ -244,7 +244,7 @@ function History({ inputActions } = {}) {
           className="bili-recap-input"
           type="search"
           aria-label="搜索视频资料"
-          placeholder="标题、主题、UP 主或 BV 号"
+          placeholder="标题、分 P、主题、UP 主或 BV 号"
           value={query}
           onChange={(e) => search(e.target.value)}
         />
@@ -284,6 +284,7 @@ function History({ inputActions } = {}) {
             <button
               className="bili-recap-btn"
               style={{ maxWidth: '100%', whiteSpace: 'normal', textAlign: 'left' }}
+              aria-label={r.version ? r.title + ' · ' + r.version : undefined}
               aria-expanded={selected === r.id}
               onClick={() => show(selected === r.id ? '' : r.id)}
             >
@@ -295,6 +296,7 @@ function History({ inputActions } = {}) {
           <div className="bili-recap-desc">
             {[
               r.owner,
+              r.version,
               r.legacy ? '历史记录' : r.readable ? '图文资料' : '暂无成稿',
               r.status,
               formatBytes(r.bytes),
@@ -306,6 +308,7 @@ function History({ inputActions } = {}) {
           {r.readable && !r.legacy && side && layout && (
             <button
               style={link}
+              aria-label={['在当前会话阅读', r.title, r.version].filter(Boolean).join(' · ')}
               onClick={() => {
                 try {
                   layout.selectPanel(null)

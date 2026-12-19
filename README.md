@@ -36,7 +36,7 @@ https://www.bilibili.com/video/BV1JHJD6fEU8
 ## 看完以后
 
 - **继续追问**　在内嵌阅读器点 **引用本节**、**引用画面**，或划词后点 **引用选文**。关键数字、小字和图表请对照原片核实。
-- **找回旧视频**　打开左侧 **B站视频**，搜标题、UP 主或 BV 号。命中同一片源的完整记录时，重发链接会复用回顾。[历史与复用条件](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)
+- **找回旧视频**　打开左侧 **B站视频**，搜标题、UP 主或 BV 号。开发版还能搜分 P 名称。命中同一片源的完整记录时，重发链接会复用回顾。[历史与复用条件](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)
 - **离线分享**　只发 `summary.html` 就能离线看图文。要改文字，保留 `summary.md` 和同目录的 `images/`。修改 Markdown 不会同步到阅读器。[文件与隐私](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
 
 仅支持有权观看的普通投稿，包括分 P 和短链。番剧、直播、互动视频等[不在支持范围内](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#支持范围与能力限制)。若看到 **仅据画面整理**，口述内容未经核验。[如何补回语音](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#为什么只拿到了视觉版)

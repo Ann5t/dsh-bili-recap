@@ -36,7 +36,7 @@ The first analysis can take a while. Look for a **recap card in the same chat**.
 ## Return to a recap
 
 - **Ask a follow-up.** In the embedded reader, quote a section (**引用本节**), a frame (**引用画面**) or selected text (**引用选文**). Verify small labels, numbers and charts against the original video.
-- **Find an earlier video.** Open **Bilibili videos** in the sidebar and search by title, creator or BV ID. Resending a link reuses a complete recap when the source version and requested coverage match.
+- **Find an earlier video.** Open **Bilibili videos** in the sidebar and search by title, creator or BV ID. The development build also supports part titles. Resending a link reuses a complete recap when the source version and requested coverage match.
 - **Share offline.** Send just `summary.html` for a self-contained illustrated copy. To edit the text, keep `summary.md` next to its `images/` directory. Markdown edits stay separate from the reader and HTML.
 
 Only regular uploads you can access are supported, including multi-part videos and short links. Series, livestreams and interactive videos are out of scope. **仅据画面整理** means speech could not be verified. Check the connection and speech service before resending the link. A retry may incur charges.

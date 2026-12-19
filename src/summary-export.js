@@ -19,8 +19,15 @@ export function escapeHtml(value) {
     .replaceAll("'", '&#39;')
 }
 
+export function recapTitle(meta) {
+  const title = String(meta?.title ?? '').trim()
+  if (!(meta?.pageCount > 1 || meta?.page > 1)) return title
+  const part = String(meta.pageTitle ?? '').trim()
+  return title + ' · P' + (Number(meta.page) || 1) + (part && part !== title ? ' ' + part : '')
+}
+
 /** @param {unknown} value */
-function formatGeneratedAt(value) {
+export function formatLocalTime(value) {
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const parts = new Intl.DateTimeFormat('zh-CN', {
@@ -61,7 +68,7 @@ export function buildSummaryMarkdown({ meta, transcript, body, generatedAt = new
     Number(meta?.pageCount) > 1
       ? ` · P${meta.page}/${meta.pageCount}${meta.pageTitle ? ` ${meta.pageTitle}` : ''}`
       : ''
-  const stamp = formatGeneratedAt(generatedAt)
+  const stamp = formatLocalTime(generatedAt)
   const source = transcriptSourceLabel(transcript)
   const bodyText = String(body ?? '')
     .replace(/\r\n/g, '\n')
