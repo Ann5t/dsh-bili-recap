@@ -135,6 +135,8 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
     route('/api/bili-recap/ffmpeg/path', ['POST'], async (request) => {
       try {
         const input = await readObject(request)
+        if (['downloading', 'extracting'].includes(ffmpeg.getState().status))
+          return json({ ok: false, error: 'FFmpeg 正在安装，完成后再更改路径。' }, 409)
         await settings.setFfmpegPath(typeof input.path === 'string' ? input.path : '')
         const ffmpegState = await ffmpeg.detect({ force: true })
         return json({ ok: true, ffmpeg: ffmpegState, manualFfmpegPath: await settings.getFfmpegPath() })
@@ -154,6 +156,8 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
 
     route('/api/bili-recap/ffmpeg/download', ['POST'], async () => {
       try {
+        if (await settings.getFfmpegPath())
+          return json({ ok: false, error: '已指定 FFmpeg 路径。请先清除手动路径，再使用自动下载。' }, 409)
         // Start or join the single managed download. The page polls /state for
         // progress; this request returns without holding an HTTP response for
         // the whole 100+ MiB transfer.

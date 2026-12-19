@@ -3,11 +3,11 @@
  *
  * The plugin never redistributes FFmpeg. On Windows x64 it can download the
  * gyan.dev "release essentials" build into the DSH cache directory, checking
- * both its HTTPS origin and the SHA-256 published beside the archive. On other
- * platforms the user supplies a path or has it on PATH.
+ * the published SHA-256 before extracting it. Other platforms require a
+ * user-supplied path or a system installation.
  */
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { mkdir, open, readFile, rename, rm, stat, chmod } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -25,6 +25,53 @@ export const FFMPEG_DOWNLOAD = Object.freeze({
   sizeHint: 119_467_219,
   label: 'FFmpeg release essentials (gyan.dev)',
 })
+
+// The publisher's release asset and its independently pinned GitHub digest
+// must be updated together. Never get the fallback hash from the failed request.
+const mirror = {
+  url: 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip',
+  sha256: 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd',
+}
+
+async function fetchArchive(fetchImpl, download, signal) {
+  const options = { headers: { 'User-Agent': agent }, signal }
+  async function primary(url) {
+    let response
+    try {
+      response = await fetchImpl(url, options)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (
+        download === FFMPEG_DOWNLOAD &&
+        ['ETIMEDOUT', 'ECONNRESET', 'UND_ERR_CONNECT_TIMEOUT', 'EAI_AGAIN'].includes(error.cause?.code)
+      )
+        return null
+      throw error
+    }
+    if (download === FFMPEG_DOWNLOAD && [500, 502, 503, 504].includes(response.status)) {
+      await response.body?.cancel()
+      return null
+    }
+    if (!response.ok)
+      throw new Error(
+        `下载 FFmpeg ${url === download.checksumUrl ? '校验值' : '压缩包'}失败：HTTP ${response.status}`,
+      )
+    return response
+  }
+  // Request the checksum first so that a temporary outage never costs two downloads.
+  const checksum = await primary(download.checksumUrl)
+  if (checksum) {
+    const expected = (await checksum.text()).match(/\b([0-9a-fA-F]{64})\b/)?.[1]?.toLowerCase()
+    if (!expected) throw new Error('FFmpeg 校验值格式无效')
+    signal.throwIfAborted()
+    const response = await primary(download.url)
+    if (response) return { response, expected }
+  }
+  signal.throwIfAborted()
+  const response = await fetchImpl(mirror.url, options)
+  if (!response.ok) throw new Error(`FFmpeg 主站暂时不可用，GitHub 镜像下载失败：HTTP ${response.status}`)
+  return { response, expected: mirror.sha256 }
+}
 
 /**
  * Run an executable with a bounded timeout. `maxBuffer` is intentionally
@@ -169,6 +216,7 @@ export class FfmpegRuntime {
     this.getManualPath = getManualPath
     this.platform = platform
     this.arch = arch
+    this.canDownload = platform === 'win32' && arch === 'x64'
     this.fetchImpl = fetchImpl
     this.download = download
     this.binDir = join(cacheDir, 'bin')
@@ -179,7 +227,7 @@ export class FfmpegRuntime {
   }
 
   getState() {
-    return cloneState(this.state)
+    return { ...cloneState(this.state), canDownload: this.canDownload }
   }
 
   _setState(partial) {
@@ -194,8 +242,7 @@ export class FfmpegRuntime {
    */
   async detect({ signal, force = false } = {}) {
     if (!force && this.state.status === 'ok' && this.state.path) return this.getState()
-    if (!force && (this.state.status === 'downloading' || this.state.status === 'extracting'))
-      return this.getState()
+    if (this._downloadPromise) return this.getState()
     // A failed detection/download remains visible until an explicit retry or
     // a new manual path, instead of silently turning into "missing".
     if (!force && this.state.status === 'error') return this.getState()
@@ -305,7 +352,7 @@ export class FfmpegRuntime {
   async _downloadManaged(parent) {
     const deadline = AbortSignal.timeout(600000)
     const signal = parent ? AbortSignal.any([parent, deadline]) : deadline
-    if (this.platform !== 'win32' || this.arch !== 'x64') {
+    if (!this.canDownload) {
       this._setState({
         status: 'error',
         error: '自动下载仅支持 Windows x64；请安装 FFmpeg 并在设置里填写可执行文件路径。',
@@ -315,34 +362,26 @@ export class FfmpegRuntime {
       })
       return this.getState()
     }
-    await mkdir(this.tempDir, { recursive: true })
-    await mkdir(this.binDir, { recursive: true })
-    const archive = join(this.tempDir, 'ffmpeg-release-essentials.zip.part')
-    this._setState({
-      status: 'downloading',
-      source: 'managed',
-      error: null,
-      progress: { received: 0, total: null },
-      checkedAt: new Date().toISOString(),
-    })
+    const attempt = randomUUID()
+    const archive = join(this.tempDir, `ffmpeg-${attempt}.zip.part`)
+    const tempBinary = `${this.managedPath}.${attempt}.part.exe`
     try {
-      const response = await this.fetchImpl(this.download.url, {
-        headers: { 'User-Agent': agent },
-        signal,
-        redirect: 'follow',
-      })
-      if (!response.ok || response.body === null) throw new Error(`下载 FFmpeg 失败：HTTP ${response.status}`)
+      await mkdir(this.tempDir, { recursive: true })
+      await mkdir(this.binDir, { recursive: true })
+      signal.throwIfAborted()
+      const { response, expected } = await fetchArchive(this.fetchImpl, this.download, signal)
+      if (response.body === null) throw new Error('FFmpeg 下载内容为空')
       const total = Number(response.headers.get('content-length'))
       const tracker = { received: 0, total: Number.isFinite(total) && total > 0 ? total : null }
       this._setState({ progress: { ...tracker } })
-      const archiveHandle = await open(archive, 'w')
+      const archiveHandle = await open(archive, 'wx')
       try {
         const reader = response.body.getReader()
         while (true) {
           const { done, value } = await reader.read()
           if (done) break
           if (value && value.byteLength > 0) {
-            await archiveHandle.write(value)
+            await archiveHandle.writeFile(value)
             tracker.received += value.byteLength
             this._setState({ progress: { ...tracker } })
           }
@@ -354,14 +393,6 @@ export class FfmpegRuntime {
         throw new Error(`FFmpeg 下载不完整（${tracker.received}/${tracker.total} 字节）`)
       }
 
-      const checksumResponse = await this.fetchImpl(this.download.checksumUrl, {
-        headers: { 'User-Agent': agent },
-        signal,
-      })
-      if (!checksumResponse.ok) throw new Error(`下载 FFmpeg 校验值失败：HTTP ${checksumResponse.status}`)
-      const checksumText = await checksumResponse.text()
-      const expected = checksumText.match(/\b([0-9a-fA-F]{64})\b/)?.[1]?.toLowerCase()
-      if (!expected) throw new Error('FFmpeg 校验值格式无效')
       const actual = await hashFile(archive)
       if (actual !== expected)
         throw new Error(`FFmpeg 压缩包 SHA-256 校验失败（期望 ${expected}，实际 ${actual}）`)
@@ -380,11 +411,9 @@ export class FfmpegRuntime {
       )
       if (!entryName) throw new Error('FFmpeg 压缩包里没有找到 bin/ffmpeg.exe')
       signal.throwIfAborted()
-      const tempBinary = `${this.managedPath}.part.exe`
-      await rm(tempBinary, { force: true })
-      const binaryHandle = await open(tempBinary, 'w')
+      const binaryHandle = await open(tempBinary, 'wx')
       try {
-        await binaryHandle.write(entries[entryName])
+        await binaryHandle.writeFile(entries[entryName])
       } finally {
         await binaryHandle.close()
       }
@@ -396,7 +425,6 @@ export class FfmpegRuntime {
       } catch {
         /* not meaningful on Windows */
       }
-      await rm(archive, { force: true })
       const found = await inspectFfmpeg(this.managedPath)
       this._setState({
         ...found,
@@ -418,6 +446,9 @@ export class FfmpegRuntime {
         checkedAt: new Date().toISOString(),
       })
       return this.getState()
+    } finally {
+      // A cancelled download must not remove a different Harness process's files.
+      await Promise.allSettled([rm(archive, { force: true }), rm(tempBinary, { force: true })])
     }
   }
 

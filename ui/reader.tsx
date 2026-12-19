@@ -86,16 +86,18 @@ function Card({ code, streaming, children, inputActions }) {
   return <Preview key={id} id={id} cached={reuse === 'cached'} mode={mode} inputActions={inputActions} />
 }
 const link = {
-  color: '#4776db',
+  color: 'color-mix(in srgb, #4776db 68%, var(--dsw-alias-label-primary, currentColor))',
   background: 'transparent',
   cursor: 'pointer',
   border: 0,
+  margin: 0,
   padding: '6px 0',
   font: 'inherit',
 }
 function Preview({ id, cached, mode, inputActions }) {
   const [info, set] = useState(null),
     [inline, show] = useState(false)
+  const [attempt, retry] = useState(0)
   useEffect(() => {
     let stop = false,
       timer
@@ -104,17 +106,23 @@ function Preview({ id, cached, mode, inputActions }) {
         const r = await api('/reader', { id, preview: true })
         if (stop) return
         set(r)
-        if (!cached && r.waiting && n < 12) timer = setTimeout(() => load(n + 1), 2500)
+        if (cached || !r.waiting) return
       } catch {
-        if (!stop) set({})
+        if (stop) return
+        if (n === 0) {
+          set({})
+          return
+        }
+        // Keep the readable recap and retry a transient usage refresh on the same schedule.
       }
+      if (n < 12) timer = setTimeout(() => load(n + 1), 2500)
     }
     load()
     return () => {
       stop = true
       clearTimeout(timer)
     }
-  }, [id, cached])
+  }, [id, cached, attempt])
   function open() {
     try {
       if (side) {
@@ -124,31 +132,36 @@ function Preview({ id, cached, mode, inputActions }) {
     } catch {}
     show(!inline)
   }
-  const b = info?.briefs || [],
-    s = info?.stats
+  const intro = mode !== 'L1' ? info?.intro : null
+  const brief = intro?.text || info?.lead || info?.summary || info?.briefs?.[0]
+  const s = info?.stats
   return (
     <div style={{ lineHeight: 1.85, overflowWrap: 'anywhere' }}>
-      {info ? (
-        <>
-          {mode !== 'L1' && info.intro?.text ? (
-            <>
-              <p style={{ whiteSpace: 'pre-line' }}>{info.intro.text}</p>
-              {info.intro.url && (
-                <a href={info.intro.url} target="_blank" rel="noreferrer">
-                  {info.intro.label}
-                </a>
-              )}
-            </>
-          ) : (
-            <p>{info.lead || info.summary || b[0]}</p>
-          )}
-        </>
-      ) : (
-        '正在读取视频资料…'
-      )}
-      <button style={link} onClick={open}>
-        {inline ? '收起图文' : '查看完整图文 ↗'}
-      </button>
+      <p style={{ whiteSpace: 'pre-line', marginBottom: 4 }}>
+        {!info ? '正在读取视频资料…' : brief || '暂时无法读取简述。'}
+      </p>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 20px' }}>
+        {info && !brief && (
+          <button
+            type="button"
+            style={link}
+            onClick={() => {
+              set(null)
+              retry((n) => n + 1)
+            }}
+          >
+            重新读取简述
+          </button>
+        )}
+        {intro?.url && (
+          <a href={intro.url} target="_blank" rel="noreferrer" style={link}>
+            {intro.label}
+          </a>
+        )}
+        <button type="button" style={link} onClick={open}>
+          {inline ? '收起图文' : '查看完整图文 ↗'}
+        </button>
+      </div>
       {cached ? (
         <div>
           <small>已复用历史资料 · 未重新分析视频</small>
@@ -226,14 +239,16 @@ function History({ inputActions } = {}) {
           刷新进度
         </button>
       </div>
-      <input
-        className="bili-recap-input"
-        type="search"
-        aria-label="搜索视频资料"
-        placeholder="标题、主题、UP 主或 BV 号"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-      />
+      {(items?.length > 0 || query) && (
+        <input
+          className="bili-recap-input"
+          type="search"
+          aria-label="搜索视频资料"
+          placeholder="标题、主题、UP 主或 BV 号"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
       {err && <p role="alert">刷新失败，请重试。{err}</p>}
       {!err && notice && <div role="status">{notice}</div>}
       {!err && !results.length && (
@@ -241,7 +256,18 @@ function History({ inputActions } = {}) {
           {!items ? (
             '正在读取资料…'
           ) : !items.length ? (
-            '还没有视频资料。在会话里发送 B 站视频链接即可开始。'
+            <>
+              <p>还没有视频资料。把一条 B 站普通投稿链接发到会话里，回顾会出现在这里。</p>
+              <p>
+                公开视频无需填写 B 站凭据。DeepSeek 会处理字幕、截图或音频，可能产生费用。预计新增费用超过 ¥1
+                时会先询问。
+              </p>
+              {layout && (
+                <button className="bili-recap-btn" onClick={() => layout.selectPanel(null)}>
+                  返回会话
+                </button>
+              )}
+            </>
           ) : (
             <>
               没有匹配的视频。

@@ -710,6 +710,39 @@ test('recovered ASR chunks never report a no-speech reason or a second audio cha
   assert.equal(tr.asrSeconds, 0)
 })
 
+test('closing the native cost dialog cancels without a permit or a pending chat quote', async (t) => {
+  const { store, engine, video } = await setup(t)
+  video.duration = 4000
+  const { sessionTools, resumeQuote } = await import('../src/session.js')
+  const session = { seq: 0, snapshotEvents: () => [] }
+  const controller = new AbortController()
+  const exec = { agent: { session }, signal: controller.signal }
+  let code = 'ASK_CANCELLED'
+  const [plan] = sessionTools(
+    {
+      tools: { register: (x) => x },
+      userQuestions: {
+        ask() {
+          throw Object.assign(new Error('question closed'), { code })
+        },
+      },
+    },
+    engine,
+    store,
+  )
+  const request = () => plan.execute({ url: video.watchUrl, refresh: true }, exec)
+  const result = await request()
+  assert.equal(result.cancelled, true)
+  assert.equal(result.permit, undefined)
+  assert.equal(result.needsConfirmation, undefined)
+  assert.equal(resumeQuote(session, '继续'), undefined)
+  code = 'CALLER_NOT_LIVE'
+  await assert.rejects(request, { code })
+  code = 'ASK_CANCELLED'
+  controller.abort()
+  await assert.rejects(request, { name: 'AbortError' })
+})
+
 test('native choice grants only explicit consent, skip and cancellation stop', async (t) => {
   const { store, engine, video } = await setup(t)
   video.duration = 4000

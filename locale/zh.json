@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "B站视频回顾",
-    "description": "在聊天里发 B 站视频链接就能自动生成带时间戳、图文并茂的视频回顾：优先站方字幕，没有可用字幕时用 DSH 内置 DeepSeek ASR；子代理按需抽帧，用 deepseek-flash 核验画面并写出摘要。复用当前 DeepSeek 账号，可选 B 站 Cookie 访问账号有权限的内容，并自动检测/下载 FFmpeg。产物包含 summary.md、images/ 和单文件 summary.html。仅支持 B 站普通投稿。"
+    "description": "在会话里发一条 B 站普通投稿链接，获得简述、带时间链接的截图和离线图文。使用 DeepSeek 账号分析，可能产生费用。"
   }
 }

@@ -9,30 +9,28 @@ window.__ModuleLoader__.load({
     const NS = 'bili-recap'
     const PANEL_ID = 'bili-recap-settings'
     const API_BASE = '/api/bili-recap'
-    const SKIP_KEY = 'dsh-bili-recap:skip-cookie-guide'
 
     const zh = {
       nav: 'B站视频',
-      eyebrow: 'Bili Recap',
       title: 'B站视频设置',
-      subtitle:
-        '管理 B 站登录凭据与 FFmpeg 运行时。在聊天里发一个 B 站视频链接或说“总结这个视频”就会自动开始。',
+      subtitle: '在会话里发送一条 B 站普通投稿链接，回顾卡片会显示在原会话。看公开视频可以先不登录 B 站。',
+      billing:
+        '默认分析整条视频。字幕、截图等材料会交给 DeepSeek，缺少字幕时还可能发送音频。按账号用量计费，预计新增费用超过 ¥1 才会先询问，实际扣费可能更高。',
       loading: '正在读取插件状态…',
       loadFailed: '无法读取插件状态。',
       retryLoad: '重新读取',
       cookieTitle: 'B 站账号（可选）',
-      cookieDesc: '配置后，可访问登录可见、大会员画质或账号有权观看的投稿；不填也能总结公开视频。',
+      cookieDesc: '如需观看登录可见的投稿，或获取更高画质和账号可用的字幕，再配置 B 站账号。',
       configured: '已配置',
       notConfigured: '未配置',
       cookieConfiguredDesc: '已配置 B 站 Cookie。插件会用它访问你有权限的内容，已保存的值不会显示在界面上。',
-      cookieGuideIntro: '首次使用按下列步骤获取 SESSDATA 的值（只保存在本机 DSH 凭据库）：',
+      cookieGuideIntro: '只需 SESSDATA 的值，插件会将它保存在本机 Harness 凭据库中。',
       cookieStep1: '在浏览器打开 bilibili.com 并登录。',
       cookieStep2: '按 F12 打开开发者工具，切到“应用”（Application）→ Cookies → https://www.bilibili.com。',
       cookieStep3: '找到 SESSDATA，复制它的“值”（Value）。',
       cookieStep4: '把值粘贴到下面这一行：不用写 SESSDATA=，也不用带分号。',
-      cookieSessdataLabel: 'SESSDATA（必填，登录凭证）',
-      cookieSessdataDesc:
-        'B 站的登录会话 Cookie：插件用它代表你的账号读取登录可见内容。它是唯一需要填写的字段。',
+      cookieSessdataLabel: 'SESSDATA（B 站登录凭证）',
+      cookieSessdataDesc: '请勿把登录凭证发到聊天或反馈里。保存后不会在这里显示。',
       cookieSessdataPlaceholder: '粘贴 SESSDATA 的值',
       cookieSave: '保存 Cookie',
       cookieReplace: '更换 Cookie',
@@ -40,14 +38,15 @@ window.__ModuleLoader__.load({
       cookieClear: '清除 Cookie',
       cookieSkip: '暂不配置，仅使用公开访问',
       cookieSetup: '配置 B 站账号',
-      cookieSkipped: '未配置 B 站账号，当前按公开访问处理。',
       cookieEmptyError: '请先填写 SESSDATA 的值。',
       cookieSaved: 'B 站 Cookie 已保存。',
       cookieCleared: 'B 站 Cookie 已清除。',
       cookieClearConfirm: '清除已保存的 B 站 Cookie？清除后将按公开访问处理。',
       ffmpegTitle: 'FFmpeg 运行时',
-      ffmpegDesc:
-        '用来把音轨切成 ASR 分片，以及按时间点抽帧。优先用本机已有版本；没有时自动下载托管版本到 DSH 缓存并校验。',
+      ffmpegDesc: '用于提取音频和截图。显示“可用”后，无需再填路径。',
+      ffmpegManualHelp: '请先安装 FFmpeg，加入系统 PATH 后重新检测，或在下方填写可执行文件的完整路径。',
+      ffmpegManualFix: '请修改路径并保存，或清除手动路径以恢复自动检测。',
+      ffmpegChangePath: '更改 FFmpeg 路径',
       ffmpegStatusOk: '可用',
       ffmpegStatusMissing: '未找到',
       ffmpegStatusDownloading: '下载中',
@@ -60,7 +59,7 @@ window.__ModuleLoader__.load({
       ffmpegSourceManual: '手动设置',
       ffmpegSourcePath: '系统 PATH',
       ffmpegSourceManaged: '插件托管',
-      ffmpegDownloadingText: '正在下载便携版 FFmpeg（来自 gyan.dev，约 119 MB）…',
+      ffmpegDownloadingText: '正在下载 FFmpeg（约 119 MB，来自 gyan.dev 或其 GitHub 镜像）…',
       ffmpegExtractingText: '下载完成，正在校验 SHA-256 并解压…',
       ffmpegMissingText: '未找到 FFmpeg。会自动下载约 119 MB 的便携版，校验后放进 DSH 缓存目录。',
       ffmpegRetryDownload: '重试下载',
@@ -74,7 +73,6 @@ window.__ModuleLoader__.load({
       ffmpegPathCleared: '已清除手动路径。',
       ffmpegRedetected: '已重新检测 FFmpeg。',
       ffmpegPathEmptyError: '请先填写 ffmpeg 执行文件路径。',
-      downloadStarted: '已开始下载 FFmpeg。',
       ffmpegManualNotUsed: '已保存的手动路径当前未被使用，正在使用自动检测到的版本。',
       dataTitle: '输出与数据',
       dataDesc:
@@ -85,10 +83,11 @@ window.__ModuleLoader__.load({
 
     const en = {
       nav: 'Bilibili videos',
-      eyebrow: 'Bili Recap',
       title: 'Bilibili video settings',
       subtitle:
-        'Manage Bilibili sign-in credentials and the FFmpeg runtime. Send a Bilibili video link in chat or say "summarize this video" to start automatically.',
+        'Send a regular Bilibili video link in a chat. The recap appears in the same chat. Try public videos without signing in to Bilibili.',
+      billing:
+        'By default the plugin analyzes the full video. DeepSeek processes captions, screenshots and, when captions are missing, audio. Usage is billed to your account. Only estimates above ¥1 prompt for approval. Actual charges may be higher.',
       loading: 'Reading plugin state…',
       loadFailed: 'Could not read plugin state.',
       retryLoad: 'Try again',
@@ -100,30 +99,33 @@ window.__ModuleLoader__.load({
       cookieConfiguredDesc:
         'A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.',
       cookieGuideIntro:
-        'First-time setup — get the SESSDATA value using these steps (stored only in the local DSH credential store):',
+        'Only the SESSDATA value is needed. Harness stores it locally in its credential store.',
       cookieStep1: 'Open bilibili.com in your browser and sign in.',
       cookieStep2:
         'Press F12 to open DevTools, then choose Application → Cookies → https://www.bilibili.com.',
       cookieStep3: 'Find SESSDATA and copy its Value.',
       cookieStep4: 'Paste the value into the single field below. No cookie name or semicolon is needed.',
-      cookieSessdataLabel: 'SESSDATA (required, session credential)',
+      cookieSessdataLabel: 'SESSDATA (Bilibili session credential)',
       cookieSessdataDesc:
-        'Bilibili login-session cookie. The plugin uses it to read login-only content as your account; it is the only field you need to fill in.',
+        'Keep this value out of chats and issue reports. It stays hidden after you save it.',
       cookieSessdataPlaceholder: 'Paste the SESSDATA Value',
       cookieSave: 'Save Cookie',
       cookieReplace: 'Replace Cookie',
       cookieCancel: 'Cancel',
       cookieClear: 'Clear Cookie',
-      cookieSkip: 'Skip for now — public access only',
+      cookieSkip: 'Use public access',
       cookieSetup: 'Set up Bilibili account',
-      cookieSkipped: 'No Bilibili account configured; currently using public access.',
       cookieEmptyError: 'Enter the SESSDATA value first.',
       cookieSaved: 'Bilibili Cookie saved.',
       cookieCleared: 'Bilibili Cookie cleared.',
       cookieClearConfirm: 'Clear the saved Bilibili Cookie? Public access will be used afterwards.',
       ffmpegTitle: 'FFmpeg runtime',
-      ffmpegDesc:
-        'Used to split audio for ASR and to extract frames at timestamps. An existing local FFmpeg is preferred; otherwise the plugin downloads and verifies a managed copy in the DSH cache.',
+      ffmpegDesc: 'Extracts audio and video frames. If the status is Available, no setup is needed.',
+      ffmpegManualHelp:
+        'Install FFmpeg, add it to PATH and check again, or enter the full path to the executable below.',
+      ffmpegManualFix:
+        'Correct the path and save it, or clear the manual path to resume automatic detection.',
+      ffmpegChangePath: 'Change FFmpeg path',
       ffmpegStatusOk: 'Available',
       ffmpegStatusMissing: 'Not found',
       ffmpegStatusDownloading: 'Downloading',
@@ -136,7 +138,7 @@ window.__ModuleLoader__.load({
       ffmpegSourceManual: 'Manual path',
       ffmpegSourcePath: 'System PATH',
       ffmpegSourceManaged: 'Managed by plugin',
-      ffmpegDownloadingText: 'Downloading the portable FFmpeg build from gyan.dev (about 119 MB)…',
+      ffmpegDownloadingText: 'Downloading FFmpeg from gyan.dev or its GitHub mirror (about 119 MB)…',
       ffmpegExtractingText: 'Download finished. Verifying SHA-256 and extracting…',
       ffmpegMissingText:
         'FFmpeg was not found. The plugin will download the portable build (about 119 MB), verify it, and place it in the DSH cache.',
@@ -151,7 +153,6 @@ window.__ModuleLoader__.load({
       ffmpegPathCleared: 'Manual path cleared.',
       ffmpegRedetected: 'FFmpeg checked again.',
       ffmpegPathEmptyError: 'Enter the ffmpeg executable path first.',
-      downloadStarted: 'FFmpeg download started.',
       ffmpegManualNotUsed:
         'The saved manual path is not currently used; the automatically detected version is active.',
       dataTitle: 'Output and data',
@@ -162,23 +163,29 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.bili-recap-page{box-sizing:border-box;height:100%;overflow-y:auto;padding:24px 28px 44px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px}
+.bili-recap-page{
+  --bili-success:color-mix(in srgb,var(--dsw-alias-state-success-primary) 46%,var(--dsw-alias-label-primary));
+  --bili-warn:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 46%,var(--dsw-alias-label-primary));
+  --bili-error:color-mix(in srgb,var(--dsw-alias-state-error-primary) 56%,var(--dsw-alias-label-primary));
+  box-sizing:border-box;height:100%;overflow-y:auto;padding:24px 28px 44px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px}
 .bili-recap-inner{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.bili-recap-eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-brand-primary)}
 .bili-recap-title{margin:4px 0 0;font-size:20px;line-height:28px;font-weight:600}
 .bili-recap-subtitle{margin:6px 0 0;color:var(--dsw-alias-label-secondary)}
 .bili-recap-card{box-sizing:border-box;padding:16px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:10px}
-.bili-recap-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bili-recap-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bili-recap-h2{margin:0;font-size:15px;line-height:22px;font-weight:600}
 .bili-recap-desc{margin:0;color:var(--dsw-alias-label-secondary)}
-.bili-recap-muted{color:var(--dsw-alias-label-secondary)}
-.bili-recap-ok{color:var(--dsw-alias-state-success-primary)}
-.bili-recap-warn{color:var(--dsw-alias-state-warn-primary)}
-.bili-recap-error{color:var(--dsw-alias-state-error-primary)}
+.bili-recap-muted{color:var(--dsw-alias-label-secondary);margin:0}
+.bili-recap-card,.bili-recap-subtitle{overflow-wrap:anywhere}
+.bili-recap-card summary{cursor:pointer;color:var(--dsw-alias-label-primary);padding:4px 0}
+.bili-recap-card details[open] summary{margin-bottom:8px}
+.bili-recap-card summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.bili-recap-warn{color:var(--bili-warn)}
+.bili-recap-error{color:var(--bili-error)}
 .bili-recap-badge{display:inline-flex;align-items:center;box-sizing:border-box;padding:2px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;line-height:16px;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
-.bili-recap-badge--ok{color:var(--dsw-alias-state-success-primary);border-color:var(--dsw-alias-state-success-primary)}
-.bili-recap-badge--warn{color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
-.bili-recap-badge--error{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.bili-recap-badge--ok{color:var(--bili-success);border-color:var(--bili-success)}
+.bili-recap-badge--warn{color:var(--bili-warn);border-color:var(--bili-warn)}
+.bili-recap-badge--error{color:var(--bili-error);border-color:var(--bili-error)}
 .bili-recap-badge--idle{color:var(--dsw-alias-label-secondary)}
 .bili-recap-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .bili-recap-btn{box-sizing:border-box;padding:5px 11px;border-radius:8px;cursor:pointer;font:inherit;line-height:20px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2)}
@@ -195,7 +202,7 @@ window.__ModuleLoader__.load({
 .bili-recap-field-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bili-recap-input{box-sizing:border-box;min-width:0;flex:none;width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;resize:vertical}
 .bili-recap-field-row .bili-recap-input{flex:1 1 320px}
-.bili-recap-input::placeholder{color:var(--dsw-alias-state-idle-primary)}
+.bili-recap-input::placeholder{color:var(--dsw-alias-label-secondary);opacity:1}
 .bili-recap-input:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .bili-recap-kv{margin:0;display:flex;flex-direction:column;gap:4px}
 .bili-recap-kv-row{display:flex;gap:10px;align-items:flex-start}
@@ -207,27 +214,11 @@ window.__ModuleLoader__.load({
 .bili-recap-progress-bar--indeterminate{width:35%;animation:bili-recap-indeterminate 1.4s ease-in-out infinite}
 @keyframes bili-recap-indeterminate{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
 @media (prefers-reduced-motion:reduce){.bili-recap-progress-bar--indeterminate{animation:none;width:100%}}
-.bili-recap-notice{border:1px solid var(--dsw-alias-state-success-primary);border-radius:10px;padding:8px 12px;color:var(--dsw-alias-state-success-primary);background:var(--dsw-alias-bg-layer-1)}
-.bili-recap-error-box{border:1px solid var(--dsw-alias-state-error-primary);border-radius:10px;padding:8px 12px;color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);white-space:pre-wrap;word-break:break-word}
+.bili-recap-notice{border:1px solid var(--dsw-alias-state-success-primary);border-radius:10px;padding:8px 12px;color:var(--bili-success);background:var(--dsw-alias-bg-layer-1)}
+.bili-recap-error-box{border:1px solid var(--dsw-alias-state-error-primary);border-radius:10px;padding:8px 12px;color:var(--bili-error);background:var(--dsw-alias-bg-layer-1);white-space:pre-wrap;word-break:break-word}
 .bili-recap-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font-size:12px;padding-top:2px}
 @media (max-width:640px){.bili-recap-page{padding:16px 14px 30px}}
 `.trim()
-
-    function readSkipped() {
-      try {
-        return window.localStorage.getItem(SKIP_KEY) === '1'
-      } catch {
-        return false
-      }
-    }
-
-    function writeSkipped(value) {
-      try {
-        window.localStorage.setItem(SKIP_KEY, value ? '1' : '0')
-      } catch {
-        /* local storage may be unavailable */
-      }
-    }
 
     async function api(path, payload) {
       const init = { method: payload === undefined ? 'GET' : 'POST', credentials: 'same-origin' }
@@ -293,12 +284,12 @@ window.__ModuleLoader__.load({
 
       const [state, setState] = useState(null)
       const [loadError, setLoadError] = useState('')
+      const [progressError, setProgressError] = useState('')
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState('')
       const [sessdataDraft, setSessdataDraft] = useState('')
       const [showCookieForm, setShowCookieForm] = useState(false)
-      const [skipped, setSkipped] = useState(readSkipped)
       const [pathDraft, setPathDraft] = useState('')
       const [pathInitialized, setPathInitialized] = useState(false)
       const autoAttempted = useRef(false)
@@ -327,17 +318,25 @@ window.__ModuleLoader__.load({
       }, [state, pathInitialized])
 
       const ffmpegStatus = state?.ffmpeg?.status
+      const canDownload = state?.ffmpeg?.canDownload === true && !state.manualFfmpegPath
       useEffect(() => {
         if (ffmpegStatus !== 'downloading' && ffmpegStatus !== 'extracting') return undefined
         let alive = true
-        const timer = window.setInterval(() => {
-          api('/state')
-            .then((data) => {
-              if (alive) setState(data)
-            })
-            .catch((reason) => {
-              if (alive) setError(String(reason?.message ?? reason))
-            })
+        let checking = false
+        const timer = window.setInterval(async () => {
+          if (checking) return
+          checking = true
+          try {
+            const data = await api('/state')
+            if (!alive) return
+            setProgressError('')
+            // A progress response can predate a change to the Bilibili account.
+            setState((previous) => ({ ...previous, ffmpeg: data.ffmpeg }))
+          } catch (reason) {
+            if (alive) setProgressError(String(reason?.message ?? reason))
+          } finally {
+            checking = false
+          }
         }, 1000)
         return () => {
           alive = false
@@ -346,7 +345,7 @@ window.__ModuleLoader__.load({
       }, [ffmpegStatus])
 
       useEffect(() => {
-        if (ffmpegStatus === 'missing' && !autoAttempted.current) {
+        if (canDownload && ffmpegStatus === 'missing' && !autoAttempted.current) {
           autoAttempted.current = true
           api('/ffmpeg/download', {})
             .then((data) => {
@@ -357,13 +356,7 @@ window.__ModuleLoader__.load({
               setError(String(reason?.message ?? reason))
             })
         }
-      }, [ffmpegStatus])
-
-      async function reloadState() {
-        const data = await api('/state')
-        setState(data)
-        return data
-      }
+      }, [canDownload, ffmpegStatus])
 
       async function run(action, task) {
         if (busy !== '') return
@@ -420,22 +413,16 @@ window.__ModuleLoader__.load({
         })
       }
 
-      function skipCookie() {
-        setSkipped(true)
-        writeSkipped(true)
+      function closeCookie() {
+        setShowCookieForm(false)
         setSessdataDraft('')
-      }
-
-      function setupCookie() {
-        setSkipped(false)
-        writeSkipped(false)
+        setError('')
       }
 
       function downloadFfmpeg() {
         run('download', async () => {
           const result = await api('/ffmpeg/download', {})
           mergeFfmpegResult(result)
-          setNotice(tr('downloadStarted'))
         })
       }
 
@@ -443,7 +430,7 @@ window.__ModuleLoader__.load({
         run('redetect', async () => {
           const result = await api('/ffmpeg/redetect', {})
           mergeFfmpegResult(result)
-          setNotice(tr('ffmpegRedetected'))
+          if (result.ffmpeg?.status === 'ok') setNotice(tr('ffmpegRedetected'))
         })
       }
 
@@ -457,7 +444,7 @@ window.__ModuleLoader__.load({
           const result = await api('/ffmpeg/path', { path: value })
           mergeFfmpegResult(result)
           setPathDraft(result.manualFfmpegPath ?? value)
-          setNotice(tr('ffmpegPathSaved'))
+          if (result.ffmpeg?.status === 'ok') setNotice(tr('ffmpegPathSaved'))
         })
       }
 
@@ -488,7 +475,6 @@ window.__ModuleLoader__.load({
 
       function cookieCard() {
         const configured = state?.cookie?.configured === true
-        const editing = showCookieForm || (!configured && !skipped)
         const children = [
           h(
             'div',
@@ -517,18 +503,17 @@ window.__ModuleLoader__.load({
               ),
             )
           }
-        } else if (skipped && !showCookieForm) {
-          children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieSkipped')))
+        } else if (!showCookieForm) {
           children.push(
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('cookieSetup'), setupCookie, { primary: true }),
+              button(tr('cookieSetup'), () => setShowCookieForm(true)),
             ),
           )
         }
 
-        if (editing) {
+        if (showCookieForm) {
           if (!configured) {
             children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieGuideIntro')))
             children.push(
@@ -569,12 +554,7 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'bili-recap-actions' },
               button(tr('cookieSave'), saveCookie, { primary: true }),
-              configured
-                ? button(tr('cookieCancel'), () => {
-                    setShowCookieForm(false)
-                    setSessdataDraft('')
-                  })
-                : button(tr('cookieSkip'), skipCookie),
+              button(tr(configured ? 'cookieCancel' : 'cookieSkip'), closeCookie),
             ),
           )
         }
@@ -614,6 +594,11 @@ window.__ModuleLoader__.load({
           ),
           h('p', { className: 'bili-recap-desc' }, tr('ffmpegDesc')),
         ]
+
+        if (progressError)
+          children.push(
+            h('p', { className: 'bili-recap-error', role: 'alert' }, tr('loadFailed') + ' ' + progressError),
+          )
 
         if (status === 'ok') {
           children.push(
@@ -688,22 +673,32 @@ window.__ModuleLoader__.load({
             ),
           )
         } else if (status === 'missing') {
-          children.push(h('p', { className: 'bili-recap-warn' }, tr('ffmpegMissingText')))
+          children.push(
+            h(
+              'p',
+              { className: 'bili-recap-warn' },
+              tr(canDownload ? 'ffmpegMissingText' : 'ffmpegManualHelp'),
+            ),
+          )
           children.push(
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('ffmpegDownload'), downloadFfmpeg, { primary: true }),
+              canDownload && button(tr('ffmpegDownload'), downloadFfmpeg, { primary: true }),
               button(tr('ffmpegRedetect'), redetectFfmpeg),
             ),
           )
         } else if (status === 'error') {
-          children.push(h('p', { className: 'bili-recap-error' }, ff.error || tr('ffmpegStatusError')))
+          children.push(
+            h('p', { className: 'bili-recap-error', role: 'alert' }, ff.error || tr('ffmpegStatusError')),
+          )
+          if (state.manualFfmpegPath)
+            children.push(h('p', { className: 'bili-recap-desc' }, tr('ffmpegManualFix')))
           children.push(
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('ffmpegRetryDownload'), downloadFfmpeg, { primary: true }),
+              canDownload && button(tr('ffmpegRetryDownload'), downloadFfmpeg, { primary: true }),
               button(tr('ffmpegRedetect'), redetectFfmpeg),
             ),
           )
@@ -711,34 +706,39 @@ window.__ModuleLoader__.load({
           children.push(h('p', { className: 'bili-recap-muted' }, tr('loading')))
         }
 
-        children.push(
+        const pathField = h(
+          'div',
+          { className: 'bili-recap-field' },
+          h(
+            'label',
+            { className: 'bili-recap-label', htmlFor: 'bili-recap-ffmpeg-path' },
+            tr('ffmpegManualLabel'),
+          ),
           h(
             'div',
-            { className: 'bili-recap-field' },
-            h(
-              'label',
-              { className: 'bili-recap-label', htmlFor: 'bili-recap-ffmpeg-path' },
-              tr('ffmpegManualLabel'),
-            ),
-            h(
-              'div',
-              { className: 'bili-recap-field-row' },
-              h('input', {
-                id: 'bili-recap-ffmpeg-path',
-                className: 'bili-recap-input',
-                type: 'text',
-                value: pathDraft,
-                placeholder: tr('ffmpegManualPlaceholder'),
-                spellCheck: false,
-                onChange: (event) => setPathDraft(event.target.value),
-              }),
-              button(tr('ffmpegSavePath'), savePath, { disabled: pathDraft.trim() === '' }),
-              button(tr('ffmpegClearPath'), clearPath, {
-                disabled: pathDraft.trim() === '' && !state.manualFfmpegPath,
-              }),
-            ),
+            { className: 'bili-recap-field-row' },
+            h('input', {
+              id: 'bili-recap-ffmpeg-path',
+              className: 'bili-recap-input',
+              type: 'text',
+              value: pathDraft,
+              placeholder: tr('ffmpegManualPlaceholder'),
+              spellCheck: false,
+              onChange: (event) => setPathDraft(event.target.value),
+            }),
+            button(tr('ffmpegSavePath'), savePath, { disabled: pathDraft.trim() === '' }),
+            button(tr('ffmpegClearPath'), clearPath, {
+              disabled: pathDraft.trim() === '' && !state.manualFfmpegPath,
+            }),
           ),
         )
+        if (status !== 'downloading' && status !== 'extracting') {
+          children.push(
+            status === 'ok' && !state.manualFfmpegPath
+              ? h('details', null, h('summary', null, tr('ffmpegChangePath')), pathField)
+              : pathField,
+          )
+        }
 
         return h('section', { className: 'bili-recap-card' }, ...children)
       }
@@ -757,9 +757,9 @@ window.__ModuleLoader__.load({
       const header = h(
         'header',
         null,
-        h('div', { className: 'bili-recap-eyebrow' }, tr('eyebrow')),
         h('h1', { className: 'bili-recap-title' }, tr('title')),
         h('p', { className: 'bili-recap-subtitle' }, tr('subtitle')),
+        h('p', { className: 'bili-recap-subtitle' }, tr('billing')),
       )
 
       let content
@@ -797,8 +797,8 @@ window.__ModuleLoader__.load({
         content = [
           error ? h('div', { className: 'bili-recap-error-box', role: 'alert' }, error) : null,
           notice ? h('div', { className: 'bili-recap-notice', role: 'status' }, notice) : null,
-          cookieCard(),
           ffmpegCard(),
+          cookieCard(),
           dataCard(),
         ]
       }

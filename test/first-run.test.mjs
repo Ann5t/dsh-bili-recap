@@ -18,7 +18,7 @@ test('save and clear FFmpeg path before the first video creates any folders', as
   assert.equal(await new SettingsStore(options).getFfmpegPath(), '')
 })
 
-test('settings API reports the installed package version on a clean profile', async (t) => {
+test('fresh settings report the installed version and recover from an invalid manual FFmpeg path', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'recap-version-'))
   const oldHome = process.env.DSH_HOME
   t.after(async () => {
@@ -45,4 +45,21 @@ test('settings API reports the installed package version on a clean profile', as
     new Request('http://localhost/api/bili-recap/state'),
   )
   assert.equal((await response.json()).version, manifest.version)
+  const setPath = (path) =>
+    routes.get('/api/bili-recap/ffmpeg/path')(
+      new Request('http://localhost/api/bili-recap/ffmpeg/path', {
+        method: 'POST',
+        body: JSON.stringify({ path }),
+      }),
+    )
+  const invalid = join(root, 'missing', 'ffmpeg.exe')
+  const failed = await (await setPath(invalid)).json()
+  assert.equal(failed.ffmpeg.status, 'error')
+  assert.equal(failed.manualFfmpegPath, invalid)
+  const download = await routes.get('/api/bili-recap/ffmpeg/download')()
+  assert.equal(download.status, 409)
+  assert.match((await download.json()).error, /清除手动路径/)
+  const recovered = await (await setPath('')).json()
+  assert.equal(recovered.manualFfmpegPath, '')
+  assert.ok(['missing', 'ok'].includes(recovered.ffmpeg.status))
 })

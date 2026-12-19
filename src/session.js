@@ -42,6 +42,8 @@ async function confirmCost(service, exec, question) {
       : a.selected?.length === 1 && a.selected[0] === '继续分析'
   } catch (error) {
     signal?.throwIfAborted()
+    // Harness rejects the request when the user closes the question group.
+    if (error?.code === 'ASK_CANCELLED') return false
     if (error?.code === 'NO_PROVIDER') return
     throw error
   } finally {

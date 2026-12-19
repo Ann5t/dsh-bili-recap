@@ -7,7 +7,7 @@ Thanks for taking a look at **dsh-bili-recap**.
 - Node.js `>=24`
 - DeepSeek Harness `^0.3.0-rc.2`
 
-The plugin is developed and manually tested on Windows desktop Harness `0.3.0-rc.2`. CI runs automated checks on `ubuntu-latest` and `windows-latest` with Node.js 24.
+Use Node.js 24 to match the Windows and Linux CI jobs. The desktop app bundles its own Node.js runtime.
 
 ## Local workflow
 
@@ -20,7 +20,7 @@ npm run check
 What these commands do:
 
 - `npm run build` bundles `ui/client.js`, `ui/reader.tsx`, and `ui/recap-turn.js` into the committed `client.js` using `ui/build.mjs` (esbuild). Host modules (`index.js` and `src/*.js`) run directly as ESM without a build step.
-- `npm run check` runs ESLint (`npm run lint`), Prettier verification (`npm run format:check`), `node --check client.js`, the full Node test suite (`npm test`, 81 tests), and the packaging whitelist check (`npm run check:pack`).
+- `npm run check` runs ESLint, Prettier, `node --check client.js`, the full Node test suite and the package file check. Check the test runner's pass, failure and skip counts.
 - `npm run format` reformats JS/TSX source files with Prettier.
 - After editing files in `ui/`, run `npm run build` and commit both the source edits and the regenerated `client.js` (CI verifies `git diff --exit-code client.js`).
 
@@ -36,7 +36,9 @@ Install the generated `.tgz` into a fresh temporary directory with `scripts/chec
 
 ### Testing inside DeepSeek Harness
 
-Install the local checkout directory (or a locally packed `.tgz`) into your active DSH profile via the plugin manager. After changing Host files in a linked local checkout, recompose the plugin row (`plugin_manager` `set_plugin` with its entry id) or restart Harness before testing so Host and client run the same version.
+Use a separate test profile. Install either the checkout directory or the generated `.tgz` through the plugin manager. When testing a tarball, start Harness **outside this checkout**. Starting it inside the package can load the local code even when the manager lists the installed tarball. Restart after an upgrade and compare the version in the manager with the version at the bottom of the settings page before testing.
+
+Check the public-video path with no Bilibili cookie, then try an invalid FFmpeg path and clear it. Verify that the library is empty on a new profile and that a previous recap reopens after an upgrade. A live analysis sends material to DeepSeek and may incur charges.
 
 ## Repository layout
 
