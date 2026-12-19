@@ -68,7 +68,7 @@ npm run build
 npm run check
 ```
 
-`npm run check` runs ESLint, Prettier checks, a syntax check on `client.js`, all 81 tests, and the tarball pack check. Use `npm pack --ignore-scripts` to create a local `.tgz` package.
+`npm run check` runs ESLint, Prettier checks, a syntax check on `client.js`, the full test suite, and the tarball pack check. Use `npm pack --ignore-scripts` to create a local `.tgz` package.
 
 [Contributing](CONTRIBUTING.md) · [Glossary](GLOSSARY.md) · [Design decisions](docs/adr) · [Issues](https://github.com/Ann5t/dsh-bili-recap/issues)
 

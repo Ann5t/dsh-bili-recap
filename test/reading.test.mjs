@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { WorkStore, workIdFor, baseId } from '../src/work-store.js'
 import { RecapEngine } from '../src/engine.js'
 import { cached, history } from '../src/library.js'
-import { meter, requiresConfirmation, estimate } from '../src/session.js'
+import { sessionTools, meter, requiresConfirmation, estimate } from '../src/session.js'
 
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), 'recap-'))
@@ -54,6 +54,52 @@ test('unread pages and false evidence stay draft, five-level result is reusable'
   assert.notEqual((await engine.prepare('url')).workId, id)
   assert.equal((await history(store)).length, 2)
 })
+test('planning restores missing exports from the saved book without overwriting notes', async (t) => {
+  const { engine, store, video, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, body, { analysis })
+  const p = store.pathsFor(id)
+  const level = join(p.dir, 'levels', 'L4', 'summary.md')
+  const original = await readFile(p.summaryMd, 'utf8')
+  const originalLevel = await readFile(level, 'utf8')
+  await writeFile(p.summaryMd, 'my edits')
+  await rm(p.summaryHtml)
+  await rm(join(p.dir, 'levels', 'L4'), { recursive: true })
+  const [plan] = sessionTools({ tools: { register: (tool) => tool } }, engine, store)
+  const run = () =>
+    plan.execute({ url: video.watchUrl }, { agent: { session: { seq: 1, snapshotEvents: () => [] } } })
+  assert.match((await run()).chatMarkdown, /L2 cached/)
+  assert.ok((await readFile(p.summaryHtml, 'utf8')).includes(body))
+  assert.equal(await readFile(p.summaryMd, 'utf8'), 'my edits')
+  assert.equal(await readFile(level, 'utf8'), originalLevel)
+  await rm(p.summaryMd)
+  await writeFile(level, 'chapter notes')
+  assert.match((await run()).chatMarkdown, /L2 cached/)
+  assert.equal(await readFile(p.summaryMd, 'utf8'), original)
+  assert.equal(await readFile(level, 'utf8'), 'chapter notes')
+})
+
+test('incomplete books or missing screenshots cannot trigger export recovery', async (t) => {
+  const { engine, store, video, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, body, { analysis })
+  const p = store.pathsFor(id)
+  const path = join(p.dir, 'book.json')
+  const book = JSON.parse(await readFile(path, 'utf8'))
+  await rm(p.summaryHtml)
+  for (const patch of [
+    { levels: null },
+    { levels: { ...book.levels, L5: ' ' } },
+    { images: ['images/frame-404.jpg'] },
+  ]) {
+    await writeFile(path, JSON.stringify({ ...book, ...patch }))
+    assert.equal(await cached(store, video, 'all'), undefined)
+    await assert.rejects(readFile(p.summaryHtml), { code: 'ENOENT' })
+  }
+})
+
 test('missing audio proceeds to visual and requires evidence', async (t) => {
   const { engine, client, id } = await setup(t)
   client.getSubtitles = async () => ({})

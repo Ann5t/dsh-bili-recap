@@ -78,6 +78,11 @@ export function reader(p, meta, book, initial) {
         '</details>',
       ].join('')
     : ''
+  const fullText = book.levels.L4
+  const extra =
+    !rich && fullText && initial !== 'L4' && fullText !== book.levels[initial]
+      ? '<details id="more"><summary>继续看完整图文</summary>' + html(fullText) + '</details>'
+      : ''
   const fallback = book.levels.L4?.match(/!\[[^\]]*\]\(images\/[^)]+\)/)?.[0]
   const content = (k) =>
     k === 'L2' && fallback && !book.levels.L2?.includes('![')
@@ -103,7 +108,7 @@ img{max-width:100%;border-radius:9px;cursor:zoom-in}dialog{border:0;padding:3px}
 body:not(.embedded) .quote{display:none}#pick{position:fixed;background:#2351a0;color:white;padding:6px;border-radius:6px}
 @media print{button,#more>summary,section summary{display:none!important}section{break-inside:avoid}}
 </style><small>${esc(meta.owner)} · P${Number(meta.page)} · <a target="_blank" rel="noreferrer" href="https://www.bilibili.com/video/${esc(meta.bvid)}?p=${Number(meta.page)}">原视频 ↗</a></small><h1>${esc(meta.title)}</h1>
-<article id="L2">${rich ? overview + details : html(content(initial) || book.levels[keys[0]] || '')}</article>
+<article id="L2">${rich ? overview + details : html(content(initial) || book.levels[keys[0]] || '') + extra}</article>
 ${book.levels.L5 && (initial !== 'L5' || book.levels.L4) ? '<details id="raw"><summary>原始材料</summary>' + html(book.levels.L5) + '</details>' : ''}
 <dialog aria-label="放大画面"><img alt=""></dialog><button class="quote" id="pick" hidden>引用选文</button>
 <script nonce="${nonce}">

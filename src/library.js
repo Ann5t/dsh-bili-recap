@@ -17,7 +17,7 @@ async function canClean(p, id, book, state) {
 }
 const exists = (path) =>
   stat(path).then(
-    (s) => s.size > 0,
+    (s) => s.isFile() && s.size > 0,
     () => false,
   )
 const entries = (dir) => readdir(dir).catch(() => [])
@@ -108,29 +108,31 @@ export async function cached(store, video, mode) {
   const id = workIdFor(video),
     p = store.pathsFor(id)
   const book = await readJson(file(p, 'book')).catch(() => null)
-  if (
-    !book ||
-    book.visualOnly ||
-    book.legacy ||
-    book.draft ||
-    !(await exists(p.summaryHtml)) ||
-    !(await exists(p.summaryMd))
-  )
+  if (!book?.levels || book.visualOnly || book.legacy || book.draft || !Array.isArray(book.images)) return
+  const keys = Object.keys(book.levels)
+  if (keys.some((k) => !/^L[1-5]$/.test(k) || typeof book.levels[k] !== 'string' || !book.levels[k].trim()))
     return
-  if (!(mode === 'all' ? Object.keys(book.levels).length === 5 : book.levels[mode])) return
+  if (mode === 'all' ? keys.length !== 5 : !keys.includes(mode)) return
+  const initial = book.initial || (keys.includes('L2') ? 'L2' : keys[0])
+  if (!keys.includes(initial)) return
   const t = await store.readTranscript(id).catch(() => null)
   if (!t?.complete || +t.cid !== +video.cid || !Array.isArray(t.segments)) return
   const meta = await store.readMeta(id).catch(() => null)
-  if (!meta) return
+  if (
+    !meta ||
+    meta.workId !== id ||
+    baseId(meta) !== baseId(video) ||
+    +meta.cid !== +video.cid ||
+    Math.round(meta.duration * 1000) !== Math.round(video.duration * 1000)
+  )
+    return
+  for (const frame of book.images) if (!validImage(frame) || !(await exists(join(p.dir, frame)))) return
   if (meta.title !== video.title || meta.cover !== video.cover || meta.owner !== video.owner) {
     Object.assign(meta, { title: video.title, cover: video.cover, owner: video.owner })
     await store.writeMeta(id, meta)
   }
-  for (const k of Object.keys(book.levels)) {
-    if (!/^L[1-5]$/.test(k) || !(await exists(join(p.dir, 'levels', k, 'summary.md')))) return
-  }
-  for (const frame of book.images || []) if (!validImage(frame) || !(await exists(join(p.dir, frame)))) return
-  await atomicWriteFile(p.summaryHtml, reader(p, meta, book, book.initial || 'L2'))
+  await writeMarkdown({ p, meta, t, book, initial })
+  await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   const result = reply(p, id, mode === 'all' ? 'L2' : mode)
   result.chatMarkdown = result.chatMarkdown.replace('\n```', ' cached\n```')
   return result
@@ -177,20 +179,28 @@ async function normalizeAnalysis(p, meta, prior, visualOnly, a, body) {
   return { analysis: a, body, link, mode }
 }
 
-async function persistBook({ p, meta, t, book, old, selected, initial, levels }) {
+async function writeMarkdown({ p, meta, t, book, initial, selected }) {
+  const missingOnly = !selected
   const md = (content) => buildSummaryMarkdown({ meta, transcript: t, body: content })
-  for (const [key, value] of Object.entries(selected)) {
+  for (const [key, value] of Object.entries(selected || book.levels)) {
     const dir = join(p.dir, 'levels', key)
+    const path = join(dir, 'summary.md')
+    if (missingOnly && (await exists(path))) continue
     await mkdir(dir, { recursive: true })
-    await atomicWriteFile(join(dir, 'summary.md'), md(value).replaceAll('](images/', '](../../images/'))
+    await atomicWriteFile(path, md(value).replaceAll('](images/', '](../../images/'))
   }
+  if (!missingOnly || !(await exists(p.summaryMd)))
+    await atomicWriteFile(p.summaryMd, md(book.levels.L4 || book.levels[initial]))
+}
+
+async function persistBook({ p, meta, t, book, old, selected, initial }) {
   if (old && !old.draft && (await exists(p.summaryHtml)) && (await exists(p.summaryMd))) {
     const prev = join(p.dir, 'previous')
     await mkdir(prev, { recursive: true })
     for (const name of ['summary.html', 'summary.md', 'book.json'])
       await copyFile(join(p.dir, name), join(prev, name))
   }
-  await atomicWriteFile(p.summaryMd, md(levels.L4 || selected[initial]))
+  await writeMarkdown({ p, meta, t, book, initial, selected })
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   await writeJson(file(p, 'book'), book)
 }
@@ -293,7 +303,7 @@ export async function publish(store, meta, t, body, a = {}) {
   }
   const initial = mode === 'all' ? 'L2' : mode
   book.initial = initial
-  await persistBook({ p, meta, t, book, old, selected, initial, levels })
+  await persistBook({ p, meta, t, book, old, selected, initial })
   await rm(file(p, 'draft'), { force: true })
   await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成', 'delivered')
   return {

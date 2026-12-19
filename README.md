@@ -68,7 +68,7 @@ npm run build
 npm run check
 ```
 
-`npm run check` 会依次执行 ESLint、Prettier 格式校验、`client.js` 语法检查、81 项单元测试与打包白名单校验。需要本地构建安装包时运行 `npm pack --ignore-scripts`。
+`npm run check` 会依次执行 ESLint、Prettier 格式校验、`client.js` 语法检查、全套自动化测试与打包白名单校验。需要本地构建安装包时运行 `npm pack --ignore-scripts`。
 
 [贡献指南](CONTRIBUTING.md) · [术语表](GLOSSARY.md) · [设计记录](docs/adr) · [反馈问题](https://github.com/Ann5t/dsh-bili-recap/issues)
 
