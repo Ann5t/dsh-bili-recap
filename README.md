@@ -16,8 +16,8 @@
 
 <a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
 <picture>
-  <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
-  <source media="(max-width: 767px)" srcset="./.github/images/chapter-light.png">
+  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
+  <source media="(max-width: 1099px)" srcset="./.github/images/chapter-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="./.github/images/reader-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="./.github/images/reader-light.png">
   <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="Bili Recap 示例，04:14 的 Zotero 章节含两张可引用的截图。点击查看 Harness 完整界面。">
@@ -26,7 +26,7 @@
 
 **「导入文献那一步在哪？」**
 
-打开侧栏的 **B站视频**，搜「文献库」。在 Chatchan 的 [TextFold 演示回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png)里，点搜索结果就能跳到 [04:14 的 Zotero 章节](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254)。[从 04:27 看原片](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267)，可以直接看到导入窗口。
+以 Chatchan 的 [TextFold 演示回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png)为例，在侧栏 **B站视频** 搜「文献库」，点结果直达 [04:14 的 Zotero 章节](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254)。在阅读器里找到 [04:27 的导入窗口](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267)，点 **引用画面**，草稿里就有了指向这一刻的原片链接。
 
 ## 安装
 

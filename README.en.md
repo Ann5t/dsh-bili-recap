@@ -26,7 +26,7 @@ Turn Bilibili videos into searchable Chinese notes with screenshots and timestam
 
 **“Where’s the Zotero import step?”**
 
-Search **Bilibili videos** for **文献库**. In this [saved recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png), selecting the result opens the [Zotero chapter at 04:14](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254). [Watch from 04:27](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267) to see the import dialog in Chatchan’s TextFold demo.
+With [a recap of Chatchan’s TextFold demo](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png) saved, search **Bilibili videos** for **文献库**. Open the result to jump to the [Zotero chapter at 04:14](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254). In the reader, select **引用画面** below the [import dialog at 04:27](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267) to add a timestamped link to your draft.
 
 ## Install
 
