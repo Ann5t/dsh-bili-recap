@@ -95,3 +95,91 @@ test('latest cannot silently move behind a newer supported release line', () => 
   listing.versions['1.2.4'] = {}
   assert.throws(() => checkPublished(pkg, listing, blob), /newer stable/)
 })
+
+test('the first npm placeholder is retried without ever downloading or publishing it', async () => {
+  const { pkg, listing, found } = sample('1.2.3')
+  const stage = { name: pkg.name, 'dist-tags': { latest: '0.0.0-stage' }, versions: { '0.0.0-stage': {} } }
+  let polls = 0
+  const pause = async () => {
+    polls++
+  }
+  const requests = []
+  const request = async (url) => {
+    requests.push(url)
+    if (url === found.dist.tarball) return new Response(blob)
+    return Response.json(polls ? listing : stage)
+  }
+  await verifyPublished(pkg, blob, request, pause)
+  assert.equal(polls, 1)
+  const index = 'https://registry.npmjs.org/dsh-bili-recap'
+  assert.deepEqual(requests, [index, index, found.dist.tarball])
+  polls = 0
+  await assert.rejects(
+    verifyPublished(pkg, blob, async () => Response.json(stage), pause),
+    /0\.0\.0-stage.*do not republish/i,
+  )
+  assert.equal(polls, 20)
+  polls = 0
+  listing['dist-tags'].latest = '0.0.0-stage'
+  await assert.rejects(
+    verifyPublished(pkg, blob, async () => Response.json(listing), pause),
+    /Check the npm latest tag/,
+  )
+  assert.equal(polls, 0)
+})
+
+test('retry only a missing tarball after all registry metadata and integrity checks pass', async () => {
+  const { pkg, listing, found } = sample('1.2.3')
+  const attempts = []
+  let status = 404
+  const pause = async (reason) => attempts.push(reason)
+  const request = async (url) => {
+    if (url !== found.dist.tarball) return Response.json(listing)
+    if (status === 404 && attempts.length) return new Response(blob)
+    return new Response(null, { status })
+  }
+  await verifyPublished(pkg, blob, request, pause)
+  assert.deepEqual(attempts, ['tarball HTTP 404'])
+  attempts.length = 0
+  status = 403
+  await assert.rejects(verifyPublished(pkg, blob, request, pause), /HTTP 403/)
+  assert.deepEqual(attempts, [])
+  await assert.rejects(
+    verifyPublished(
+      pkg,
+      blob,
+      async (url) =>
+        url === found.dist.tarball ? new Response(null, { status: 404 }) : Response.json(listing),
+      pause,
+    ),
+    /tarball HTTP 404.*do not republish/i,
+  )
+  assert.equal(attempts.length, 20)
+})
+
+test('a timeout partway through a download retries once and checks the new bytes', async () => {
+  const { pkg, listing, found } = sample('1.2.3')
+  const timeout = new DOMException('Download too slow', 'TimeoutError')
+  for (const outcome of ['valid', 'wrong bytes', 'timeout']) {
+    let downloads = 0
+    const pauses = []
+    const request = async (url) => {
+      if (url !== found.dist.tarball) return Response.json(listing)
+      downloads++
+      if (downloads === 1 || outcome === 'timeout') {
+        return {
+          ok: true,
+          arrayBuffer: async () => {
+            throw timeout
+          },
+        }
+      }
+      return new Response(outcome === 'valid' ? blob : 'wrong bytes')
+    }
+    const run = verifyPublished(pkg, blob, request, async (reason) => pauses.push(reason))
+    if (outcome === 'valid') await run
+    else await assert.rejects(run, outcome === 'timeout' ? /do not republish/i : /Downloaded bytes differ/)
+    assert.equal(downloads, 2)
+    assert.deepEqual(pauses, ['download timeout'])
+  }
+})

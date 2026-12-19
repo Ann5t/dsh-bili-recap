@@ -54,14 +54,52 @@ export function checkPublished(pkg, listing, localBytes) {
   return tarball
 }
 
-export async function verifyPublished(pkg, localBytes, request = fetch) {
-  async function get(url) {
-    const res = await request(url, { redirect: 'error', signal: AbortSignal.timeout(30000) })
-    if (!res.ok) throw new Error(`${url} returned HTTP ${res.status}`)
-    return res
+export async function verifyPublished(pkg, localBytes, request = fetch, waitForRegistry) {
+  // npm can publish metadata before its CDN expires a cached 404 on the tarball.
+  async function retry(reason, attempt) {
+    if (!waitForRegistry || attempt >= 20) {
+      throw new Error(`npm still reports ${reason}. Recheck later, do not republish.`)
+    }
+    await waitForRegistry(reason, attempt)
   }
-  const listing = await (await get(registry + pkg.name)).json()
+  async function get(url, timeout) {
+    return request(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) })
+  }
+  async function metadata() {
+    const url = registry + pkg.name
+    const res = await get(url, 30000)
+    if (!res.ok) throw new Error(`${url} returned HTTP ${res.status}`)
+    return res.json()
+  }
+  async function download(url) {
+    let missing = 0
+    let retriedTimeout = false
+    for (;;) {
+      try {
+        const res = await get(url, 120000)
+        // The timeout can also fire after fetch has returned the response headers.
+        if (res.ok) return Buffer.from(await res.arrayBuffer())
+        await res.body?.cancel()
+        if (res.status !== 404) throw new Error(`${url} returned HTTP ${res.status}`)
+      } catch (error) {
+        if (error?.name !== 'TimeoutError') throw error
+        if (!waitForRegistry || retriedTimeout) {
+          throw new Error('npm download timed out. Recheck later, do not republish.', { cause: error })
+        }
+        retriedTimeout = true
+        await waitForRegistry('download timeout', 0)
+        continue
+      }
+      await retry('tarball HTTP 404', missing++)
+    }
+  }
+  // First publication can reserve the name before the real version is visible.
+  let listing = await metadata()
+  for (let i = 0; listing['dist-tags']?.latest === '0.0.0-stage' && !listing.versions?.[pkg.version]; i++) {
+    await retry('0.0.0-stage', i)
+    listing = await metadata()
+  }
   const url = checkPublished(pkg, listing, localBytes)
-  const bytes = Buffer.from(await (await get(url)).arrayBuffer())
+  const bytes = await download(url)
   assert.ok(bytes.equals(localBytes), 'Downloaded bytes differ from the tested tarball')
 }

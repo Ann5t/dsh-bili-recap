@@ -1,9 +1,9 @@
 # Changelog
 
-## [0.4.1] - 待发布
+## [0.4.1](https://www.npmjs.com/package/dsh-bili-recap/v/0.4.1)
 
-- 增加 npm 发布配置及包内容、标签和下载校验。只有通过 npm 包名安装，DSH 才能在插件页检查这个包的更新。
-- 使用旧压缩包或本地目录的用户请先保留原插件、数据目录和回顾。确认 npm 版本已发布后，按[迁移步骤](docs/guide.md#从旧版本升级)更换安装来源。
+- 在 Harness 的 **插件 → 添加插件** 中输入 `dsh-bili-recap` 安装。以后可以在插件页刷新、检查更新并确认升级。
+- 使用旧压缩包或本地目录的用户请先保留原插件、数据目录和回顾。先确认安装源能查到目标版本，再按[迁移步骤](docs/guide.md#从旧版本升级)更换安装来源。
 - 包含下方 0.4.1-preview.1 的聊天卡片、章节搜索和阅读器改进。分析费用规则不变。
 
 ## [0.4.1-preview.1](https://github.com/Ann5t/dsh-bili-recap/releases/tag/v0.4.1-preview.1) - 2026-12-19

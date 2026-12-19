@@ -11,31 +11,17 @@ const readmes = ['README.md', 'README.en.md']
 const pages = [...readmes, 'docs/guide.md']
 
 const log = read('CHANGELOG.md')
-const firstReleasePending = !log.includes('https://www.npmjs.com/package/' + manifest.name + '/v/')
-const stable = log.match(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}/m)?.[1]
-const installSource = firstReleasePending
-  ? `${repo}/releases/download/v${stable}/${manifest.name}-${stable}.tgz`
-  : manifest.name
+const installSource = manifest.name
+const npmPage = 'https://www.npmjs.com/package/' + installSource
 
-test('installation shows an available source and explains when to migrate to npm', () => {
+test('installation leads with the npm name and explains migration from a local package', () => {
   for (const file of pages) {
     const source = read(file)
     const snippets = marked.lexer(source).filter((t) => t.type === 'code')
     assert.equal(snippets[0].text, installSource, file)
-    assert.equal(snippets.filter((s) => s.text === manifest.name).length, firstReleasePending ? 0 : 1, file)
-    if (firstReleasePending) {
-      assert.ok(stable)
-      assert.match(source, /查看完整图文/)
-      assert.match(source, /在当前会话阅读/)
-      assert.match(source, /阅读图文/)
-      assert.match(
-        source.slice(0, source.indexOf(installSource)),
-        /npm 首发尚未核验|first npm release has not been verified/i,
-        file,
-      )
-    } else {
-      assert.doesNotMatch(source, /npm 首发尚未核验|first npm release has not been verified/i, file)
-    }
+    assert.equal(snippets.filter((s) => s.text === installSource).length, 1, file)
+    assert.ok(source.includes('](' + npmPage + ')'), file)
+    assert.doesNotMatch(source, /npm 首发尚未核验|first npm release has not been verified/i, file)
     assert.ok(source.includes(manifest.engines.dsh), file)
     assert.ok(source.includes('#从旧版本升级'), file)
     assert.match(source, /压缩包|tarball/i, file)
@@ -47,11 +33,9 @@ test('installation shows an available source and explains when to migrate to npm
   assert.match(guide, /保留数据目录/)
   assert.match(guide, /代码来源/)
   assert.ok(log.includes('## [' + manifest.version + ']'))
-  if (firstReleasePending) {
-    const migration = guide.split('### 从旧版本升级')[1].split('###')[0]
-    assert.match(migration.split('1.')[0], /请勿卸载/)
-    assert.match(migration, /\.\.\/CHANGELOG\.md/)
-  }
+  assert.ok(log.includes(npmPage + '/v/0.4.1'))
+  const migration = guide.split('### 从旧版本升级')[1].split('###')[0]
+  assert.match(migration, /先.*目标版本[\s\S]+卸载旧插件[\s\S]+打开原记录/)
 })
 
 test('each install shortcut includes the billing notice before the first copyable example', () => {
@@ -70,8 +54,8 @@ test('each install shortcut includes the billing notice before the first copyabl
   }
 })
 
-test('README and guide links lead to existing project files and headings', () => {
-  for (const file of pages) {
+test('documentation links lead to existing project files and headings', () => {
+  for (const file of [...pages, 'SUPPORT.md', 'CONTRIBUTING.md']) {
     const check = (href) => {
       const local = repo + '/blob/main/'
       const raw = 'https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/'

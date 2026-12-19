@@ -28,12 +28,12 @@ What these commands do:
 
 Use a fresh checkout of the reviewed commit with Node.js 24 and npm 11. Keep `dsh-bili-recap` as the registry name. Harness checks packages installed by registry name. A GitHub tarball URL stays a manual installation.
 
-1. Check the version in `package.json` and `package-lock.json`. If it needs to change, run `npm version <version> --no-git-tag-version`. Review the changelog, both READMEs and the migration steps in the guide. Check package ownership and the intended registry account before the first publish. For the first release, replace the temporary GitHub download examples with the bare package name, remove the pending notices and link the changelog to the npm version. Verify the public package before merging those documentation changes.
+1. Check the version in `package.json` and `package-lock.json`. If it needs to change, run `npm version <version> --no-git-tag-version`. Review the changelog, both READMEs and the migration steps in the guide. Keep the bare npm name as the install example. Check package ownership and the intended registry account.
 2. Run the local workflow above. Check `git diff --exit-code client.js`, then run `npm run pack:npm`. It checks the file list, version, bundle declaration and digest and writes the archive to `dist/`. Use that same file for all remaining steps.
 3. Smoke-test the archive in a fresh consumer as described below. In an isolated Harness profile, switch an old tarball installation to a registry installation. Check an old recap, the version panel, a cancelled update, a confirmed update and a restart. Keep test versions on a private test registry.
 4. From an authenticated npm CLI, use the exact filename printed in step 2. For a stable release, run `npm publish ./dist/<filename> --access public --ignore-scripts --dry-run`. Confirm that npm selects `latest` by default. Do not force that tag over a newer stable release. For a prerelease, add `--tag next`. Review the name, version, registry and contents. If authorized, rerun the same command without `--dry-run`. Never put tokens or one-time codes in repository files or command arguments.
-5. Run `npm run verify:npm` with the original archive still in `dist/`. It reads the public registry without credentials and checks metadata, the intended tag, integrity and downloaded bytes. If publication is interrupted, check the public version before retrying. A published name and version cannot be reused.
-6. Install by name in an empty Harness profile from the public registry. Verify the loaded version and recheck updates before marking the release available. On the first release there is no earlier public npm version, so record the private upgrade test separately.
+5. Run `npm run verify:npm` with the original archive still in `dist/`. It reads the public registry without credentials and checks metadata, the intended tag, integrity and downloaded bytes. If npm still serves `0.0.0-stage` or the verified tarball URL returns HTTP 404, the verifier waits 15 seconds between checks, up to 20 retries per condition. A download that times out after two minutes gets one retry. If verification fails, check the registry and rerun verification without republishing. A published name and version cannot be reused.
+6. Install by name in an empty Harness profile from the public registry. Check that the component is running, compare both version labels and recheck updates. On upgrades, reopen a saved recap. See [installation troubleshooting](SUPPORT.md) if Harness still loads an old local path.
 
 Normal pushes run CI only. npm and GitHub Releases have separate publication steps.
 
@@ -75,6 +75,7 @@ Check the public-video path with no Bilibili cookie, then try an invalid FFmpeg 
 
 ## Before opening an issue
 
+- For install or update problems, start with [安装与更新排查](SUPPORT.md).
 - Run `npm test` and include the failing test output or error message.
 - For Bilibili API or audio failures, include the endpoint or `audioFailure` stage and error code from `transcript.json`—never paste your Cookie, `SESSDATA`, signed media URLs, or your entire local data directory.
 - State the plugin version (shown at the bottom of **B站视频设置** / **Bilibili video settings**), DSH version, and OS.
