@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili-recap",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "在 DeepSeek Harness 里生成带时间链接和截图的 B 站视频回顾。分析使用你的 DeepSeek 账号，可能产生费用。Bilibili recaps with timestamps and screenshots. DeepSeek usage charges may apply.",
   "license": "MIT",
   "publishConfig": {
