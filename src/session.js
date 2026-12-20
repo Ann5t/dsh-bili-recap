@@ -1,9 +1,10 @@
 import { stageTotals } from './timing.js'
+import { hasTruncatedAsr } from './media-utils.js'
 import { meter, estimate, requiresConfirmation } from './billing.js'
 export { meter, estimate, requiresConfirmation }
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { textFromMessageContent } from './bilibili.js'
-import { history, cached, checkpoint } from './library.js'
+import { history, cached, readDraft } from './library.js'
 import { reader } from './reader.js'
 import { recapTitle } from './summary-export.js'
 import { readJson, writeJson, workIdFor, atomicWriteFile } from './work-store.js'
@@ -80,21 +81,36 @@ function registry() {
 }
 const quotes = registry()
 const permits = new Map()
-async function quoteCost(store, video) {
+function draftKey(session, mode) {
+  // Keep the host session identifier out of file names and shared artifacts.
+  return createHash('sha256')
+    .update(JSON.stringify([session?.id || randomUUID(), mode]))
+    .digest('hex')
+    .slice(0, 24)
+}
+async function quoteCost(store, video, mode = 'all') {
   const id = workIdFor(video)
   const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
   const t = await store.readTranscript(id).catch(() => null)
-  return estimate(video, prior?.visualOnly ? null : prior?.stats, t?.complete && +t.cid === +video.cid)
+  const reused = t?.complete && +t.cid === +video.cid && !hasTruncatedAsr(t, video.duration)
+  const measured =
+    reused &&
+    prior?.transcriptRevision === t.revision &&
+    !prior?.visualOnly &&
+    prior?.stats?.mode === mode &&
+    prior.stats.combined
+  return estimate(video, measured ? prior.stats : null, reused)
 }
-export async function authorizePrepare(store, video, permit) {
+export async function authorizePrepare(store, video, permit, session) {
   const access = permits.get(permit)
   if (access?.id === workIdFor(video) && access.expires > Date.now()) {
     permits.delete(permit)
-    const amount = await quoteCost(store, video)
-    if (!requiresConfirmation(amount) || amount <= access.amount) return
+    const amount = await quoteCost(store, video, access.job.mode)
+    if (!requiresConfirmation(amount) || amount <= access.amount) return access.job
   }
   if (permit || requiresConfirmation(await quoteCost(store, video)))
     throw Error('未获得本片有效授权，停止并由主会话重新规划。')
+  return { mode: 'all', runId: randomUUID(), draftKey: draftKey(session, 'all') }
 }
 const pending = registry()
 // DSH emits assistant/message before executing the tool that starts tracking.
@@ -127,7 +143,7 @@ export async function guardDelivery(exec, next) {
   if (!task?.card || Date.now() - task.start > 86400000) return next()
   return { kind: 'deny', reason: '此视频已保存，当前只交付下方结果。无需执行工具。\n' + task.card }
 }
-function track(session, id, role, start, seq) {
+function track(session, id, role, start, seq, job) {
   if (!session?.snapshotEvents) return
   const log = session.snapshotEvents(seq)
   const last = log.findLast((e) => e.type === 'assistant/message')
@@ -143,7 +159,7 @@ function track(session, id, role, start, seq) {
     role === 'main' &&
     users.length === 1 &&
     standaloneRecap(textFromMessageContent((users[0].data.message ?? users[0].data).content))
-  pending.set(session, { id, role, start, seq, events, standalone })
+  pending.set(session, { id, role, start, seq, events, standalone, job })
 }
 export function account(store, engine, session, event) {
   const task = pending.get(session)
@@ -169,6 +185,7 @@ export function account(store, engine, session, event) {
         src.stopReason === 'completed' &&
         worker?.role === 'worker' &&
         worker.id === task.id &&
+        (!worker.job || worker.job.runId === task.job?.runId) &&
         worker.start >= task.start &&
         card &&
         message.content?.some?.((block) => block.type === 'text' && block.text?.trim() === card.trim())
@@ -206,6 +223,7 @@ export function account(store, engine, session, event) {
     const book = await readJson(path)
     if (!book?.stats?.started || (book.stats.started < task.start - 1000 && task.role === 'main')) return
     const { stats } = book
+    if (stats.runId && stats.runId !== task.job?.runId) return
     if (task.role === 'worker' && stats.started !== task.start) return
     if (task.bookStart && task.bookStart !== stats.started) return
     task.bookStart = stats.started
@@ -308,23 +326,23 @@ export function seal(exec, result) {
 export function begin(exec) {
   if (exec?.agent) tasks.set(exec.agent, boundary(exec.agent.session))
 }
-export function prepared(exec, result) {
+export function prepared(exec, result, job) {
   const task = tasks.get(exec?.agent)
-  if (task) track(exec.agent.session, result.workId, 'worker', task.start, task.seq)
-  if (task) Object.assign(task, { id: result.workId, reused: result.transcriptReused })
+  if (task) track(exec.agent.session, result.workId, 'worker', task.start, task.seq, job)
+  if (task) Object.assign(task, { id: result.workId, reused: result.transcriptReused, job })
 }
 export async function finish(exec, store, id) {
   const task = tasks.get(exec?.agent)
-  if (task?.id !== id) return
-  const p = store.pathsFor(id),
-    cp = await checkpoint(p),
-    t = await store.readTranscript(id)
+  if (!task || task.id !== id) throw Error('请先在当前任务准备该视频。')
+  const t = await store.readTranscript(id)
   const events = exec.agent.session?.snapshotEvents?.(task.seq) || []
-  cp.stats = meter(events, task.start, task.reused || t.source === 'subtitle' ? 0 : t.asrSeconds)
-  cp.stats.stagesMs = stageTotals(exec.agent.session, events)
-  cp.stats.started = task.start
-  cp.stats.frames = (await store.readFrames(id)).length
-  await writeJson(join(p.dir, 'checkpoint.json'), cp)
+  const stats = meter(events, task.start, task.reused || t.source === 'subtitle' ? 0 : t.asrSeconds)
+  stats.stagesMs = stageTotals(exec.agent.session, events)
+  stats.started = task.start
+  stats.frames = (await store.readFrames(id)).length
+  stats.runId = task.job?.runId
+  stats.mode = task.job?.mode
+  return { job: task.job, stats }
 }
 export function sessionTools(ctx, engine, store) {
   let questions = ctx.inject ? undefined : ctx.userQuestions
@@ -356,13 +374,17 @@ export function sessionTools(ctx, engine, store) {
       async (args, exec) => {
         const { start, seq } = boundary(exec.agent?.session)
         const video = await engine.client.resolveVideo(args.url, exec.signal)
-        const hit = !args.refresh && (await cached(store, video, args.mode || 'all'))
+        const id = workIdFor(video)
+        const mode = args.mode || 'all'
+        const hit =
+          !args.refresh &&
+          mode !== 'question' &&
+          (await engine._withLock(id, () => cached(store, video, mode)))
         if (hit) {
           quotes.delete(exec.agent?.session)
           return hit
         }
-        const id = workIdFor(video)
-        const amount = await quoteCost(store, video)
+        const amount = await quoteCost(store, video, mode)
         const session = exec.agent?.session
         const key = JSON.stringify([id, args.mode || 'all', !!args.refresh])
         const quote = quotes.get(session)
@@ -416,9 +438,10 @@ export function sessionTools(ctx, engine, store) {
         quotes.delete(session)
         const permit = randomUUID()
         for (const [token, x] of permits) if (x.expires < Date.now()) permits.delete(token)
-        permits.set(permit, { id, amount, expires: Date.now() + 3600000 })
+        const job = { mode, runId: randomUUID(), draftKey: draftKey(session, mode) }
+        permits.set(permit, { id, amount, job, expires: Date.now() + 3600000 })
         if (args.mode !== 'question') {
-          track(session, id, 'main', start, seq)
+          track(session, id, 'main', start, seq, job)
           if (approved && pending.has(session)) {
             const task = pending.get(session)
             const earlier = session.snapshotEvents(quote.seqStart).slice(0, Math.max(0, seq - quote.seqStart))
@@ -444,7 +467,7 @@ export function sessionTools(ctx, engine, store) {
         includeDraft: { type: 'boolean' },
         level: { type: 'string', enum: ['L1', 'L2', 'L3', 'L4', 'L5'] },
       },
-      async ({ workId, level, includeDraft }) => {
+      async ({ workId, level, includeDraft }, exec) => {
         if (!workId)
           return {
             items: (await history(store, { sizes: false })).map(({ id, title, owner, topic, version }) => ({
@@ -457,12 +480,14 @@ export function sessionTools(ctx, engine, store) {
           }
         const p = store.pathsFor(workId),
           book = await readJson(join(p.dir, 'book.json'))
+        const task = tasks.get(exec?.agent) ?? pending.get(exec?.agent?.session)
+        const key = task?.id === workId ? task.job?.draftKey : draftKey(exec?.agent?.session, level || 'all')
         return {
           meta: await store.readMeta(workId),
           summary: book?.levels[level || 'L2'] ?? null,
           dir: p.dir,
           progress: await readJson(join(p.dir, 'progress.json')),
-          draft: includeDraft ? await readJson(join(p.dir, 'draft.json')) : null,
+          draft: includeDraft ? await readDraft(p, key) : null,
         }
       },
     ),

@@ -9,6 +9,7 @@ import { measure } from './timing.js'
 
 import { extractBilibiliReference, parseBilibiliVideoUrl } from './url.js'
 import { PoliteQueue, sleep } from './polite.js'
+import { isMediaTooShort } from './media-utils.js'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
@@ -45,6 +46,9 @@ export class BiliApiError extends Error {
     this.path = info.path
   }
 }
+
+// A partial source cannot support either speech analysis or a visual recap.
+export class IncompleteMediaError extends BiliApiError {}
 
 export class BiliInputError extends Error {
   constructor(message) {
@@ -625,13 +629,9 @@ export class BiliClient {
       { signal },
     )
     const seconds = Number(data?.timelength) / 1000
-    if (Number(data?.is_preview) === 1) throw new BiliApiError('仅返回试看片段，停止分析。')
-    if (
-      Number.isFinite(seconds) &&
-      expectedSeconds > 0 &&
-      seconds + Math.max(2, expectedSeconds * 0.01) < expectedSeconds
-    )
-      throw new BiliApiError('媒体时长与原片不符，停止分析。')
+    if (Number(data?.is_preview) === 1) throw new IncompleteMediaError('仅返回试看片段，停止分析。')
+    if (isMediaTooShort(seconds, expectedSeconds))
+      throw new IncompleteMediaError('媒体时长与原片不符，停止分析。')
     const dash = data?.dash
     if (dash && typeof dash === 'object') {
       const audioList = Array.isArray(dash.audio) ? dash.audio : []
@@ -673,9 +673,10 @@ export class BiliClient {
         muxed: false,
       }
     }
-    const durl = Array.isArray(data?.durl) ? data.durl.find((item) => videoSource(item) !== '') : undefined
-    if (durl) {
-      const url = videoSource(durl)
+    const parts = Array.isArray(data?.durl) ? data.durl : []
+    if (parts.length > 1) throw new IncompleteMediaError('暂不支持分段播放流，无法核验全片，停止分析。')
+    const url = videoSource(parts[0])
+    if (url) {
       return {
         audioUrl: '',
         audioCodecs: '',

@@ -176,6 +176,20 @@ test('play information rejects previews and truncated timelines', async () => {
   }
 })
 
+test('muxed playback keeps a single file but never treats the first durl part as the whole video', async () => {
+  const client = new BiliClient()
+  const url = 'https://a.bilivideo.com/first'
+  const data = { timelength: 24000, durl: [{ url, length: 24000 }] }
+  client._getJson = async () => data
+  const play = () => client.getPlayInfo(BV, 1, undefined, 480, 24)
+  assert.equal((await play()).videoUrl, url)
+  data.durl = [
+    { url, length: 12000 },
+    { url: 'https://a.bilivideo.com/second', length: 12000 },
+  ]
+  await assert.rejects(play(), /分段/)
+})
+
 test('redirect targets are validated and credentials stay on API requests', async () => {
   const calls = []
   const client = new BiliClient({

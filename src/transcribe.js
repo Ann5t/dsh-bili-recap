@@ -1,5 +1,6 @@
 import { measure } from './timing.js'
-import { isAbort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
+import { isAbort, isMediaTooShort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
+import { IncompleteMediaError } from './bilibili.js'
 import { canonicalAsrWav, wavDurationSeconds } from './wav.js'
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -59,14 +60,6 @@ export async function transcribeAudio(
   workId,
   { signal, diagnostic },
 ) {
-  const stt = getSpeechToText()
-  if (!stt || typeof stt.resolve !== 'function' || typeof stt.transcribe !== 'function') {
-    throw new Error(
-      'DSH 内置语音转写服务（speechToText）不可用。请确认 DSH 的语音输入与 DeepSeek 账号已可用，再重试。',
-    )
-  }
-  diagnostic.stage = 'FFmpeg 检测'
-  const ffmpeg = await runtime.ensureAvailable({ signal })
   const paths = store.pathsFor(workId)
   diagnostic.stage = '音频缓存准备'
   const asrDir = paths.asr
@@ -85,7 +78,30 @@ export async function transcribeAudio(
     state = null
   }
 
+  async function checkDuration(seconds) {
+    if (!isMediaTooShort(seconds, video.duration)) return
+    // Discard an unusable timeline so a later attempt can fetch a complete source.
+    await store.clearAsrStaging(workId).catch(() => {})
+    throw new IncompleteMediaError('解码后的音频时长明显短于原片，停止分析。')
+  }
+  if (state) await checkDuration(state.segments.at(-1).end)
+
+  const isDone = ({ index }) => typeof state.chunks[index]?.text === 'string'
+  let stt
+  if (!state?.segments.every(isDone)) {
+    diagnostic.stage = '语音服务初始化'
+    stt = getSpeechToText()
+    if (!stt || typeof stt.resolve !== 'function' || typeof stt.transcribe !== 'function') {
+      throw new Error(
+        'DSH 内置语音转写服务（speechToText）不可用。请确认 DSH 的语音输入与 DeepSeek 账号已可用，再重试。',
+      )
+    }
+  }
+
   if (state === null) {
+    diagnostic.stage = 'FFmpeg 检测'
+    const ffmpeg = await runtime.ensureAvailable({ signal })
+    diagnostic.stage = '音频缓存准备'
     await rm(asrDir, { recursive: true, force: true })
     await mkdir(asrDir, { recursive: true })
     diagnostic.stage = '获取播放地址'
@@ -161,6 +177,7 @@ export async function transcribeAudio(
       cursor += audioSeconds
     }
     if (segments.length === 0) throw new Error('FFmpeg 生成的 WAV 分片时长为零，无法转写。')
+    await checkDuration(cursor)
     state = {
       version: 1,
       cid: video.cid,
@@ -178,8 +195,7 @@ export async function transcribeAudio(
   const priorChunks = new Set(Object.keys(state.chunks))
   const segmentCount = state.segments.length
   for (const segment of state.segments) {
-    const done = state.chunks[String(segment.index)]
-    if (done && typeof done.text === 'string') continue
+    if (isDone(segment)) continue
     signal?.throwIfAborted?.()
     diagnostic.stage = '读取音频分片 ' + (segment.index + 1) + '/' + segmentCount
     const wavBytes = canonicalAsrWav(await readFile(join(asrDir, segment.file)))
@@ -225,7 +241,6 @@ export async function transcribeAudio(
     segments.push({ start: segment.start, end: segment.end, text })
   }
 
-  await rm(asrDir, { recursive: true, force: true })
   return {
     workId,
     cid: video.cid,

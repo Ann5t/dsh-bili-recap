@@ -152,6 +152,22 @@ test('incomplete books or missing screenshots cannot trigger export recovery', a
   }
 })
 
+test('a corrected transcript cannot make a previous truncated recap reusable', async (t) => {
+  const { store, engine, id, video } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, body, { analysis })
+  const transcript = await store.readTranscript(id)
+  await store.writeTranscript(id, { ...transcript, source: 'asr', gaps: [] })
+  assert.equal(await cached(store, video, 'all'), undefined)
+  assert.equal((await engine.prepare('url')).transcriptReused, false)
+  assert.equal(await cached(store, video, 'all'), undefined)
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, '', { analysis: { mode: 'L1', L1: '修正后' } })
+  assert.equal(await cached(store, video, 'all'), undefined)
+  assert.ok(await cached(store, video, 'L1'))
+})
+
 test('reuse repairs a missing transcript export and only offers reading after publication', async (t) => {
   const { engine, store, client, video, id } = await setup(t)
   const { transcriptPath } = await engine.prepare('url')
@@ -291,8 +307,7 @@ test('session accounting merges parent and worker once on card delivery', async 
   begin(worker)
   prepared(worker, await engine.prepare('url'))
   await engine.readTranscript(id)
-  await finish(worker, store, id)
-  await engine.saveSummary(id, body, { analysis })
+  await engine.saveSummary(id, body, { analysis, ...(await finish(worker, store, id)) })
   await account(store, engine, worker.agent.session, event(40, id))
   await account(store, engine, worker.agent.session, { type: 'turn/end' })
   await account(store, engine, session, event(50, id))
@@ -372,9 +387,10 @@ test('worker ledger counts skill and prepare without counting the previous turn'
   begin(exec)
   prepared(exec, await engine.prepare('url'))
   log.push(msg(2, 30))
-  await finish(exec, store, id)
-  const cp = JSON.parse(await readFile(join(store.dirFor(id), 'checkpoint.json'), 'utf8'))
-  assert.equal(cp.stats.tokens, 63)
+  await engine.readTranscript(id)
+  await engine.saveSummary(id, body, { analysis, ...(await finish(exec, store, id)) })
+  const book = JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8'))
+  assert.equal(book.stats.tokens, 63)
 })
 
 test('a structured recap needs a standalone lead and accepts a targeted repair', async (t) => {
@@ -559,8 +575,7 @@ test('real user confirmation resumes the original video and counts quote and del
   const id = result.workId
   prepared(worker, result)
   await engine.readTranscript(id)
-  await finish(worker, store, id)
-  await engine.saveSummary(id, body, { analysis })
+  await engine.saveSummary(id, body, { analysis, ...(await finish(worker, store, id)) })
   await account(store, engine, worker.agent.session, message(60, 1, id))
   await account(store, engine, worker.agent.session, { type: 'turn/end' })
   const stats = async () => JSON.parse(await readFile(join(store.dirFor(id), 'book.json'), 'utf8')).stats
@@ -739,7 +754,9 @@ test('blocked primary uses the trusted mirror once, local write errors never tri
   assert.deepEqual(calls, ['mirror'])
 })
 test('recovered ASR chunks never report a no-speech reason or a second audio charge', async (t) => {
-  const { engine, client, video, store, id } = await setup(t)
+  const { engine, client, video, store } = await setup(t)
+  video.duration = 60
+  const id = workIdFor(video)
   client.getSubtitles = async () => ({})
   engine.ffmpeg = { ensureAvailable: async () => '' }
   engine.getSpeechToText = () => ({

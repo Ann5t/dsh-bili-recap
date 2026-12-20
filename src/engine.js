@@ -12,10 +12,11 @@ import { audience } from './audience.js'
  * HTML copy.
  */
 
-import { migrate, checkpoint, publish, progress } from './library.js'
+import { migrate, checkpoint, publish, progress, openDraft } from './library.js'
 import { mkdir, rm, stat } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { BILI_REFERER, BILI_UA } from './bilibili.js'
+import { BILI_REFERER, BILI_UA, IncompleteMediaError } from './bilibili.js'
 import { runExecutable } from './ffmpeg.js'
 import { ensureTranscriptText, writeJson, workIdFor } from './work-store.js'
 import { formatTime, parseTimestamp, timeSlug } from './url.js'
@@ -28,7 +29,7 @@ import {
   writeSummaryArtifacts,
 } from './summary-export.js'
 
-import { isAbort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
+import { hasTruncatedAsr, isAbort, roundSeconds, sanitizeFfmpegError } from './media-utils.js'
 export { canonicalAsrWav, wavDurationSeconds } from './wav.js'
 import { transcribeAudio, DEFAULT_ASR_CHUNK_SECONDS, audioCode } from './transcribe.js'
 const DEFAULT_READ_LIMIT = 80
@@ -110,7 +111,7 @@ export class RecapEngine {
    */
   async prepare(input, { signal, authorize } = {}) {
     const video = await this.client.resolveVideo(String(input ?? ''), signal)
-    await authorize?.(video)
+    const job = await authorize?.(video)
     const workId = workIdFor(video)
     return this._withLock(workId, async () => {
       const paths = await this.store.ensure(workId)
@@ -150,6 +151,7 @@ export class RecapEngine {
         transcript.complete !== false &&
         Number(transcript.cid) === Number(video.cid) &&
         Array.isArray(transcript.segments) &&
+        !hasTruncatedAsr(transcript, video.duration) &&
         (transcript.segments.length > 0 || transcript.source === 'visual')
       ) {
         await ensureTranscriptText(paths.transcriptText, meta, transcript)
@@ -186,7 +188,7 @@ export class RecapEngine {
               { signal, diagnostic },
             )
           } catch (error) {
-            if (isAbort(error, signal)) throw error
+            if (isAbort(error, signal) || error instanceof IncompleteMediaError) throw error
             const missing = /没有独立音轨|没有可用的音频/.test(error.message)
             transcript = {
               workId,
@@ -203,8 +205,18 @@ export class RecapEngine {
           }
           if (diagnostic.retries.length) transcript.audioRetries = diagnostic.retries
         }
+        if (transcript.complete) transcript.revision = randomUUID()
         await writeJson(join(paths.dir, 'checkpoint.json'), { read: [] })
         await this.store.writeTranscript(workId, transcript)
+      }
+
+      // Keep paid chunks until both transcript files are durable, including on a resumed write.
+      if (transcript.complete && transcript.chunkSeconds) {
+        try {
+          await this.store.clearAsrStaging(workId)
+        } catch {
+          warnings.push('转写已保存，临时音频分片清理失败。')
+        }
       }
 
       await progress(paths, reused ? '已复用转写，等待分析' : '已准备材料，等待分析')
@@ -242,7 +254,7 @@ export class RecapEngine {
         transcriptReused: reused,
         warnings,
         coverageCount: (await checkpoint(paths)).read.length,
-        hasDraft: await fileExists(join(paths.dir, 'draft.json')),
+        hasDraft: await openDraft(paths, job, transcript.revision),
         gaps: transcript.gaps ?? [],
         nextStep: transcript.audioFailure
           ? '音频未取得。优先使用缓存截图，按画面可见证据交付视觉版。不要推断口述或重复准备。'
@@ -492,7 +504,7 @@ export class RecapEngine {
    * @param {string} markdown
    * @param {{signal?: AbortSignal}} [options]
    */
-  async saveSummary(workId, markdown, { signal, analysis } = {}) {
+  async saveSummary(workId, markdown, { signal, analysis, job, stats } = {}) {
     if (typeof markdown !== 'string' || (!analysis && markdown.trim() === ''))
       throw new Error('markdown 摘要正文不能为空。')
     return this._withLock(workId, async () => {
@@ -510,7 +522,7 @@ export class RecapEngine {
         body = body.slice(firstLine[0].length).trim()
       }
       if (!analysis && body.length < 20) throw new Error('摘要正文太短，请写出完整的结论、分章要点与局限。')
-      if (workId.includes('__')) return publish(this.store, meta, transcript, body, analysis)
+      if (workId.includes('__')) return publish(this.store, meta, transcript, body, analysis, { job, stats })
       const fullMarkdown = buildSummaryMarkdown({ meta, transcript, body, generatedAt: this.now() })
       const outputDir = this.store.pathsFor(workId).dir
       const written = await writeSummaryArtifacts({ outputDir, markdown: fullMarkdown, title: meta.title })

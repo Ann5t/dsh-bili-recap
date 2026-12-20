@@ -1,4 +1,6 @@
 import { checkAnalysis, checkEvidence } from './validation.js'
+import { randomUUID } from 'node:crypto'
+import { hasTruncatedAsr } from './media-utils.js'
 import { mkdir, readdir, readFile, copyFile, stat, lstat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -20,13 +22,40 @@ import { compose, mergeAnalysis } from './compose.js'
 import { hasTimeline, reader } from './reader.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
+const draftFile = (p, key) => file(p, key ? 'draft-' + key : 'draft')
+export const readDraft = (p, key) => readJson(draftFile(p, key))
+const revision = (value) => (value ? (value.revision ?? 'legacy') : null)
+
+// Called under the same per-source lock that protects publication. The draft belongs
+// to the originating chat and reading scope, the published result to the source.
+export async function openDraft(p, job, transcriptRevision) {
+  if (!job) return !!(await exists(draftFile(p)))
+  let draft = await readDraft(p, job.draftKey)
+  if (!draft) {
+    const legacy = await readDraft(p)
+    if (legacy?.a?.mode === job.mode) {
+      draft = legacy
+      job.draftKey = undefined
+    }
+  }
+  job.draftRevision = revision(draft)
+  job.bookRevision = revision(await readJson(file(p, 'book')))
+  job.transcriptRevision = transcriptRevision
+  return !!draft && draft.transcriptRevision === transcriptRevision
+}
 export const checkpoint = (p) => readJson(file(p, 'checkpoint'), { read: [] })
 const historicalFinal = new Set(['完成', '视觉版已交付 · 语音未核验'])
 export const progress = (p, status, phase) =>
   writeJson(file(p, 'progress'), { status, phase, time: Date.now() })
 async function canClean(p, id, book, state) {
   const delivered = state?.phase ? state.phase === 'delivered' : historicalFinal.has(state?.status)
-  return Boolean(delivered && id.includes('__') && book && !book.legacy && !(await exists(file(p, 'draft'))))
+  return Boolean(
+    delivered &&
+    id.includes('__') &&
+    book &&
+    !book.legacy &&
+    !(await readdir(p.dir)).some((name) => /^draft(?:-[a-f0-9]{24})?\.json$/.test(name)),
+  )
 }
 const exists = (path) =>
   stat(path).then(
@@ -175,7 +204,14 @@ export async function cached(store, video, mode) {
   const initial = book.initial || (keys.includes('L2') ? 'L2' : keys[0])
   if (!keys.includes(initial)) return
   const t = await store.readTranscript(id).catch(() => null)
-  if (!t?.complete || +t.cid !== +video.cid || !Array.isArray(t.segments)) return
+  if (
+    !t?.complete ||
+    t.revision !== book.transcriptRevision ||
+    +t.cid !== +video.cid ||
+    !Array.isArray(t.segments) ||
+    hasTruncatedAsr(t, video.duration)
+  )
+    return
   const meta = await store.readMeta(id).catch(() => null)
   if (
     !meta ||
@@ -208,9 +244,8 @@ export function isSpeechDraft(draft) {
     (!draft?.code && draft?.issues?.length === 1 && draft.issues[0] === '语音处理失败，视觉结果为草稿')
   )
 }
-async function normalizeAnalysis(p, meta, prior, visualOnly, a, body) {
+function normalizeAnalysis(saved, meta, prior, visualOnly, a, body) {
   if (a.incremental) {
-    const saved = await readJson(file(p, 'draft'))
     const draft = saved && Boolean(saved.visualOnly || isSpeechDraft(saved)) === visualOnly ? saved : null
     // The worker may send only the changed fields. Inherit the current
     // draft's mode, never infer one from a previously published book.
@@ -257,29 +292,47 @@ async function writeMarkdown({ p, meta, t, book, initial, selected }) {
 }
 
 async function persistBook({ p, meta, t, book, old, selected, initial }) {
-  if (old && !old.draft && (await exists(p.summaryHtml)) && (await exists(p.summaryMd))) {
+  if (old && !old.draft) {
     const prev = join(p.dir, 'previous')
     await mkdir(prev, { recursive: true })
-    for (const name of ['summary.html', 'summary.md', 'book.json'])
-      await copyFile(join(p.dir, name), join(prev, name))
+    for (const name of ['summary.html', 'summary.md', 'book.json']) {
+      const src = join(p.dir, name)
+      if (await exists(src)) await copyFile(src, join(prev, name))
+    }
   }
   await writeMarkdown({ p, meta, t, book, initial, selected })
   await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
   await writeJson(file(p, 'book'), book)
 }
 
-export async function publish(store, meta, t, body, a = {}) {
+export async function publish(store, meta, t, body, a = {}, { job, stats } = {}) {
   const id = meta.workId,
     p = store.pathsFor(id),
     cp = await checkpoint(p)
   const frames = await store.readFrames(id)
-  const old = await readJson(file(p, 'book')).catch(() => null)
+  const old = await readJson(file(p, 'book'))
+  const saved = await readDraft(p, job?.draftKey)
+  if (
+    job &&
+    (job.bookRevision !== revision(old) ||
+      job.draftRevision !== revision(saved) ||
+      job.transcriptRevision !== t.revision)
+  )
+    throw Error('该视频的成稿或草稿已更新，未覆盖。请重新准备后再继续。')
   const visualOnly = t.source === 'visual' && t.complete === false && !t.segments.length
   const warning = '仅据画面整理，语音处理失败。口述内容未经核验，请回看原片。'
-  const prior = !!old?.visualOnly === visualOnly ? old : null
-  const normalized = await normalizeAnalysis(p, meta, prior, visualOnly, a, body)
+  const prior = !!old?.visualOnly === visualOnly && old?.transcriptRevision === t.revision ? old : null
+  const normalized = normalizeAnalysis(
+    saved?.transcriptRevision === t.revision ? saved : null,
+    meta,
+    prior,
+    visualOnly,
+    a,
+    body,
+  )
   if (normalized.draft) return normalized
   const { mode, link } = normalized
+  if (job && job.mode !== mode) throw Error('保存层级与本次授权范围不符，请按原请求保存。')
   a = normalized.analysis
   body = normalized.body
   const issues = checkAnalysis(a, mode)
@@ -326,13 +379,17 @@ export async function publish(store, meta, t, body, a = {}) {
       issues.push('无效截图 ' + img)
   if (markdownToStaticHtml(text, { outputDir: p.dir }).missingImages.length) issues.push('存在不可用图片')
   if (issues.length || a.draft) {
-    await writeJson(file(p, 'draft'), {
+    const next = randomUUID()
+    await writeJson(draftFile(p, job?.draftKey), {
+      revision: next,
+      transcriptRevision: t.revision,
       a,
       body,
       issues,
       visualOnly,
       code: a.draft ? 'IN_PROGRESS' : 'VALIDATION',
     })
+    if (job) job.draftRevision = next
     await progress(p, '草稿 · ' + issues.join(' '))
     return {
       draft: true,
@@ -349,6 +406,8 @@ export async function publish(store, meta, t, body, a = {}) {
   }
   const levels = mode === 'all' ? selected : { ...prior?.levels, ...selected }
   const book = {
+    revision: randomUUID(),
+    transcriptRevision: t.revision,
     levels,
     visualOnly,
     analysis:
@@ -363,12 +422,12 @@ export async function publish(store, meta, t, body, a = {}) {
     chapters: chapters.length ? chapters : prior?.chapters || [],
     images: [...new Set([...(mode === 'all' ? [] : prior?.images || []), ...images])],
     legacy: !!prior?.legacy && !selected.L4,
-    stats: cp.stats,
+    stats,
   }
   const initial = mode === 'all' ? 'L2' : mode
   book.initial = initial
   await persistBook({ p, meta, t, book, old, selected, initial })
-  await rm(file(p, 'draft'), { force: true })
+  await rm(draftFile(p, job?.draftKey), { force: true })
   await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成', 'delivered')
   return {
     ...reply(p, id, initial),

@@ -1,6 +1,6 @@
 import { readLabels } from './local-ocr.js'
 import { timed } from './timing.js'
-import { isSpeechDraft } from './library.js'
+import { isSpeechDraft, readDraft } from './library.js'
 import { createHash } from 'node:crypto'
 import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
@@ -16,7 +16,7 @@ import {
   completed,
 } from './session.js'
 import { readFile } from 'node:fs/promises'
-import { join, basename } from 'node:path'
+import { basename } from 'node:path'
 
 function requiredString(args, key) {
   const value = args?.[key]
@@ -96,19 +96,21 @@ export function registerTools(ctx, { engine, store }) {
       async execute(args, exec) {
         if (exec?.agent) pages.delete(exec.agent)
         begin(exec)
+        let job
         const result = await engine.prepare(requiredString(args, 'url'), {
           signal: exec?.signal,
-          authorize: (video) => authorizePrepare(store, video, args.permit),
+          authorize: async (video) => {
+            job = await authorizePrepare(store, video, args.permit, exec?.agent?.session)
+            return job
+          },
         })
-        prepared(exec, result)
+        prepared(exec, result, job)
         // Old releases blocked a finished recap solely because ASR failed.
         if (result.audioFailure && result.hasDraft) {
-          const draft = await readFile(join(result.outputDir, 'draft.json'), 'utf8')
-            .then(JSON.parse)
-            .catch(() => null)
+          const draft = await readDraft(store.pathsFor(result.workId), job?.draftKey)
           if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft && isSpeechDraft(draft)) {
-            await finish(exec, store, result.workId)
             const saved = await engine.saveSummary(result.workId, '', {
+              ...(await finish(exec, store, result.workId)),
               analysis: draft.a,
               signal: exec?.signal,
             })
@@ -409,8 +411,8 @@ export function registerTools(ctx, { engine, store }) {
       },
       output: { schema: { type: 'object' }, render: jsonRender },
       async execute(args, exec) {
-        await finish(exec, store, args.workId)
         const saved = await engine.saveSummary(requiredString(args, 'workId'), args.markdown || '', {
+          ...(await finish(exec, store, args.workId)),
           analysis: analysisInput(args),
           signal: exec?.signal,
         })

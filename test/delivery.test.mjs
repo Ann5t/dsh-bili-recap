@@ -73,7 +73,9 @@ test('repeated rejection pauses writes for this video and turn only, preserving 
   registerTools(
     { tools: { register: (x) => tools.set(x.name, x) } },
     {
+      store: { readTranscript: async () => ({ source: 'subtitle' }), readFrames: async () => [] },
       engine: {
+        prepare: async (workId) => ({ workId, duration: 400 }),
         saveSummary: async () => {
           calls++
           return { draft: true, issues: ['请核实结论'] }
@@ -82,15 +84,21 @@ test('repeated rejection pauses writes for this video and turn only, preserving 
     },
   )
   const session = { seq: 1, eventAt: () => ({ type: 'turn/start' }) }
+  const worker = { agent: { session } }
+  const prepare = (url) => tools.get('bili_recap_prepare').execute({ url }, worker)
   const save = (workId = id) =>
-    tools.get('bili_recap_save_summary').execute({ workId, analysis: { L2: '修订' } }, { agent: { session } })
+    tools.get('bili_recap_save_summary').execute({ workId, analysis: { L2: '修订' } }, worker)
+  await assert.rejects(save(), /先.*准备/)
+  await prepare(id)
   for (let i = 0; i < 3; i++) await save()
   const result = await save()
   assert.equal(calls, 3)
   assert.equal(result.paused, true)
   assert.equal(result.draft, true)
+  await prepare('other')
   await save('other')
   session.seq++
+  await prepare(id)
   await save()
   assert.equal(calls, 5)
 })
