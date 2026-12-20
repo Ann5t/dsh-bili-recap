@@ -246,6 +246,7 @@ section[data-index] {
 }
 section + section,
 .limits,
+.level,
 #raw,
 details#more {
   border-top: 1px solid var(--line);
@@ -368,6 +369,7 @@ figcaption button {
   min-height: 34px;
 }
 .limits,
+.level,
 #raw,
 details#more {
   padding: 22px 0;
@@ -377,6 +379,7 @@ details#more {
   color: var(--muted);
   font-size: 0.93rem;
 }
+.level > summary,
 #raw > summary,
 #more > summary {
   font-size: 1rem;

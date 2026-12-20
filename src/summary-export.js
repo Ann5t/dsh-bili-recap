@@ -9,6 +9,8 @@ import { basename, extname, resolve, sep } from 'node:path'
 import { Marked } from 'marked'
 import { formatTime } from './url.js'
 
+export const MAX_EMBEDDED_IMAGE_BYTES = 25 * 1024 * 1024
+
 /** @param {string} value */
 export function escapeHtml(value) {
   return String(value)
@@ -139,7 +141,7 @@ function readLocalImage(href, outputDir) {
   if (!mime) return null
   try {
     const bytes = readFileSync(full)
-    if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) return null
+    if (bytes.length === 0 || bytes.length > MAX_EMBEDDED_IMAGE_BYTES) return null
     return { dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, path: full }
   } catch {
     return null

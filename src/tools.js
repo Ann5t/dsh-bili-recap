@@ -1,6 +1,6 @@
 import { readLabels } from './local-ocr.js'
 import { timed } from './timing.js'
-import { isSpeechDraft, readDraft } from './library.js'
+import { availableFrames, isSpeechDraft, readDraft } from './library.js'
 import { createHash } from 'node:crypto'
 import { parseTimestamp } from './url.js'
 import { hints } from './changes.js'
@@ -106,7 +106,7 @@ export function registerTools(ctx, { engine, store }) {
         })
         prepared(exec, result, job)
         // Old releases blocked a finished recap solely because ASR failed.
-        if (result.audioFailure && result.hasDraft) {
+        if (job?.mode === 'all' && result.audioFailure && result.hasDraft) {
           const draft = await readDraft(store.pathsFor(result.workId), job?.draftKey)
           if (draft?.a?.mode === 'all' && draft.a.structured && !draft.a.draft && isSpeechDraft(draft)) {
             const saved = await engine.saveSummary(result.workId, '', {
@@ -117,7 +117,7 @@ export function registerTools(ctx, { engine, store }) {
             if (saved.chatMarkdown) return seal(exec, saved)
           }
         }
-        const frames = await store.readFrames(result.workId)
+        const frames = await availableFrames(store, result.workId)
         const changes =
           result.duration <= 360
             ? await hints(engine, result.workId, 0, result.duration, exec?.signal).catch(() => {
@@ -127,6 +127,7 @@ export function registerTools(ctx, { engine, store }) {
             : null
         const budget = {
           id: result.workId,
+          inspectOnly: job?.mode === 'question',
           remaining:
             Math.min(44, 12 + Math.ceil(result.duration / 180) * 5) + (result.source === 'visual' ? 4 : 0),
           scans: 3,
@@ -174,6 +175,7 @@ export function registerTools(ctx, { engine, store }) {
         const page = await engine.readTranscript(requiredString(args, 'workId'), {
           offset: args?.offset,
           limit: args?.limit,
+          inspectOnly: budgets.get(agent)?.inspectOnly,
           signal: exec?.signal,
         })
         exec?.signal?.throwIfAborted?.()
@@ -290,6 +292,7 @@ export function registerTools(ctx, { engine, store }) {
         }
         const result = await engine.captureFrames(workId, [...batch, ...supplements], {
           signal: exec?.signal,
+          inspectOnly: budget?.inspectOnly,
         })
         const fresh = result.frames.filter((f) => !budget?.observed.has(f.id) || args.question?.trim())
         const transient = (f) => budget?.checkTimes.some((t) => Math.abs(f.at - t) < 0.46)

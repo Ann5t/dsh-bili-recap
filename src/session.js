@@ -82,7 +82,6 @@ function registry() {
 const quotes = registry()
 const permits = new Map()
 function draftKey(session, mode) {
-  // Keep the host session identifier out of file names and shared artifacts.
   return createHash('sha256')
     .update(JSON.stringify([session?.id || randomUUID(), mode]))
     .digest('hex')
@@ -90,8 +89,10 @@ function draftKey(session, mode) {
 }
 async function quoteCost(store, video, mode = 'all') {
   const id = workIdFor(video)
-  const prior = await readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null)
-  const t = await store.readTranscript(id).catch(() => null)
+  const [prior, t] = await Promise.all([
+    readJson(join(store.pathsFor(id).dir, 'book.json')).catch(() => null),
+    store.readTranscript(id).catch(() => null),
+  ])
   const reused = t?.complete && +t.cid === +video.cid && !hasTruncatedAsr(t, video.duration)
   const measured =
     reused &&
@@ -241,13 +242,13 @@ export function account(store, engine, session, event) {
       stats.seconds || 0,
       Math.ceil((end - Math.min(task.start, stats.started)) / 1000),
     )
+    for (const key of ['input', 'output', 'cache', 'tokens', 'price', 'modelPrice']) delete stats[key]
+    stats.partial = true
     if (stats.worker && !stats.main) {
-      const current = meter(captured, task.start, stats.audio, end)
-      Object.assign(stats, { price: undefined, modelPrice: undefined, tokens: undefined }, current, {
-        partial: true,
-      })
+      Object.assign(stats, meter(captured, task.start, stats.audio, end))
     }
     if (stats.worker && stats.main) {
+      stats.combined = true
       const sum = (k) => stats.worker[k] + stats.main[k]
       if (Number.isFinite(sum('tokens'))) {
         const usage = {
@@ -263,8 +264,7 @@ export function account(store, engine, session, event) {
           stats.audio,
           end,
         )
-        Object.assign(stats, { price: undefined, modelPrice: undefined }, combined, {
-          combined: true,
+        Object.assign(stats, combined, {
           partial: false,
           seconds: stats.seconds,
         })
@@ -328,18 +328,19 @@ export function begin(exec) {
 }
 export function prepared(exec, result, job) {
   const task = tasks.get(exec?.agent)
-  if (task) track(exec.agent.session, result.workId, 'worker', task.start, task.seq, job)
+  if (task && job?.mode !== 'question')
+    track(exec.agent.session, result.workId, 'worker', task.start, task.seq, job)
   if (task) Object.assign(task, { id: result.workId, reused: result.transcriptReused, job })
 }
 export async function finish(exec, store, id) {
   const task = tasks.get(exec?.agent)
   if (!task || task.id !== id) throw Error('请先在当前任务准备该视频。')
+  if (task.job?.mode === 'question') throw Error('本次只授权提问，不能保存回顾。')
   const t = await store.readTranscript(id)
   const events = exec.agent.session?.snapshotEvents?.(task.seq) || []
   const stats = meter(events, task.start, task.reused || t.source === 'subtitle' ? 0 : t.asrSeconds)
   stats.stagesMs = stageTotals(exec.agent.session, events)
   stats.started = task.start
-  stats.frames = (await store.readFrames(id)).length
   stats.runId = task.job?.runId
   stats.mode = task.job?.mode
   return { job: task.job, stats }
@@ -386,7 +387,7 @@ export function sessionTools(ctx, engine, store) {
         }
         const amount = await quoteCost(store, video, mode)
         const session = exec.agent?.session
-        const key = JSON.stringify([id, args.mode || 'all', !!args.refresh])
+        const key = JSON.stringify([id, mode, !!args.refresh])
         const quote = quotes.get(session)
         const replies = session
           ?.snapshotEvents?.(quote?.seq ?? seq)
@@ -440,7 +441,7 @@ export function sessionTools(ctx, engine, store) {
         for (const [token, x] of permits) if (x.expires < Date.now()) permits.delete(token)
         const job = { mode, runId: randomUUID(), draftKey: draftKey(session, mode) }
         permits.set(permit, { id, amount, job, expires: Date.now() + 3600000 })
-        if (args.mode !== 'question') {
+        if (mode !== 'question') {
           track(session, id, 'main', start, seq, job)
           if (approved && pending.has(session)) {
             const task = pending.get(session)
@@ -453,7 +454,7 @@ export function sessionTools(ctx, engine, store) {
           }
         }
         return {
-          mode: args.mode || 'all',
+          mode,
           permit,
           next: '请把 permit 原样传给子代理的 prepare。成功委派一次 subagent 后只说“视频正在后台分析，结果会发到这里。你可以先做别的。”并结束本轮。不要轮询、查文件、查会话或验收。完成通知直接原样转交 chatMarkdown。',
         }

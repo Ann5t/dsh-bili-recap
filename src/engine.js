@@ -12,7 +12,8 @@ import { audience } from './audience.js'
  * HTML copy.
  */
 
-import { migrate, checkpoint, publish, progress, openDraft } from './library.js'
+import { availableFrames, migrate, checkpoint, publish, progress, openDraft } from './library.js'
+import { recoverPublication } from './publication.js'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -115,8 +116,10 @@ export class RecapEngine {
     const workId = workIdFor(video)
     return this._withLock(workId, async () => {
       const paths = await this.store.ensure(workId)
+      await recoverPublication(paths)
       await migrate(this.store, video)
-      await progress(paths, '准备字幕与音频')
+      const report = job?.mode === 'question' ? undefined : (status) => progress(paths, status)
+      await report?.('准备字幕与音频')
       const oldMeta = await this.store.readMeta(workId)
       const fetchedAt = this._nowIso()
       const meta = {
@@ -185,7 +188,7 @@ export class RecapEngine {
               },
               video,
               workId,
-              { signal, diagnostic },
+              { signal, diagnostic, report },
             )
           } catch (error) {
             if (isAbort(error, signal) || error instanceof IncompleteMediaError) throw error
@@ -210,7 +213,6 @@ export class RecapEngine {
         await this.store.writeTranscript(workId, transcript)
       }
 
-      // Keep paid chunks until both transcript files are durable, including on a resumed write.
       if (transcript.complete && transcript.chunkSeconds) {
         try {
           await this.store.clearAsrStaging(workId)
@@ -219,7 +221,7 @@ export class RecapEngine {
         }
       }
 
-      await progress(paths, reused ? '已复用转写，等待分析' : '已准备材料，等待分析')
+      await report?.(reused ? '已复用转写，等待分析' : '已准备材料，等待分析')
       const characterCount = transcript.segments.reduce(
         (sum, segment) => sum + String(segment.text ?? '').length,
         0,
@@ -267,9 +269,9 @@ export class RecapEngine {
 
   /**
    * @param {string} workId
-   * @param {{offset?: number, limit?: number}} [options]
+   * @param {{offset?: number, limit?: number, inspectOnly?: boolean}} [options]
    */
-  async readTranscript(workId, { offset = 0, limit = DEFAULT_READ_LIMIT } = {}) {
+  async readTranscript(workId, { offset = 0, limit = DEFAULT_READ_LIMIT, inspectOnly } = {}) {
     const transcript = await this.store.readTranscript(workId)
     if (!transcript || !Array.isArray(transcript.segments)) {
       throw new Error('还没有这个视频的转写稿。请先调用 bili_recap_prepare。')
@@ -299,13 +301,14 @@ export class RecapEngine {
       chars += text.length
     }
     const nextOffset = start + lines.length
-    await this._withLock(workId, async () => {
-      const p = this.store.pathsFor(workId)
-      const cp = await checkpoint(p)
-      cp.read = [...new Set([...cp.read, ...lines.map((_, i) => start + i)])]
-      await writeJson(join(p.dir, 'checkpoint.json'), cp)
-      await progress(p, '已提供转写 ' + cp.read.length + '/' + total)
-    })
+    if (!inspectOnly)
+      await this._withLock(workId, async () => {
+        const p = this.store.pathsFor(workId)
+        const cp = await checkpoint(p)
+        cp.read = [...new Set([...cp.read, ...lines.map((_, i) => start + i)])]
+        await writeJson(join(p.dir, 'checkpoint.json'), cp)
+        await progress(p, '已提供转写 ' + cp.read.length + '/' + total, 'materials')
+      })
     return {
       workId,
       source: transcript.source,
@@ -324,9 +327,9 @@ export class RecapEngine {
    *
    * @param {string} workId
    * @param {Array<{at: string | number, reason?: string}>} requests
-   * @param {{signal?: AbortSignal}} [options]
+   * @param {{signal?: AbortSignal, inspectOnly?: boolean}} [options]
    */
-  async captureFrames(workId, requests, { signal } = {}) {
+  async captureFrames(workId, requests, { signal, inspectOnly } = {}) {
     if (!Array.isArray(requests) || requests.length === 0)
       throw new Error('frames 必须是非空数组，每项包含 at（秒或 mm:ss）。')
     return this._withLock(workId, async () => {
@@ -363,31 +366,25 @@ export class RecapEngine {
         wanted.push({ at, height, crop, key, reason: String(item?.reason ?? '').trim() || '未说明' })
       }
 
-      let frames = await this.store.readFrames(workId)
+      const indexed = await this.store.readFrames(workId)
+      const frames = await availableFrames(this.store, workId, indexed)
       const byAt = new Map(
         frames.map((frame) => [JSON.stringify([roundSeconds(frame.at), frame.height, frame.crop]), frame]),
       )
       const selections = new Map()
-      const staleIds = new Set()
       for (const request of wanted) {
         const existing =
           byAt.get(request.key) ||
           frames.find((f) => !request.crop && !f.crop && f.at === request.at && f.height >= request.height)
         if (existing) {
-          const absolute = join(paths.dir, existing.file)
-          if (await fileExists(absolute)) {
-            selections.set(request.key, {
-              ...existing,
-              reason: request.reason,
-              reused: true,
-              absolutePath: absolute,
-            })
-          } else {
-            staleIds.add(existing.id)
-          }
+          selections.set(request.key, {
+            ...existing,
+            reason: request.reason,
+            reused: true,
+            absolutePath: join(paths.dir, existing.file),
+          })
         }
       }
-      if (staleIds.size > 0) frames = frames.filter((frame) => !staleIds.has(frame.id))
 
       const failures = []
       const need = wanted.filter((request) => !selections.has(request.key))
@@ -397,7 +394,7 @@ export class RecapEngine {
         if (workIdFor(live) !== workId) throw Error('片源已更新，请重新选择阅读层级')
         const tracks = new Map()
         let nextId =
-          frames.reduce((max, frame) => {
+          indexed.reduce((max, frame) => {
             const number = Number(String(frame.id ?? '').replace(/^frame-/, ''))
             return Number.isFinite(number) ? Math.max(max, number) : max
           }, 0) + 1
@@ -407,7 +404,7 @@ export class RecapEngine {
           const fileName = `${id}-${timeSlug(request.at)}.jpg`
           const absolute = join(paths.images, fileName)
           await mkdir(paths.images, { recursive: true })
-          await progress(paths, '画面核验 · 已提取 ' + frames.length + ' 张')
+          if (!inspectOnly) await progress(paths, '画面核验 · 已提取 ' + frames.length + ' 张', 'materials')
           if (!tracks.has(request.height))
             tracks.set(request.height, await this.media.rendition(workId, meta, request.height, signal))
           const play = tracks.get(request.height)

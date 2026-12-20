@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { readJson, writeJson } from './work-store.js'
 import { runExecutable } from './ffmpeg.js'
 import { formatTime } from './url.js'
-import { progress } from './library.js'
 export const DEFAULT_ASR_CHUNK_SECONDS = 60
 function normalizeAsrText(value) {
   return String(value ?? '')
@@ -58,7 +57,7 @@ export async function transcribeAudio(
   { client, ffmpeg: runtime, store, getSpeechToText, asrChunkSeconds, nowIso },
   video,
   workId,
-  { signal, diagnostic },
+  { signal, diagnostic, report },
 ) {
   const paths = store.pathsFor(workId)
   diagnostic.stage = '音频缓存准备'
@@ -80,7 +79,6 @@ export async function transcribeAudio(
 
   async function checkDuration(seconds) {
     if (!isMediaTooShort(seconds, video.duration)) return
-    // Discard an unusable timeline so a later attempt can fetch a complete source.
     await store.clearAsrStaging(workId).catch(() => {})
     throw new IncompleteMediaError('解码后的音频时长明显短于原片，停止分析。')
   }
@@ -204,7 +202,7 @@ export async function transcribeAudio(
       await writeJson(stateFile, state)
       continue
     }
-    await progress(paths, '语音转写 ' + (Object.keys(state.chunks).length + 1) + '/' + segmentCount)
+    await report?.('语音转写 ' + (Object.keys(state.chunks).length + 1) + '/' + segmentCount)
     diagnostic.stage = '准备 ASR 请求 ' + (segment.index + 1) + '/' + segmentCount
     let spec
     try {

@@ -15,19 +15,19 @@ import {
   buildSummaryMarkdown,
   buildSummaryFileLinks,
   formatLocalTime,
+  MAX_EMBEDDED_IMAGE_BYTES,
   markdownToStaticHtml,
   recapTitle,
 } from './summary-export.js'
 import { compose, mergeAnalysis } from './compose.js'
 import { hasTimeline, reader } from './reader.js'
+import { commitPublication, recoverPublication } from './publication.js'
 
 const file = (p, name) => join(p.dir, name + '.json')
 const draftFile = (p, key) => file(p, key ? 'draft-' + key : 'draft')
 export const readDraft = (p, key) => readJson(draftFile(p, key))
 const revision = (value) => (value ? (value.revision ?? 'legacy') : null)
 
-// Called under the same per-source lock that protects publication. The draft belongs
-// to the originating chat and reading scope, the published result to the source.
 export async function openDraft(p, job, transcriptRevision) {
   if (!job) return !!(await exists(draftFile(p)))
   let draft = await readDraft(p, job.draftKey)
@@ -45,12 +45,17 @@ export async function openDraft(p, job, transcriptRevision) {
 }
 export const checkpoint = (p) => readJson(file(p, 'checkpoint'), { read: [] })
 const historicalFinal = new Set(['完成', '视觉版已交付 · 语音未核验'])
-export const progress = (p, status, phase) =>
-  writeJson(file(p, 'progress'), { status, phase, time: Date.now() })
+function isDelivered(state) {
+  return state?.phase ? state.phase === 'delivered' : historicalFinal.has(state?.status)
+}
+export async function progress(p, status, phase) {
+  const path = file(p, 'progress')
+  if (phase === 'materials' && isDelivered(await readJson(path))) return
+  await writeJson(path, { status, phase, time: Date.now() })
+}
 async function canClean(p, id, book, state) {
-  const delivered = state?.phase ? state.phase === 'delivered' : historicalFinal.has(state?.status)
   return Boolean(
-    delivered &&
+    isDelivered(state) &&
     id.includes('__') &&
     book &&
     !book.legacy &&
@@ -64,6 +69,25 @@ const exists = (path) =>
   )
 const entries = (dir) => readdir(dir).catch(() => [])
 const validImage = (path) => /^images\/frame-[\w-]+\.jpg$/.test(path)
+
+export async function availableFrames(store, id, frames) {
+  frames ??= await store.readFrames(id)
+  if (!frames.length) return []
+  const p = store.pathsFor(id)
+  if (!(await lstat(p.images).catch(() => null))?.isDirectory()) return []
+  const available = []
+  const check = async (frame) => {
+    if (!validImage(frame?.file)) return
+    const info = await lstat(join(p.dir, frame.file)).catch(() => null)
+    if (info?.isFile() && info.size > 0 && info.size <= MAX_EMBEDDED_IMAGE_BYTES) return frame
+  }
+  const batchSize = 16
+  for (let i = 0; i < frames.length; i += batchSize) {
+    const batch = await Promise.all(frames.slice(i, i + batchSize).map(check))
+    available.push(...batch.filter(Boolean))
+  }
+  return available
+}
 
 // Only load a referenced, local frame. Never contact a cover CDN while browsing
 // history or return the full set of embedded images just to show a thumbnail.
@@ -195,6 +219,7 @@ export function reply(p, id, mode = 'L2') {
 export async function cached(store, video, mode) {
   const id = workIdFor(video),
     p = store.pathsFor(id)
+  await recoverPublication(p)
   const book = await readJson(file(p, 'book')).catch(() => null)
   if (!book?.levels || book.visualOnly || book.legacy || book.draft || !Array.isArray(book.images)) return
   const keys = Object.keys(book.levels)
@@ -277,7 +302,7 @@ function normalizeAnalysis(saved, meta, prior, visualOnly, a, body) {
   return { analysis: a, body, link, mode }
 }
 
-async function writeMarkdown({ p, meta, t, book, initial, selected }) {
+async function writeMarkdown({ p, meta, t, book, initial, selected, write = atomicWriteFile }) {
   const missingOnly = !selected
   const md = (content) => buildSummaryMarkdown({ meta, transcript: t, body: content })
   for (const [key, value] of Object.entries(selected || book.levels)) {
@@ -285,31 +310,17 @@ async function writeMarkdown({ p, meta, t, book, initial, selected }) {
     const path = join(dir, 'summary.md')
     if (missingOnly && (await exists(path))) continue
     await mkdir(dir, { recursive: true })
-    await atomicWriteFile(path, md(value).replaceAll('](images/', '](../../images/'))
+    await write(path, md(value).replaceAll('](images/', '](../../images/'))
   }
   if (!missingOnly || !(await exists(p.summaryMd)))
-    await atomicWriteFile(p.summaryMd, md(book.levels.L4 || book.levels[initial]))
-}
-
-async function persistBook({ p, meta, t, book, old, selected, initial }) {
-  if (old && !old.draft) {
-    const prev = join(p.dir, 'previous')
-    await mkdir(prev, { recursive: true })
-    for (const name of ['summary.html', 'summary.md', 'book.json']) {
-      const src = join(p.dir, name)
-      if (await exists(src)) await copyFile(src, join(prev, name))
-    }
-  }
-  await writeMarkdown({ p, meta, t, book, initial, selected })
-  await atomicWriteFile(p.summaryHtml, reader(p, meta, book, initial))
-  await writeJson(file(p, 'book'), book)
+    await write(p.summaryMd, md(book.levels.L4 || book.levels[initial]))
 }
 
 export async function publish(store, meta, t, body, a = {}, { job, stats } = {}) {
   const id = meta.workId,
     p = store.pathsFor(id),
     cp = await checkpoint(p)
-  const frames = await store.readFrames(id)
+  await recoverPublication(p)
   const old = await readJson(file(p, 'book'))
   const saved = await readDraft(p, job?.draftKey)
   if (
@@ -333,6 +344,7 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   if (normalized.draft) return normalized
   const { mode, link } = normalized
   if (job && job.mode !== mode) throw Error('保存层级与本次授权范围不符，请按原请求保存。')
+  const frames = await availableFrames(store, id)
   a = normalized.analysis
   body = normalized.body
   const issues = checkAnalysis(a, mode)
@@ -373,10 +385,9 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   const text = Object.values(selected).join('\n') + '\n' + chapters.map((c) => c.detail).join('\n')
   for (const [, at] of text.matchAll(/[?&]t=(-?[\d.]+)/g))
     if (!(Number(at) >= 0 && Number(at) < meta.duration)) issues.push('链接时间越界')
-  const images = [...text.matchAll(/!\[[^\]]*\]\(<?([^\s)>]+)/g)].map((m) => m[1])
-  for (const img of images)
-    if (!validImage(img) || !frames.some((f) => f.file === img) || !(await exists(join(p.dir, img))))
-      issues.push('无效截图 ' + img)
+  const imagePaths = (md) => [...md.matchAll(/!\[[^\]]*\]\(<?([^\s)>]+)/g)].map((m) => m[1])
+  const images = imagePaths(text)
+  for (const img of images) if (!frames.some((f) => f.file === img)) issues.push('无效截图 ' + img)
   if (markdownToStaticHtml(text, { outputDir: p.dir }).missingImages.length) issues.push('存在不可用图片')
   if (issues.length || a.draft) {
     const next = randomUUID()
@@ -405,6 +416,7 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
     if (a.L2 && !a.L2.startsWith(warning)) a = { ...a, L2: warning + '\n' + a.L2 }
   }
   const levels = mode === 'all' ? selected : { ...prior?.levels, ...selected }
+  const keepTimeline = !selected.L4 && prior?.levels?.L4
   const book = {
     revision: randomUUID(),
     transcriptRevision: t.revision,
@@ -417,16 +429,24 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
             ...a,
             L2: mode === 'L2' ? a.L2 : prior?.analysis?.L2,
             focusAt: mode === 'L2' ? a.focusAt : prior?.analysis?.focusAt,
-            limits: a.limits ?? prior?.analysis?.limits,
+            limits: keepTimeline ? prior?.analysis?.limits : a.limits,
           },
-    chapters: chapters.length ? chapters : prior?.chapters || [],
-    images: [...new Set([...(mode === 'all' ? [] : prior?.images || []), ...images])],
+    chapters: keepTimeline ? prior.chapters : chapters,
+    separateOutline:
+      mode !== 'all' &&
+      !!levels.L3 &&
+      !!levels.L4 &&
+      (mode === 'L3' || mode === 'L4' || !!prior?.separateOutline),
+    images: [...new Set(Object.values(levels).flatMap(imagePaths))],
     legacy: !!prior?.legacy && !selected.L4,
-    stats,
+    stats: stats && { ...stats, frames: frames.length },
   }
   const initial = mode === 'all' ? 'L2' : mode
   book.initial = initial
-  await persistBook({ p, meta, t, book, old, selected, initial })
+  await commitPublication(p, book, selected, async (write) => {
+    await writeMarkdown({ p, meta, t, book, initial, selected, write })
+    await write(p.summaryHtml, reader(p, meta, book, initial))
+  })
   await rm(draftFile(p, job?.draftKey), { force: true })
   await progress(p, visualOnly ? '视觉版已交付 · 语音未核验' : '完成', 'delivered')
   return {

@@ -13,7 +13,7 @@ export function hasTimeline(book) {
     book?.levels?.L4 &&
     Array.isArray(book.chapters) &&
     book.chapters.every((c) => typeof c?.title === 'string' && Number.isFinite(c.at)) &&
-    book.chapters.some((c) => c.detail || c.figure)
+    book.chapters.some((c) => c.detail)
   )
 }
 
@@ -63,19 +63,34 @@ export function reader(p, meta, book, initial, { example = false } = {}) {
   const overview = lead || html(book.levels.L1 || '')
   const body = rich ? timeline(book, html, source) : ''
   const fullText = book.levels.L4
-  const extra =
-    !rich && fullText && initial !== 'L4' && fullText !== book.levels[initial]
-      ? '<details id="more"><summary>阅读完整图文</summary>' + html(fullText) + '</details>'
-      : ''
   const active = initial || keys[0]
+  const extra = keys
+    .filter((k) =>
+      rich
+        ? (k === 'L3' && book.separateOutline) || (k === 'L1' && active === 'L1' && lead)
+        : k !== 'L5' && k !== active && book.levels[k] !== book.levels[active],
+    )
+    .map((k) =>
+      k === 'L4'
+        ? '<details id="more"><summary>阅读完整图文</summary>' + html(fullText) + '</details>'
+        : '<details class="level"' +
+          (k === active ? ' open' : '') +
+          '><summary>' +
+          names[k] +
+          '</summary>' +
+          html(book.levels[k]) +
+          '</details>',
+    )
+    .join('')
   const fallback =
     active === 'L2' && !book.levels.L2?.includes('![') && fullText?.match(/!\[[^\]]*\]\(images\/[^)]+\)/)?.[0]
   const content = rich
     ? (overview ? '<details id="overview" open><summary>视频简介</summary>' + overview + '</details>' : '') +
+      extra +
       body
     : html([fallback, book.levels[active] || book.levels[keys[0]]].filter(Boolean).join('\n\n')) + extra
   const raw =
-    book.levels.L5 && (initial !== 'L5' || book.levels.L4)
+    book.levels.L5 && (active !== 'L5' || rich)
       ? '<details id="raw"><summary>原始材料</summary>' + html(book.levels.L5) + '</details>'
       : ''
   const metaLine = [
