@@ -32,10 +32,11 @@ export function truncateText(text, max = 8000) {
 }
 
 /**
- * @param {{kind:'video', bvid?: string, aid?: number, page?: number} | {kind:'short', url:string}} ref
+ * @param {NonNullable<ReturnType<typeof import('./url.js').extractBilibiliReference>>} ref
  */
 export function canonicalTargetUrl(ref) {
-  if (ref.kind === 'short') return ref.url
+  if (ref.pageInvalid) return ''
+  if (ref.kind === 'short') return cleanShareLinks(ref.url)
   if (ref.bvid)
     return `https://www.bilibili.com/video/${ref.bvid}${ref.page && ref.page > 1 ? `?p=${ref.page}` : ''}`
   if (ref.aid)
@@ -53,7 +54,7 @@ export function canonicalTargetUrl(ref) {
 export function buildWorkerPrompt(userText, targetUrl) {
   return [
     '加载 bili-recap skill，按子代理流程执行。用 story 或 chapters 提交，不另写 markdown。',
-    targetUrl,
+    cleanShareLinks(targetUrl),
     truncateText(cleanShareLinks(userText)),
     deliver,
   ].join('\n')

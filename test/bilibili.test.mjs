@@ -141,6 +141,28 @@ test('resolveVideo selects the requested page and builds a time-link template', 
   assert.match(video.timeLinkTemplate, /\?p=2&t=\{seconds\}$/)
 })
 
+test('short redirects cannot drop an explicit page or silently normalize an invalid one', async () => {
+  for (const host of ['b23.tv', 'bili2233.cn']) {
+    const short = 'https://' + host + '/example'
+    const direct = 'https://www.bilibili.com/video/' + BV
+    let calls = 0
+    const client = new BiliClient({
+      minIntervalMs: 0,
+      fetchImpl: async (url) => {
+        calls++
+        return url.startsWith(short) ? Response.redirect(direct) : new Response()
+      },
+    })
+    client.getView = async () => ({
+      ...sampleView,
+      pages: [...sampleView.pages, { page: 2, cid: 200, part: '第二 P', duration: 42 }],
+    })
+    await assert.rejects(client.resolveVideo(short + '?p=0'), /分 P 参数/)
+    assert.equal(calls, 0)
+    assert.equal((await client.resolveVideo(short + '?p=2')).cid, 200)
+  }
+})
+
 test('resolveVideo rejects PGC redirects and charge-exclusive previews', async () => {
   const client = new BiliClient({ minIntervalMs: 0 })
   client.getView = async () => ({ ...sampleView, redirect_url: '/bangumi/play/ep1' })
@@ -210,4 +232,78 @@ test('redirect targets are validated and credentials stay on API requests', asyn
   assert.ok(calls[0][1])
   assert.equal(calls[1][1], undefined)
   assert.equal(calls[0][2], 'manual')
+})
+
+test('HTTP 429 blocks queued API requests for the full Retry-After interval', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  let calls = 0
+  const client = new BiliClient({
+    minIntervalMs: 0,
+    fetchImpl: async () =>
+      ++calls === 1
+        ? new Response(null, { status: 429, headers: { 'Retry-After': '180' } })
+        : Response.json({ code: 0, data: sampleView }),
+  })
+  const view = () => client.getView({ bvid: BV })
+  await Promise.all([assert.rejects(view(), { status: 429 }), assert.rejects(view(), /冷却/)])
+  t.mock.timers.tick(179_999)
+  await assert.rejects(view(), /冷却/)
+  assert.equal(calls, 1)
+  t.mock.timers.tick(1)
+  assert.deepEqual(await view(), sampleView)
+  assert.equal(calls, 2)
+})
+
+test('API risk codes stop the next queued request and impose at least 60 seconds of cooldown', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  for (const code of [-352, -412, -799]) {
+    let calls = 0
+    const client = new BiliClient({
+      minIntervalMs: 0,
+      fetchImpl: async () =>
+        ++calls === 1
+          ? Response.json({ code }, { headers: { 'Retry-After': '5' } })
+          : Response.json({ code: 0, data: sampleView }),
+    })
+    const view = () => client.getView({ bvid: BV })
+    await Promise.all([assert.rejects(view(), { code }), assert.rejects(view(), /冷却/)])
+    t.mock.timers.tick(59_999)
+    await assert.rejects(view(), /冷却/)
+    assert.equal(calls, 1)
+    t.mock.timers.tick(1)
+    assert.deepEqual(await view(), sampleView)
+  }
+})
+
+test('a CDN rate limit cools down both downloads and API requests until the HTTP date', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  const retryAfter = new Date(Date.now() + 120_000).toUTCString()
+  const fetchImpl = t.mock.fn(async (url) =>
+    url.startsWith('https://a.bilivideo.com')
+      ? new Response(null, { status: 429, headers: { 'Retry-After': retryAfter } })
+      : Response.json({ code: 0, data: sampleView }),
+  )
+  const client = new BiliClient({ minIntervalMs: 0, fetchImpl })
+  const download = () => client.downloadToFile('https://a.bilivideo.com/audio', 'blocked.m4s')
+  await assert.rejects(download(), { status: 429 })
+  t.mock.timers.tick(119_999)
+  await assert.rejects(download(), /冷却/)
+  await assert.rejects(client.getView({ bvid: BV }), /冷却/)
+  assert.equal(fetchImpl.mock.callCount(), 1)
+  t.mock.timers.tick(1)
+  assert.deepEqual(await client.getView({ bvid: BV }), sampleView)
+})
+
+test('a transient HTTP 503 can still retry without a risk cooldown', async () => {
+  let calls = 0
+  const client = new BiliClient({
+    minIntervalMs: 0,
+    maxRetries: 1,
+    fetchImpl: async () =>
+      ++calls === 1
+        ? new Response(null, { status: 503, headers: { 'Retry-After': '0' } })
+        : Response.json({ code: 0, data: sampleView }),
+  })
+  assert.deepEqual(await client.getView({ bvid: BV }), sampleView)
+  assert.equal(calls, 2)
 })

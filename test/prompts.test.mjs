@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildDelegationInstruction, buildWorkerPrompt, SKILL_CONTENT } from '../src/prompts.js'
+import {
+  buildDelegationInstruction,
+  buildWorkerPrompt,
+  canonicalTargetUrl,
+  SKILL_CONTENT,
+} from '../src/prompts.js'
+import { extractBilibiliReference } from '../src/url.js'
 
 test('all prompts require chatMarkdown with clickable file links at the end of a summary reply', () => {
   const main = buildDelegationInstruction(
@@ -18,5 +24,23 @@ test('all prompts require chatMarkdown with clickable file links at the end of a
     assert.match(text, /summary\.html/)
     assert.match(text, /summary\.md/)
     assert.match(text, /反引号路径/)
+  }
+})
+
+test('canonical targets reject invalid pages and keep explicit pages and bare IDs usable', () => {
+  const video = 'https://www.bilibili.com/video/BV1GJ411x7h7'
+  assert.equal(canonicalTargetUrl(extractBilibiliReference(`${video}?p=0`)), '')
+  assert.equal(canonicalTargetUrl(extractBilibiliReference(`${video}?p=2`)), `${video}?p=2`)
+  assert.equal(canonicalTargetUrl(extractBilibiliReference('BV1GJ411x7h7')), video)
+})
+
+test('both the canonical short target and worker prompt omit tracking even with a raw target', () => {
+  for (const host of ['b23.tv', 'bili2233.cn']) {
+    const clean = `https://${host}/BmGrD3M?p=3&t=26`
+    const link = `${clean}&share_session_id=secret&vd_source=token`
+    assert.equal(canonicalTargetUrl(extractBilibiliReference(link)), clean)
+    const prompt = buildWorkerPrompt(`请讲讲 ${link} 的第二步`, link)
+    assert.ok(prompt.includes(`\n${clean}\n请讲讲 ${clean} 的第二步\n`))
+    assert.doesNotMatch(prompt, /share_session_id|vd_source|secret|token/)
   }
 })

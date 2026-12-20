@@ -31,7 +31,7 @@ function parsePageNumber(value) {
  * Extract the first Bilibili video reference in text.
  *
  * @param {unknown} input
- * @returns {{kind:'video', bvid?:string, aid?:number, page?:number, pageInvalid?:boolean} | {kind:'short', url:string} | null}
+ * @returns {{kind:'video', bvid?:string, aid?:number, page?:number, pageInvalid?:boolean} | {kind:'short', url:string, page?:number, pageInvalid?:boolean} | null}
  */
 export function extractBilibiliReference(input) {
   const text = String(input ?? '')
@@ -46,19 +46,19 @@ export function extractBilibiliReference(input) {
       continue
     }
     const host = url.hostname.toLowerCase()
+    const pageParameter = url.searchParams.get('p')
+    const page = parsePageNumber(pageParameter)
+    const pageInvalid = pageParameter !== null && page === undefined
+    const pageFields = pageInvalid ? { pageInvalid: true } : page === undefined ? {} : { page }
 
     if (host === 'b23.tv' || host === 'bili2233.cn') {
-      return { kind: 'short', url: url.href }
+      return { kind: 'short', url: url.href, ...pageFields }
     }
     if (!isBilibiliHost(host)) continue
 
     const match = url.pathname.match(/^\/video\/(BV[0-9A-Za-z]{10}|av\d+)(?:\/|$)/i)
     if (match === null) continue
     const id = match[1]
-    const pageParameter = url.searchParams.get('p')
-    const page = parsePageNumber(pageParameter)
-    const pageInvalid = pageParameter !== null && page === undefined
-    const pageFields = pageInvalid ? { pageInvalid: true } : page === undefined ? {} : { page }
     if (id.toLowerCase().startsWith('bv')) {
       if (!BVID_PATTERN.test(id)) continue
       return { kind: 'video', bvid: id, ...pageFields }
@@ -145,7 +145,7 @@ export function timeSlug(seconds) {
 export function cleanShareLinks(text) {
   return String(text ?? '').replace(URL_IN_TEXT_RE, (raw) => {
     const link = raw.replace(TRAILING_PUNCTUATION_RE, '')
-    if (!link.includes('?') || extractBilibiliReference(link)?.kind !== 'video') return raw
+    if (!link.includes('?') || extractBilibiliReference(link) === null) return raw
     const url = new URL(link.startsWith('//') ? 'https:' + link : link)
     for (const k of [...url.searchParams.keys()])
       if (

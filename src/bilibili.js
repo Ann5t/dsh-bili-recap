@@ -7,7 +7,7 @@ import { measure } from './timing.js'
  * one PoliteQueue: one at a time, with a configurable quiet interval.
  */
 
-import { extractBilibiliReference, parseBilibiliVideoUrl } from './url.js'
+import { cleanShareLinks, extractBilibiliReference, parseBilibiliVideoUrl } from './url.js'
 import { PoliteQueue, sleep } from './polite.js'
 import { isMediaTooShort } from './media-utils.js'
 import { mkdir, open } from 'node:fs/promises'
@@ -47,7 +47,6 @@ export class BiliApiError extends Error {
   }
 }
 
-// A partial source cannot support either speech analysis or a visual recap.
 export class IncompleteMediaError extends BiliApiError {}
 
 export class BiliInputError extends Error {
@@ -242,17 +241,19 @@ export function subtitleBodyToSegments(body) {
 }
 
 /**
- * @param {number} attempt zero-based retry number
  * @param {string | null} retryAfter
  */
-function retryDelay(attempt, retryAfter) {
+function retryAfterMs(retryAfter) {
   if (retryAfter !== null && retryAfter !== undefined) {
     const seconds = Number(retryAfter)
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 60_000)
+    if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000
     const date = Date.parse(retryAfter)
-    if (Number.isFinite(date)) return Math.max(0, Math.min(date - Date.now(), 60_000))
+    if (Number.isFinite(date)) return Math.max(0, date - Date.now())
   }
-  return Math.min(60_000, 2500 * 2 ** attempt)
+}
+
+function retryDelay(attempt, retryAfter) {
+  return Math.min(60_000, retryAfterMs(retryAfter) ?? 2500 * 2 ** attempt)
 }
 
 export class BiliClient {
@@ -269,8 +270,28 @@ export class BiliClient {
     this.getCookie = getCookie
     this.maxRetries = maxRetries
     this.fetchImpl = fetchImpl
-    this.queue = new PoliteQueue({ minIntervalMs })
     this.cooldownUntil = 0
+    this.queue = new PoliteQueue({ minIntervalMs, beforeStart: () => this._checkCooldown() })
+  }
+
+  _checkCooldown() {
+    const remaining = this.cooldownUntil - Date.now()
+    if (remaining > 0)
+      throw new BiliApiError(
+        `B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`,
+      )
+  }
+
+  _rejectRisk(response, payload, path) {
+    const code = payload?.code
+    const message =
+      (typeof payload?.message === 'string' && payload.message.trim()) || `HTTP ${response.status}`
+    const waitMs = Math.max(60_000, retryAfterMs(response.headers.get('retry-after')) ?? 0)
+    this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + waitMs)
+    throw new BiliApiError(
+      `B 站接口限流/风控（code ${code ?? '未知'}）：${message}。插件已暂停后续 B 站请求约 ${Math.ceil(waitMs / 1000)} 秒，请稍候再试，不要连续重试。`,
+      { code: Number.isFinite(Number(code)) ? Number(code) : undefined, status: response.status, path },
+    )
   }
 
   /**
@@ -302,29 +323,33 @@ export class BiliClient {
   }
 
   /**
-   * One queued HTTP request. Returns a Buffer so callers can decide whether
-   * the body is JSON, text, or binary.
    *
    * @param {string} url
-   * @param {{auth?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
+   * @param {{auth?: boolean, json?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
    */
   async _request(url, options = {}) {
     const {
       auth = true,
+      json = false,
       method = 'GET',
       redirect = 'follow',
       extraHeaders,
       signal,
     } = /** @type {any} */ (options)
-    const remaining = this.cooldownUntil - Date.now()
-    if (remaining > 0)
-      throw new BiliApiError(
-        `B 站请求正在冷却中，请约 ${Math.ceil(remaining / 1000)} 秒后再试。这期间不会发起新的请求。`,
-      )
     return this.queue.run(async () => {
       const response = await this.fetchTrusted(url, { method, auth, signal, extraHeaders, redirect })
-      const body = Buffer.from(await response.arrayBuffer())
-      return { status: response.status, headers: response.headers, body }
+      const { status, headers } = response
+      if (!json) return { status, headers, body: Buffer.from(await response.arrayBuffer()) }
+      let payload
+      try {
+        payload = await response.json()
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error
+        payload = null
+      }
+      if (RISK_API_CODES.has(Number(payload?.code)))
+        this._rejectRisk(response, payload, new URL(url).pathname)
+      return { status, headers, payload }
     }, signal)
   }
 
@@ -334,6 +359,14 @@ export class BiliClient {
       const headers = await this._headers(url, { auth: auth && hop === 0 })
       if (hop === 0 && extraHeaders) Object.assign(headers, extraHeaders)
       const response = await this.fetchImpl(url, { method, headers, signal, redirect: 'manual' })
+      if (RISK_HTTP.has(response.status)) {
+        const target = new URL(url)
+        const api = target.origin === API_ORIGIN
+        let payload
+        if (api) payload = await response.json().catch(() => null)
+        else await response.body?.cancel().catch(() => {})
+        this._rejectRisk(response, payload, api ? target.pathname : undefined)
+      }
       if (redirect === 'manual' || ![301, 302, 303, 307, 308].includes(response.status)) return response
       await response.body?.cancel()
       const target = response.headers.get('location')
@@ -359,34 +392,21 @@ export class BiliClient {
       signal?.throwIfAborted?.()
       let response
       try {
-        response = await this._request(url.href, { auth, signal })
+        response = await this._request(url.href, { auth, signal, json: true })
       } catch (error) {
         if (signal?.aborted) throw signal.reason ?? error
-        if (error?.name === 'BiliInputError' || this.cooldownUntil > Date.now()) throw error
+        if (error?.name === 'BiliInputError' || error instanceof BiliApiError) throw error
         lastFailure = error
         if (attempt >= this.maxRetries) break
         await sleep(retryDelay(attempt, null), signal)
         continue
       }
-      let payload
-      try {
-        payload = JSON.parse(response.body.toString('utf8'))
-      } catch {
-        payload = null
-      }
+      const { payload } = response
       const code = payload && typeof payload === 'object' ? payload.code : undefined
       if (response.status >= 200 && response.status < 300 && payload && code === 0) return payload.data
       const message =
         (payload && typeof payload.message === 'string' && payload.message.trim()) ||
         `HTTP ${response.status}`
-      if (RISK_HTTP.has(response.status) || RISK_API_CODES.has(Number(code))) {
-        const waitMs = Math.max(60_000, retryDelay(0, response.headers.get('retry-after')))
-        this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + waitMs)
-        throw new BiliApiError(
-          `B 站接口限流/风控（code ${code ?? '未知'}）：${message}。插件已暂停后续 B 站请求约 ${Math.ceil(waitMs / 1000)} 秒，请稍候再试，不要连续重试。`,
-          { code: Number.isFinite(Number(code)) ? Number(code) : undefined, status: response.status, path },
-        )
-      }
       const retryable = RETRYABLE_HTTP.has(response.status) || RETRYABLE_API_CODES.has(Number(code))
       if (retryable && attempt < this.maxRetries) {
         await sleep(retryDelay(attempt, response.headers.get('retry-after')), signal)
@@ -445,9 +465,9 @@ export class BiliClient {
     let ref = extractBilibiliReference(input)
     if (ref === null)
       throw new BiliInputError('没有找到 B 站视频链接。请发送一个 bilibili.com/video/BV… 或 b23.tv 链接。')
-    if (ref.kind === 'short') {
-      const resolved = await this.resolveShortLink(ref.url, signal)
-      ref = resolved.ref
+    if (ref.kind === 'short' && !ref.pageInvalid) {
+      const resolved = await this.resolveShortLink(cleanShareLinks(ref.url), signal)
+      ref = { ...resolved.ref, page: ref.page ?? resolved.ref.page }
     }
     if (ref.pageInvalid === true) throw new BiliInputError('分 P 参数 p 无效，请使用正整数（例如 ?p=2）。')
     const view = await this.getView(ref, signal)
@@ -577,10 +597,9 @@ export class BiliClient {
       const subtitleUrl = normalizedSubtitleUrl(track?.subtitle_url)
       if (subtitleUrl === '') continue
       try {
-        const response = await this._request(subtitleUrl, { auth: false, signal })
+        const response = await this._request(subtitleUrl, { auth: false, signal, json: true })
         if (response.status < 200 || response.status >= 300) throw new Error(`HTTP ${response.status}`)
-        const json = JSON.parse(response.body.toString('utf8'))
-        const segments = subtitleBodyToSegments(json?.body)
+        const segments = subtitleBodyToSegments(response.payload?.body)
         if (segments.length === 0) {
           attempts.push(`${track.lan_doc || track.lan || '字幕'}为空`)
           continue

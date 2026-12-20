@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdtemp, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { BiliClient } from '../src/bilibili.js'
 import { MediaPool } from '../src/media-pool.js'
 test('same track supports simultaneous scans and captures, separate source and quality stay distinct', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'recap-media-'))
@@ -54,4 +55,27 @@ test('batch requests reuse a local rendition until release but never cross video
   assert.equal((await pool.rendition('two', { ...meta, cid: 2 }, 480)).videoUrl, 'url3')
   await pool.release('one')
   assert.equal((await pool.rendition('one', meta, 480)).videoUrl, 'url4')
+})
+
+test('cooldown blocks queued remote reads and new downloads but allows local reuse', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'recap-cooldown-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const play = { videoUrl: 'https://a.bilivideo.com/video', videoBandwidth: 12000 }
+  const fetchImpl = t.mock.fn(async (url) =>
+    url === play.videoUrl ? new Response('local') : new Response(null, { status: 412 }),
+  )
+  const client = new BiliClient({ minIntervalMs: 0, fetchImpl })
+  const pool = new MediaPool(client, dir)
+  const local = () => pool.use('cached', 180, play, undefined, (path) => readFile(path, 'utf8'))
+  assert.equal(await local(), 'local')
+  const consume = t.mock.fn(async () => {})
+  await Promise.all([
+    assert.rejects(client.getView({ aid: 1 }), { status: 412 }),
+    assert.rejects(pool.use('long', 2000, play, undefined, consume), /冷却/),
+  ])
+  await assert.rejects(pool.use('new', 180, play, undefined, consume), /冷却/)
+  assert.equal(await local(), 'local')
+  assert.equal(consume.mock.callCount(), 0)
+  assert.equal(fetchImpl.mock.callCount(), 2)
+  await pool.release('cached')
 })

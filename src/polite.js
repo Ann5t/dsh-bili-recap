@@ -30,9 +30,10 @@ export function sleep(ms, signal) {
 }
 
 export class PoliteQueue {
-  /** @param {{minIntervalMs?: number}} [options] */
-  constructor({ minIntervalMs = 1500 } = {}) {
+  /** @param {{minIntervalMs?: number, beforeStart?: () => void}} [options] */
+  constructor({ minIntervalMs = 1500, beforeStart } = {}) {
     this.minIntervalMs = Math.max(0, Number(minIntervalMs) || 0)
+    this.beforeStart = beforeStart
     this.tail = Promise.resolve()
     this.lastFinishedAt = 0
   }
@@ -75,13 +76,17 @@ export class PoliteQueue {
     return (async () => {
       await previous
       try {
+        this.beforeStart?.()
         const waitMs = this.lastFinishedAt + this.minIntervalMs - Date.now()
         if (waitMs > 0) await sleep(waitMs, signal)
         signal?.throwIfAborted?.()
         elapsed('queue', start)
-        return await task()
+        try {
+          return await task()
+        } finally {
+          this.lastFinishedAt = Date.now()
+        }
       } finally {
-        this.lastFinishedAt = Date.now()
         release()
       }
     })()

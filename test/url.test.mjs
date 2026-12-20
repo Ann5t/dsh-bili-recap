@@ -78,3 +78,12 @@ test('worker copy drops share tracking but keeps page, playback time and questio
     '看看 https://www.bilibili.com/video/BV1w6mQz9ECM/?p=2&t=32 讲了什么？',
   )
 })
+
+test('cleaning short links keeps their path, playback parameters and unrelated query fields', () => {
+  for (const host of ['b23.tv', 'bili2233.cn']) {
+    const path = `https://${host}/BmGrD3M`
+    const link = `${path}?share_source=chat&p=2&vd_source=secret&t=32&extra=keep&buvid=id`
+    assert.equal(cleanShareLinks(`看看 ${link} 讲了什么？`), `看看 ${path}?p=2&t=32&extra=keep 讲了什么？`)
+    assert.deepEqual(extractBilibiliReference(link), { kind: 'short', url: link, page: 2 })
+  }
+})

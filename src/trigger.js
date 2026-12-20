@@ -59,12 +59,15 @@ export function createPreStepListener(ctx) {
         const ref = extractBilibiliReference(text)
         if (ref === null) continue
         const target = canonicalTargetUrl(ref)
-        if (target === '') continue
+        if (target === '' && !ref.pageInvalid) continue
         signal?.throwIfAborted?.()
+        const instruction = ref.pageInvalid
+          ? '[dsh-bili-recap] 用户无总结意图则忽略。否则请直接回复“分 P 参数 p 无效，请使用正整数（例如 ?p=2）后重新发送链接。”不要调用工具或委派。'
+          : buildDelegationInstruction(text, target)
         const directive = {
           id: randomUUID(),
           role: 'user',
-          content: [{ type: 'text', text: buildDelegationInstruction(text, target) }],
+          content: [{ type: 'text', text: instruction }],
           source: { kind: TRIGGER_SOURCE, form: 'directive' },
         }
         return { ...decision, messages: [...base, directive] }
