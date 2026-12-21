@@ -9,14 +9,14 @@ export function mergeAnalysis(saved, incoming) {
   const { incremental, ...change } = incoming
   if (!incremental) return change
   if (!saved || saved.mode !== change.mode) throw Error('增量保存需要同一模式的草稿或成品')
+  const merged = { ...saved, ...change, draft: !!change.draft }
   const byTime = new Map((saved.chapters || []).map((c) => [c.at, c]))
+  // Refresh the story's default brief before applying explicit chapter edits.
+  const story = byTime.get(saved.focusAt ?? 0)
+  if (saved.story && story?.title === '完整讲解' && story.brief === (saved.L1 || saved.L2))
+    byTime.set(story.at, { ...story, brief: merged.L1 || merged.L2 })
   for (const c of change.chapters || []) byTime.set(c.at, { ...byTime.get(c.at), ...c })
-  return {
-    ...saved,
-    ...change,
-    draft: !!change.draft,
-    chapters: [...byTime.values()].sort((a, b) => a.at - b.at),
-  }
+  return { ...merged, chapters: [...byTime.values()].sort((a, b) => a.at - b.at) }
 }
 
 export function compose(meta, a, frames, link) {

@@ -355,7 +355,7 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   body = normalized.body
   const composed = compose(meta, a, frames, link)
   const { chapters } = composed
-  const issues = checkAnalysis({ a, mode, meta, transcript: t, chapters })
+  const issues = []
   if (a.chapters)
     a = {
       ...a,
@@ -378,6 +378,7 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   }
   const selected = mode === 'all' ? all : { [mode]: all[mode] || (['L1', 'L2'].includes(mode) ? body : '') }
   if (!['all', 'L1', 'L2', 'L3', 'L4', 'L5'].includes(mode)) throw Error('无效阅读层级')
+  issues.unshift(...checkAnalysis({ a, mode, meta, transcript: t, chapters, selected }))
   if (Object.values(selected).some((s) => !s?.trim())) issues.push('缺少请求层级内容')
   if (mode !== 'L5' && cp.read.length < t.segments.length) issues.push('转写未全部提供，请继续分页读取')
   if (!t.complete && !visualOnly) issues.push('转写不完整')

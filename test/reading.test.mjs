@@ -650,45 +650,141 @@ test('an unsupported sender in the overview stays in draft until the lead is cor
   }
 })
 
-test('a message from a friend can be part of the actual video', async (t) => {
-  const { engine, id, client } = await setup(t)
-  client.getSubtitles = async () => ({
-    status: 'ok',
-    segments: [{ start: 0, end: 10, text: '昨天有个朋友给我发来一道物理题。' }],
-  })
+test('a corrected story lead replaces its generated brief in the outline, article and reader', async (t) => {
+  const { engine, id, store } = await setup(t)
   await engine.prepare('url')
   await engine.readTranscript(id)
-  const a = { mode: 'L2', structured: true, L2: '朋友发来一道题，作者用光具座演示。' }
-  const saved = await engine.saveSummary(id, '', { analysis: a })
+  const a = { mode: 'all', structured: true, story: body, evidence: ['line:1'], focusAt: 3 }
+  const outline = join(store.dirFor(id), 'levels', 'L3', 'summary.md')
+  for (const level of ['L1', 'L2']) {
+    const draft = await engine.saveSummary(id, '', {
+      analysis: { ...a, L2: '作者用光具座演示成像。', [level]: '朋友发来一道题。' },
+    })
+    assert.match(draft.issues.join(' '), new RegExp(level + '.*原片'))
+    const saved = await engine.saveSummary(id, '', {
+      analysis: { incremental: true, L1: '凸透镜成像', L2: '作者用光具座演示成像。' },
+    })
+    for (const file of [saved.mdPath, outline, saved.htmlPath]) {
+      const content = await readFile(file, 'utf8')
+      assert.ok(!content.includes('朋友发来'), file)
+      assert.ok(content.includes('凸透镜成像'), file)
+    }
+  }
+  const patch = {
+    mode: 'all',
+    incremental: true,
+    chapters: [{ at: 3, brief: '手写简介', detail: '手写精读' }],
+  }
+  await engine.saveSummary(id, '', { analysis: patch })
+  const edited = await engine.saveSummary(id, '', {
+    analysis: { mode: 'all', incremental: true, L1: '重新概括成像过程' },
+  })
+  assert.match(await readFile(outline, 'utf8'), /手写简介/)
+  assert.match(await readFile(edited.mdPath, 'utf8'), /手写简介\s+手写精读/)
+})
+
+test('an L2-only save validates the actual lead when it falls back to L1', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { mode: 'L2', structured: true, L1: '朋友发来一道题。' }
+  const draft = await engine.saveSummary(id, '', { analysis: a })
+  assert.match(draft.issues?.join(' ') || '', /L2.*原片/)
+  const saved = await engine.saveSummary(id, '', { analysis: { incremental: true, L2: '作者演示成像。' } })
+  assert.ok(saved.chatMarkdown)
+  assert.doesNotMatch(await readFile(saved.htmlPath, 'utf8'), /朋友发来/)
+})
+
+async function saveOverview(t, L2, { segments, description } = {}) {
+  const { engine, id, client, video } = await setup(t)
+  if (segments) client.getSubtitles = async () => ({ status: 'ok', segments })
+  video.description = description
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  return engine.saveSummary(id, '', { analysis: { mode: 'L2', structured: true, L2 } })
+}
+
+test('only adjacent subtitles in one sentence can support a split sender claim', async (t) => {
+  const lead = '朋友发来一道题。'
+  const save = (text, start) =>
+    saveOverview(t, lead, {
+      segments: [
+        { start: 0, end: 2, text },
+        { start, end: start + 2, text: '给我发来一道物理题。' },
+      ],
+    })
+  assert.ok((await save('昨天有个朋友。', 2)).draft)
+  assert.ok((await save('昨天有个朋友', 12)).draft)
+  assert.ok((await save('昨天有个朋友', 2.2)).chatMarkdown)
+})
+
+test('the old writing prompt needs evidence and the same phrasing can provide it', async (t) => {
+  for (const text of ['朋友刚把链接发来', '朋友把视频发给我']) {
+    const draft = await saveOverview(t, text + '，作者演示成像。')
+    assert.match(draft.issues?.join(' ') || '', /L2.*原片/)
+    const saved = await saveOverview(t, '朋友发来视频，作者演示成像。', { description: '昨天' + text + '。' })
+    assert.ok(saved.chatMarkdown, text)
+  }
+})
+
+test('a message from a friend can be part of the actual video', async (t) => {
+  const saved = await saveOverview(t, '朋友发来一道题，作者用光具座演示。', {
+    segments: [{ start: 0, end: 10, text: '昨天有个朋友给我发来一道物理题。' }],
+  })
   assert.match(await readFile(saved.htmlPath, 'utf8'), /朋友发来一道题/)
 })
 
-test('a sender shown on screen accepts the same frame aliases as the reader', async (t) => {
+async function saveFrameOverview(t, detail) {
   const { engine, id, store } = await setup(t)
   await engine.prepare('url')
   await engine.readTranscript(id)
   const p = store.pathsFor(id)
   await writeFile(join(p.images, 'frame-001.jpg'), 'image')
   await store.writeFrames(id, [{ file: 'images/frame-001.jpg', id: 'frame-001', at: 3, atLabel: '00:03' }])
-  const detail = '画面可见朋友发来的消息，里面有一道题。'
   const a = {
     ...analysis,
     structured: true,
     L1: '朋友发来一道题，作者演示了解法。',
     chapters: [{ ...analysis.chapters[0], detail, evidence: ['FRAME:1'] }],
   }
-  const saved = await engine.saveSummary(id, '', { analysis: a })
+  return engine.saveSummary(id, '', { analysis: a })
+}
+
+test('a sender shown on screen accepts the same frame aliases as the reader', async (t) => {
+  const saved = await saveFrameOverview(t, '画面可见朋友发来的消息，里面有一道题。')
   assert.ok(saved.chatMarkdown, saved.issues?.join(' '))
   assert.match(await readFile(saved.mdPath, 'utf8'), /images\/frame-001\.jpg/)
 })
 
 test('a warning about a hypothetical message is not a claim that somebody sent the video', async (t) => {
-  const { engine, id } = await setup(t)
-  await engine.prepare('url')
-  await engine.readTranscript(id)
-  const a = { mode: 'L2', structured: true, L2: '作者提醒大家，别随便点开朋友发来的陌生链接。' }
-  const saved = await engine.saveSummary(id, '', { analysis: a })
+  const saved = await saveOverview(t, '作者提醒大家，别随便点开朋友发来的陌生链接。')
   assert.ok(saved.chatMarkdown)
+})
+
+test('denials and warnings cannot substantiate a sender in metadata, subtitles or a cited frame', async (t) => {
+  const lead = '朋友发来视频，作者演示解法。'
+  const denial = '没有任何朋友发来视频。'
+  const warning = '不要点开朋友发来的陌生链接。'
+  assert.ok((await saveOverview(t, lead, { description: denial })).draft)
+  assert.ok((await saveOverview(t, lead, { segments: [{ start: 0, end: 2, text: warning }] })).draft)
+  const draft = await saveFrameOverview(t, '画面可见提示：' + warning)
+  assert.match(draft.issues?.join(' ') || '', /L1.*原片/)
+  const actual = await saveOverview(t, lead, { description: warning + '昨天有位朋友发来一道题。' })
+  assert.ok(actual.chatMarkdown)
+})
+
+test('a sender needs an object that can be sent', async (t) => {
+  for (const text of ['朋友发了高烧。', '朋友发了工资。']) {
+    assert.ok((await saveOverview(t, text)).chatMarkdown, text)
+    assert.ok((await saveOverview(t, '朋友发了一条消息。', { description: text })).draft, text)
+  }
+  assert.ok((await saveOverview(t, '朋友发了链接。')).draft)
+  assert.ok((await saveOverview(t, '朋友发来视频。', { description: '朋友发了视频。' })).chatMarkdown)
+})
+
+test('non-text metadata does not substantiate a sender or interrupt validation', async (t) => {
+  const draft = await saveOverview(t, '朋友发来消息。', { description: ['朋友发来消息。'] })
+  assert.match(draft.issues?.join(' ') || '', /L2.*原片/)
 })
 
 test('long overviews are rewritten without truncating or discarding the detailed chapter', async (t) => {

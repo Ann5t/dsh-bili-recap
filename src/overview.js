@@ -1,14 +1,33 @@
-export function senderIssue({ a, mode, meta, transcript, chapters }) {
-  const levels = mode === 'all' ? ['L1', 'L2'] : [mode]
-  const sender = /(?:朋友|好友)(?:刚刚?|刚才|给我|私信|又){0,2}(?:发来|发给|发了|转发|分享给)/
-  const affected = levels.filter((level) => {
-    const match = sender.exec(a[level])
-    return match && /^\s*(?:我(?:的)?|有)?(?:一?[个位]|好|老)?$/.test(match.input.slice(0, match.index))
-  })
+const sender =
+  /(?:朋友|好友)(?:刚刚?|刚才|给我|私信|又){0,2}(?:把(?:链接|视频))?(?:发来|发给|发了|转发|分享给)/g
+const sentObject = /^(?:[一两几\d]?[个条段道张份封]|链接|视频|信息|消息|私信|题|图片|截图|照片|语音|文件)/
+
+function mentionsSender(text, atStart = false) {
+  if (typeof text !== 'string') return false
+  for (const match of text.matchAll(sender)) {
+    const before = text.slice(0, match.index)
+    if (atStart && !/^\s*(?:我(?:的)?|有)?(?:一?[个位]|好|老)?$/.test(before)) return false
+    if (match[0].endsWith('发了') && !sentObject.test(text.slice(match.index + match[0].length))) continue
+    if (/(?:没有|并非|不是)(?:任何|一[个位])?$/.test(before)) continue
+    if (/(?:不要|别|勿)(?:随便|轻易)?(?:点开|打开|点击)$/.test(before)) continue
+    return true
+  }
+  return false
+}
+
+export function senderIssue({ selected, meta, transcript, chapters }) {
+  const affected = ['L1', 'L2'].filter((level) => mentionsSender(selected[level], true))
   if (!affected.length) return
-  if ([meta.title, meta.pageTitle, meta.description].some((text) => sender.test(text))) return
-  if (transcript.segments.some((s) => sender.test(s.text))) return
-  if (chapters.some((c) => c.figure && sender.test(c.detail))) return
+  if ([meta.title, meta.pageTitle, meta.description].some((text) => mentionsSender(text))) return
+  if (chapters.some((c) => c.figure && mentionsSender(c.detail))) return
+  // Preserve punctuation and break the sentence after a pause longer than one second.
+  const subtitles = transcript.segments
+    .map(({ start, text }, i, lines) => {
+      if (typeof text !== 'string') return '\n'
+      return (i && start - lines[i - 1].end <= 1 ? '' : '\n') + text.trim()
+    })
+    .join('')
+  if (mentionsSender(subtitles)) return
   return (
     affected.join('、') +
     ' 中的转发情节缺少原片依据。请直接写视频内容，若来自画面请在精读中说明并引用对应截图。'
