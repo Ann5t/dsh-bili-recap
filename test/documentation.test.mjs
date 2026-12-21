@@ -77,7 +77,9 @@ test('the quick start and chapter walkthrough use the same official music video'
 
 test('documentation links lead to existing project files and headings', () => {
   for (const file of [...pages, 'SUPPORT.md', 'CONTRIBUTING.md']) {
-    const check = (href) => {
+    const check = (href, image = false) => {
+      // npm renders the READMEs outside the checkout and the package omits .github/images.
+      if (image && readmes.includes(file)) assert.match(href, /^https:\/\//, file + ' → ' + href)
       const local = repo + '/blob/main/'
       const raw = 'https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/'
       if (href.startsWith(raw)) href = local + href.slice(raw.length)
@@ -99,12 +101,12 @@ test('documentation links lead to existing project files and headings', () => {
       )
     }
     marked.walkTokens(marked.lexer(read(file)), (token) => {
-      if (token.type === 'link' || token.type === 'image') check(token.href)
+      if (token.type === 'link' || token.type === 'image') check(token.href, token.type === 'image')
       if (token.type !== 'html') return
       for (const [, attr, value] of token.raw.matchAll(/\s(src|href|srcset)="([^"]+)"/g)) {
         if (attr === 'srcset') {
-          for (const image of value.split(',')) check(image.trim().split(/\s+/)[0])
-        } else check(value)
+          for (const image of value.split(',')) check(image.trim().split(/\s+/)[0], true)
+        } else check(value, attr === 'src')
       }
     })
   }

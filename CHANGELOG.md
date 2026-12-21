@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.5](https://www.npmjs.com/package/dsh-bili-recap/v/0.4.5)
+
+- npm 包内的中英文说明、使用指南和示例截图改用 Rick Astley 的《Never Gonna Give You Up》。跟着示例可以找到 [00:43 的副歌](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=43)，再引用 [00:46 的独唱镜头](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=46)。
+- 在 Harness 的 **插件** 页刷新后即可更新。此次只更新示例，已有回顾无需重新分析。
+
 ## [0.4.4](https://www.npmjs.com/package/dsh-bili-recap/v/0.4.4)
 
 - 在 **B站视频 → B站账号** 可核验登录状态。凭据过期时会提示更换，网络出错时可以重试。

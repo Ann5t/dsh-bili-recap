@@ -16,10 +16,10 @@ Turn Bilibili videos into searchable Chinese notes with screenshots and timestam
 
 <a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
 <picture>
-  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chorus-dark.png">
-  <source media="(max-width: 1099px)" srcset="./.github/images/chorus-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/rick-astley-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/images/rick-astley-light.png">
+  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/chorus-dark.png">
+  <source media="(max-width: 1099px)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/chorus-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/rick-astley-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/rick-astley-light.png">
   <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="Never Gonna Give You Up recap showing Rick Astley with two dancers at 00:43 and at the microphone at 00:46.">
 </picture>
 </a>

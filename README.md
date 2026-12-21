@@ -16,10 +16,10 @@
 
 <a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
 <picture>
-  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chorus-dark.png">
-  <source media="(max-width: 1099px)" srcset="./.github/images/chorus-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/rick-astley-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/images/rick-astley-light.png">
+  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/chorus-dark.png">
+  <source media="(max-width: 1099px)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/chorus-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/rick-astley-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/.github/images/rick-astley-light.png">
   <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="《Never Gonna Give You Up》回顾。第一段副歌里，00:43 是花窗大厅的三人舞，00:46 切到 Rick Astley 在话筒前独唱。">
 </picture>
 </a>
