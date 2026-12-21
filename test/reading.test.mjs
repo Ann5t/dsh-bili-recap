@@ -86,6 +86,29 @@ test('history distinguishes parts and recordings without changing the source tit
   assert.equal(new Set(rows.map((r) => r.version)).size, 3)
 })
 
+test('republishing keeps the pre-upgrade chapter times available to library and reader', async (t) => {
+  const { engine, id, store } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const write = async (times) => {
+    const chapters = times.map((at) => ({ ...analysis.chapters[0], at, detail: body }))
+    const result = await engine.saveSummary(id, '', { analysis: { ...analysis, structured: true, chapters } })
+    assert.ok(result.chatMarkdown)
+    return result
+  }
+  await write([2, 34, 50, 68, 71])
+  await write([8, 31, 46, 59, 63, 71])
+  const saved = await write([1, 35, 57, 65, 70])
+  const [item] = await history(store, { forReader: true })
+  assert.deepEqual(item.legacyStarts, [2, 34, 50, 68, 71])
+  assert.deepEqual(
+    item.chapters.map((c) => c.at),
+    [1, 35, 57, 65, 70],
+  )
+  assert.equal((await history(store))[0].legacyStarts, undefined)
+  assert.ok((await readFile(saved.htmlPath, 'utf8')).includes('[2,34,50,68,71]'))
+})
+
 test('a renamed part refreshes history and escaped reader headings on a cache hit', async (t) => {
   const { store, engine, video } = await setup(t)
   Object.assign(video, { page: 2, pageCount: 3, pageTitle: '旧标题', watchUrl: video.watchUrl + '?p=2' })
@@ -640,6 +663,25 @@ test('a message from a friend can be part of the actual video', async (t) => {
   assert.match(await readFile(saved.htmlPath, 'utf8'), /朋友发来一道题/)
 })
 
+test('a sender shown on screen accepts the same frame aliases as the reader', async (t) => {
+  const { engine, id, store } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const p = store.pathsFor(id)
+  await writeFile(join(p.images, 'frame-001.jpg'), 'image')
+  await store.writeFrames(id, [{ file: 'images/frame-001.jpg', id: 'frame-001', at: 3, atLabel: '00:03' }])
+  const detail = '画面可见朋友发来的消息，里面有一道题。'
+  const a = {
+    ...analysis,
+    structured: true,
+    L1: '朋友发来一道题，作者演示了解法。',
+    chapters: [{ ...analysis.chapters[0], detail, evidence: ['FRAME:1'] }],
+  }
+  const saved = await engine.saveSummary(id, '', { analysis: a })
+  assert.ok(saved.chatMarkdown, saved.issues?.join(' '))
+  assert.match(await readFile(saved.mdPath, 'utf8'), /images\/frame-001\.jpg/)
+})
+
 test('a warning about a hypothetical message is not a claim that somebody sent the video', async (t) => {
   const { engine, id } = await setup(t)
   await engine.prepare('url')
@@ -773,7 +815,10 @@ test('visual delivery is labelled and never becomes a complete cache hit after a
   assert.ok((await engine.saveSummary(id, '', { analysis })).draft)
   const saved = await engine.saveSummary(id, '', { analysis: a })
   assert.ok(saved.visualOnly && saved.chatMarkdown)
-  for (const path of [p.summaryMd, p.summaryHtml]) assert.match(await readFile(path, 'utf8'), /仅据画面/)
+  assert.match(await readFile(p.summaryMd, 'utf8'), /^> 仅据画面/m)
+  assert.match(await readFile(p.summaryHtml, 'utf8'), /仅据画面/)
+  const [row] = await history(store, { forReader: true })
+  assert.match(row.topic, /^仅据画面.*\s+简介/)
   client.getSubtitles = subtitles
   assert.equal((await engine.prepare('url')).source, 'subtitle')
   assert.equal(await cached(store, video, 'all'), undefined)

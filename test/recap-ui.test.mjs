@@ -99,6 +99,17 @@ test('chat and history use referenced local images without sending a whole docum
   await writeFile(join(p.dir, file), Buffer.alloc(0))
   assert.deepEqual(await call({ thumbnailOnly: true }), { ok: true })
   assert.equal((await call({ preview: true })).intro.text, '简述')
+  const warning = '仅据画面整理，语音处理失败。口述内容未经核验，请回看原片。'
+  await writeJson(join(p.dir, 'book.json'), {
+    ...book,
+    visualOnly: true,
+    levels: { L1: '> ' + warning + '\n\n一句话', L2: '> ' + warning + '\n\n总览' },
+  })
+  const visual = await call({ preview: true })
+  assert.equal(visual.lead, warning + '\n\n一句话')
+  assert.equal(visual.summary, warning + '\n\n总览')
+  await writeJson(join(p.dir, 'book.json'), { ...book, levels: { L1: '> 5 秒才算超时' } })
+  assert.equal((await call({ preview: true })).lead, '> 5 秒才算超时')
 })
 
 test('only a distributed sample identifies itself as an example, above the first action', () => {

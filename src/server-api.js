@@ -7,7 +7,7 @@
 
 import { hasTimeline, intro, reader } from './reader.js'
 import { recapTitle } from './summary-export.js'
-import { clearExploration, history, previewFrame } from './library.js'
+import { clearExploration, history, previewFrame, previewText } from './library.js'
 import { join } from 'node:path'
 import { readJson } from './work-store.js'
 import { readFile } from 'node:fs/promises'
@@ -98,11 +98,11 @@ export function registerWebApi(ctx, { client, store, ffmpeg, settings, version, 
             visualOnly: !!book?.visualOnly,
             thumbnail: skipThumbnail ? undefined : await previewFrame(p, book),
             intro: intro(meta, book),
-            lead: book?.levels?.L1,
+            lead: previewText(book, 'L1'),
             briefs: Array.isArray(book?.chapters)
               ? book.chapters.map((c) => c?.brief).filter(Boolean)
               : undefined,
-            summary: book?.levels?.L2?.slice(0, 600),
+            summary: previewText(book, 'L2')?.slice(0, 600),
           })
         return json({
           ok: true,

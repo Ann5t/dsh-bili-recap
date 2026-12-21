@@ -437,7 +437,14 @@ function Highlight({ text, term }) {
 function readingPoint(video) {
   try {
     const spot = JSON.parse(localStorage.getItem('bili:' + video.id))
-    if (Number.isInteger(spot?.anchor)) return video.chapters?.[spot.anchor]
+    if (Number.isInteger(spot?.anchor) && video.chapters?.length) {
+      const { anchor } = readingPosition(
+        spot,
+        video.chapters.map((c) => c.at),
+        video.legacyStarts,
+      )
+      return video.chapters[anchor]
+    }
   } catch {}
 }
 

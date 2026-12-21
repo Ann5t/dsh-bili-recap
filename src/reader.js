@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { initReader } from './reader-controls.js'
+import { initReader, readingPosition } from './reader-controls.js'
 import { formatTime } from './url.js'
 import { randomBytes } from 'node:crypto'
 import { escapeHtml as esc, markdownToStaticHtml, recapTitle } from './summary-export.js'
@@ -103,14 +103,15 @@ export function reader(p, meta, book, initial, { example = false } = {}) {
   const sample = example
     ? '<aside>这是已生成的回顾示例，浏览无需付费。要生成自己的回顾，请安装插件、登录 DeepSeek，在 Harness 会话中发送 B 站视频链接。分析可能产生费用。</aside>'
     : ''
-  const workKey = JSON.stringify('bili:' + meta.workId).replaceAll('<', '\\u003c')
+  const starts = rich ? book.chapters.map((c) => c.at) : []
+  const args = JSON.stringify(['bili:' + meta.workId, starts, book.legacyStarts]).replaceAll('<', '\\u003c')
   return `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'">
 <title>${title}</title><style>${styles}</style>
 <body>${sample}<header><h1>${title}</h1><div class="byline"><span>${metaLine}</span><a id="source" target="_blank" rel="noreferrer" href="${source}">原视频${external}</a></div></header>
 <article id="L2">${content}</article>${raw}
 <dialog aria-label="放大画面"><img alt=""><div class="zoom-tools"><button id="scale">放大</button><button id="dismiss">关闭</button></div></dialog><button class="quote" id="pick" hidden>引用选文</button>
-<script nonce="${nonce}">(${initReader.toString()})(${workKey})</script></body></html>`
+<script nonce="${nonce}">(${initReader.toString()})(...${args},${readingPosition.toString()})</script></body></html>`
 }
 
 function timeline(book, html, source) {

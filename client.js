@@ -51,6 +51,25 @@
     return text.trim() + "\n" + (title || "B\u7AD9\u89C6\u9891\u8D44\u6599") + " [" + id + "]";
   }
 
+  // src/reader-controls.js
+  function readingPosition(state, starts, legacyStarts) {
+    if (!state || !starts.length) return state;
+    const old = state.starts ?? legacyStarts;
+    if (!Array.isArray(old) || !old.length) return state;
+    if (old.length === starts.length && old.every((at2, i) => at2 === starts[i])) return state;
+    const expanded = new Set(old.filter((_, i) => state.open?.[i]));
+    const open = starts.map((at2) => expanded.has(at2));
+    if (state.anchor === "raw") return { ...state, open };
+    const at = old[state.anchor];
+    if (!Number.isFinite(at)) return { ...state, open, scroll: 0, anchor: void 0 };
+    let anchor = 0;
+    for (const [i, time] of starts.entries()) {
+      if (starts[anchor] > at ? time < starts[anchor] : time <= at && time > starts[anchor]) anchor = i;
+    }
+    if (state.open?.[state.anchor]) open[anchor] = true;
+    return { ...state, anchor, open, offset: 48, scroll: 0 };
+  }
+
   // src/url.js
   function formatTime(seconds) {
     const total = Math.max(0, Math.floor(Number(seconds) || 0));
@@ -387,7 +406,14 @@
       function readingPoint(video) {
         try {
           const spot = JSON.parse(localStorage.getItem("bili:" + video.id));
-          if (Number.isInteger(spot?.anchor)) return video.chapters?.[spot.anchor];
+          if (Number.isInteger(spot?.anchor) && video.chapters?.length) {
+            const { anchor } = readingPosition(
+              spot,
+              video.chapters.map((c) => c.at),
+              video.legacyStarts
+            );
+            return video.chapters[anchor];
+          }
         } catch {
         }
       }

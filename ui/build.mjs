@@ -9,6 +9,7 @@ await build({
       "import {recapForTurn} from './ui/recap-turn.js'\n" +
       "import recapCss from './ui/recap.css'\n" +
       "import {matchVideos,quoteText} from './ui/reading.js'\n" +
+      "import {readingPosition} from './src/reader-controls.js'\n" +
       "import {formatTime} from './src/url.js'\n" +
       source.replace('/* reader */', () => reader),
     loader: 'tsx',

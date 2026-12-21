@@ -1,5 +1,24 @@
-// Serialized into the offline file. No imports or remote resources are available there.
-export function initReader(key) {
+// Shared by the library and the offline file. Both functions are serialized without imports.
+export function readingPosition(state, starts, legacyStarts) {
+  if (!state || !starts.length) return state
+  const old = state.starts ?? legacyStarts
+  if (!Array.isArray(old) || !old.length) return state
+  if (old.length === starts.length && old.every((at, i) => at === starts[i])) return state
+  const expanded = new Set(old.filter((_, i) => state.open?.[i]))
+  const open = starts.map((at) => expanded.has(at))
+  if (state.anchor === 'raw') return { ...state, open }
+  const at = old[state.anchor]
+  if (!Number.isFinite(at)) return { ...state, open, scroll: 0, anchor: undefined }
+  // Chapters can be arranged by topic. Choose the last start in time at or before the saved instant.
+  let anchor = 0
+  for (const [i, time] of starts.entries()) {
+    if (starts[anchor] > at ? time < starts[anchor] : time <= at && time > starts[anchor]) anchor = i
+  }
+  if (state.open?.[state.anchor]) open[anchor] = true
+  return { ...state, anchor, open, offset: 48, scroll: 0 }
+}
+
+export function initReader(key, starts, legacyStarts, resolvePosition) {
   const w = globalThis
   const { document: doc, parent } = w
   const embedded = parent !== w
@@ -184,7 +203,13 @@ export function initReader(key) {
     const anchor = [...sections, raw].findLast(
       (el) => el?.getClientRects().length && el.getBoundingClientRect().top <= 66,
     )
-    const state = { more: more?.open, raw: raw?.open, scroll: w.scrollY, open: rows.map((r) => r.open) }
+    const state = {
+      more: more?.open,
+      raw: raw?.open,
+      scroll: w.scrollY,
+      open: rows.map((r) => r.open),
+      starts,
+    }
     if (embedded && doc.body.classList.contains('from-chat')) state.intro = one('#overview')?.open
     if (anchor) {
       state.anchor = anchor === raw ? 'raw' : sections.indexOf(anchor)
@@ -215,7 +240,8 @@ export function initReader(key) {
       if (saveNow) commit()
     })
   }
-  function restore(state) {
+  function restore(saved) {
+    const state = resolvePosition(saved, starts, legacyStarts)
     if (more) more.open = state?.more ?? !!state?.open?.some(Boolean)
     if (raw) raw.open = !!state?.raw
     rows.forEach((r, i) => (r.open = !!state?.open?.[i]))

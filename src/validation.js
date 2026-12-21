@@ -1,11 +1,12 @@
 import { completionIssue, senderIssue } from './overview.js'
 import { formatTime } from './url.js'
-export function checkAnalysis(a, mode, meta, transcript) {
+export function checkAnalysis(context) {
+  const { a, mode } = context
   const issues = []
   if (a.structured && ['all', 'L1', 'L2'].includes(mode)) {
     const conflict = completionIssue([a.L1, a.L2].join('。'), a.limits)
     if (conflict) issues.push(conflict)
-    const sender = senderIssue(a, mode, meta, transcript)
+    const sender = senderIssue(context)
     if (sender) issues.push(sender)
   }
   if (a.structured && ['all', 'L2'].includes(mode) && Array.from(a.L2?.trim() || '').length > 135)

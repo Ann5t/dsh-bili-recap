@@ -141,6 +141,11 @@ export async function migrate(store, video) {
   }
 }
 
+export function previewText(book, level) {
+  const text = book?.levels?.[level]
+  return book?.visualOnly ? text?.replace(/^>\s+/, '') : text
+}
+
 export async function history(store, { sizes = true, forReader = false } = {}) {
   const items = []
   for (const base of await entries(store.root)) {
@@ -161,12 +166,13 @@ export async function history(store, { sizes = true, forReader = false } = {}) {
         watchUrl,
         createdAt,
         fetchedAt,
-        topic: book?.levels?.L1?.slice(0, 160),
+        topic: previewText(book, 'L1')?.slice(0, 160),
         headings: Array.isArray(book?.chapters) ? book.chapters.map((c) => c?.title).join(' ') : undefined,
         ...(forReader && {
           duration: meta.duration,
           hasPreview: !!book?.images?.length,
           chapters: hasTimeline(book) ? book.chapters.map(({ at, title }) => ({ at, title })) : [],
+          legacyStarts: book?.legacyStarts,
         }),
         legacy: !id.includes('__') || !!book?.legacy,
         levels: Object.keys(book?.levels || {}),
@@ -347,9 +353,9 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   const frames = await availableFrames(store, id)
   a = normalized.analysis
   body = normalized.body
-  const issues = checkAnalysis(a, mode, meta, t)
   const composed = compose(meta, a, frames, link)
   const { chapters } = composed
+  const issues = checkAnalysis({ a, mode, meta, transcript: t, chapters })
   if (a.chapters)
     a = {
       ...a,
@@ -432,6 +438,8 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
             limits: keepTimeline ? prior?.analysis?.limits : a.limits,
           },
     chapters: keepTimeline ? prior.chapters : chapters,
+    // A pre-upgrade bookmark contains just an index, even if the reader has not reopened it yet.
+    legacyStarts: old?.legacyStarts ?? (hasTimeline(old) ? old.chapters.map((c) => c.at) : undefined),
     separateOutline:
       mode !== 'all' &&
       !!levels.L3 &&
