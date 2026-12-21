@@ -382,19 +382,29 @@ export class BiliClient {
   }
 
   async checkLogin() {
+    const signal = AbortSignal.timeout(8000)
+    // A queued request sees the abort only when the preceding download releases its slot.
+    const deadline = new Promise((resolve) => {
+      signal.onabort = () => resolve({})
+    })
     try {
-      const { status, payload } = await this._request(API_ORIGIN + '/x/web-interface/nav', {
+      const request = this._request(API_ORIGIN + '/x/web-interface/nav', {
         auth: 'required',
         json: true,
         redirect: 'error',
-        signal: AbortSignal.timeout(8000),
+        signal,
       })
+      const { status, payload } = await Promise.race([request, deadline])
       if (status === 200) {
         if (payload?.code === -101) return 'expired'
         if (payload?.code === 0 && typeof payload.data?.isLogin === 'boolean')
           return payload.data.isLogin ? 'valid' : 'expired'
       }
-    } catch {}
+    } catch {
+      return 'unknown'
+    } finally {
+      signal.onabort = null
+    }
     return 'unknown'
   }
 

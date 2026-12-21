@@ -141,6 +141,30 @@ test('account checks distinguish a saved but expired login from a working replac
   assert.equal(requests.length, 8)
 })
 
+test('account write failures hide request fragments and provider errors but retain format feedback', async (t) => {
+  const fail = t.mock.fn(async () => {
+    throw Error('PRIVATE credential service detail')
+  })
+  const routes = await settingsRoutes(t, { modifyRecord: fail, deleteRecord: fail })
+  const save = (body) => routes.get('/api/bili-recap/cookie')({ text: async () => body })
+  const invalid = await save(JSON.stringify({ sessdata: 'bad value' }))
+  assert.equal(invalid.status, 400)
+  assert.match((await invalid.json()).error, /SESSDATA/)
+  assert.equal(fail.mock.callCount(), 0)
+  for (const [result, status] of [
+    [await save('{"sessdata":PRIVATE}'), 400],
+    [await save(JSON.stringify({ sessdata: 'PRIVATEvalue12345678' })), 400],
+    [await routes.get('/api/bili-recap/cookie/clear')(), 500],
+  ]) {
+    assert.equal(result.status, status)
+    const data = await result.json()
+    assert.equal(data.ok, false)
+    assert.match(data.error, /失败/)
+    assert.doesNotMatch(JSON.stringify(data), /PRIVATE|credential service/)
+  }
+  assert.equal(fail.mock.callCount(), 2)
+})
+
 test('unreadable credentials never send an anonymous login probe or report expiry', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ code: -101 }))
   const routes = await settingsRoutes(t, {

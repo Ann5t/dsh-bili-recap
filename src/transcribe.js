@@ -31,7 +31,7 @@ export function audioCode(error) {
 }
 function temporary(error) {
   return (
-    /^(?:HTTP (?:408|50[0234])|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR_(?:CONNECT_TIMEOUT|SOCKET)|timeout)$/.test(
+    /^(?:HTTP (?:408|50[0234])|ECONNRESET|ETIMEDOUT|EAI_AGAIN|UND_ERR_(?:(?:CONNECT|HEADERS|BODY)_TIMEOUT|SOCKET)|timeout)$/.test(
       audioCode(error),
     ) || error?.message === 'fetch failed'
   )

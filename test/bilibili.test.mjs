@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setImmediate } from 'node:timers/promises'
 import {
   BiliClient,
   cleanCookie,
@@ -23,6 +24,27 @@ const sampleView = {
   is_upower_exclusive: false,
   pages: [{ page: 1, cid: 137649199, part: '第一 P', duration: 213 }],
 }
+
+test('sign-in verification times out while queued and never sends the expired request', async (t) => {
+  const fetchImpl = t.mock.fn(async () => Response.json({ code: 0, data: { isLogin: true } }))
+  const client = new BiliClient({ fetchImpl, getCookie: () => 'SESSDATA=sample', minIntervalMs: 0 })
+  const deadline = new AbortController()
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => deadline.signal)
+  const gate = Promise.withResolvers()
+  const busy = client.queue.run(() => gate.promise)
+  const check = client.checkLogin()
+  assert.equal(timeout.mock.calls[0].arguments[0], 8000)
+  deadline.abort()
+  try {
+    assert.equal(await Promise.race([check, setImmediate('still queued')]), 'unknown')
+  } finally {
+    gate.resolve()
+    timeout.mock.restore()
+    await busy
+  }
+  assert.equal(await client.checkLogin(), 'valid')
+  assert.equal(fetchImpl.mock.callCount(), 1)
+})
 
 test('cookie helpers accept a pasted Cookie header and require SESSDATA', () => {
   assert.equal(cleanCookie('Cookie: SESSDATA=abc; b=2\nX=1'), 'SESSDATA=abc; b=2; X=1')

@@ -80,7 +80,18 @@ function audioMirrors(client, respond, muxed = false) {
   client._getJson = async () =>
     muxed
       ? { durl: [{ url: primary, backup_url: mirrors }] }
-      : { dash: { audio: [{ baseUrl: primary, backupUrl: mirrors }] } }
+      : {
+          dash: {
+            audio: [
+              {
+                bandwidth: 192000,
+                baseUrl: 'https://d.bilivideo.com/high',
+                backupUrl: ['https://e.bilivideo.com/high'],
+              },
+              { bandwidth: 64000, baseUrl: primary, backupUrl: mirrors },
+            ].map((stream) => ({ ...stream, mimeType: 'audio/mp4', codecs: 'mp4a.40.2' })),
+          },
+        }
   delete client.downloadToFile
   client.getCookie = async () => 'SESSDATA=private'
   const calls = []
@@ -124,6 +135,42 @@ for (const muxed of [false, true]) {
     },
   )
 }
+
+test('an interrupted backup body falls through to a fresh download on the selected track', async (t) => {
+  const { client, engine, transcribe, store, id } = await setup(t)
+  const calls = audioMirrors(client, (host) => {
+    if (host === 'a.bilivideo.com') return Response.redirect('https://external.invalid/blocked')
+    if (host === 'c.bilivideo.com') return new Response(wav())
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(512))
+        },
+        pull(controller) {
+          controller.error(new TypeError('terminated', { cause: { code: 'UND_ERR_BODY_TIMEOUT' } }))
+        },
+      }),
+    )
+  })
+  assert.equal((await engine.prepare('url')).source, 'asr')
+  assert.deepEqual(
+    calls.map(([host]) => host),
+    ['a.bilivideo.com', 'b.bilivideo.com', 'c.bilivideo.com'],
+  )
+  assert.equal((await store.readTranscript(id)).audioRetries[1].code, 'UND_ERR_BODY_TIMEOUT')
+  assert.equal(transcribe.mock.callCount(), 1)
+})
+
+test('exhausted audio mirrors never switch to a different DASH track', async (t) => {
+  const { client, engine, transcribe } = await setup(t)
+  const calls = audioMirrors(client, () => Response.redirect('https://external.invalid/blocked'))
+  assert.equal((await engine.prepare('url')).audioFailure.code, '媒体域名未获准')
+  assert.deepEqual(
+    calls.map(([host]) => host),
+    ['a.bilivideo.com', 'b.bilivideo.com', 'c.bilivideo.com'],
+  )
+  assert.equal(transcribe.mock.callCount(), 0)
+})
 
 test('rate limiting on the first backup stops audio failover and keeps the queue in cooldown', async (t) => {
   const { client, engine, transcribe } = await setup(t)

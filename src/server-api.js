@@ -135,8 +135,8 @@ export function registerWebApi(ctx, { client, store, ffmpeg, settings, version, 
           payload: { cookie: result.cookie },
         }))
         return json({ ok: true, cookie: await cookieState() })
-      } catch (error) {
-        return json({ ok: false, error: `保存 B 站 Cookie 失败：${String(error?.message ?? error)}` }, 400)
+      } catch {
+        return json({ ok: false, error: '保存 B 站 Cookie 失败，请检查输入和凭据库写入权限。' }, 400)
       }
     })
 
@@ -144,8 +144,8 @@ export function registerWebApi(ctx, { client, store, ffmpeg, settings, version, 
       try {
         await credentials.deleteRecord(COOKIE_RECORD_KEY)
         return json({ ok: true, cookie: await cookieState() })
-      } catch (error) {
-        return json({ ok: false, error: `清除 B 站 Cookie 失败：${String(error?.message ?? error)}` }, 500)
+      } catch {
+        return json({ ok: false, error: '清除 B 站 Cookie 失败，请检查凭据库写入权限。' }, 500)
       }
     })
 
