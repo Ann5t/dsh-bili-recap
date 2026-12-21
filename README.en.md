@@ -53,6 +53,8 @@ When the analysis finishes, a **recap card** appears in the same chat. Choose **
 
 - **Focus on one step.** Add a question to the link, such as “Just show me how to import a paper and give me the timestamp.”
 - **Find a moment again.** Search saved recaps by chapter, part title, creator or BV ID. Sending the same link [reuses a complete recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界) when the source version and requested scope match.
+- **Resume reading.** If a new recap changes the chapters for the same recording, the reader uses your previous chapter’s timestamp to find the corresponding passage.
+- **Check your Bilibili login.** For subtitles that require an account, open **B站视频 → B站账号**. If the check fails, select **重新核验** to retry.
 - **Ask a follow-up.** In the Harness side panel, quote a chapter (**引用本节**), a frame (**引用画面**) or selected text (**引用选文**). Select **去追问** to continue writing in your draft. If prompted, copy and paste the reference into chat. You decide when to send it.
 - **Share offline.** Send `summary.html` on its own. It includes the screenshots. To edit the Markdown, keep `summary.md` next to `images/`. Your edits stay separate from the reader and HTML. [Files and privacy (中文)](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
 

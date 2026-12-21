@@ -54,6 +54,8 @@ https://www.bilibili.com/video/BV1JHJD6fEU8
 - **只找一个步骤**　把问题和链接一起发，例如「只讲怎么导入文献，给我原片时间」。
 - **引用后追问**　在 Harness 右侧阅读器点 **引用本节**、**引用画面** 或 **引用选文**。加入草稿后点 **去追问** 继续写。若提示复制，请手动粘贴到会话。消息由你发送。
 - **找回旧视频**　在侧栏按章节标题、分 P 名称、UP 主或 BV 号搜索。重发链接时，片源和请求范围匹配且资料完整，就能[复用已有回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)。
+- **继续阅读**　同一片源重新分章后，打开回顾会按上次所读章节的原片时间定位。
+- **核验登录**　需要账号字幕时，打开 **B站视频 → B站账号** 查看登录状态。若暂时无法核验，点 **重新核验** 即可重试。
 - **离线分享**　单独发送 `summary.html`，对方断网也能看图文。要编辑 `summary.md`，请保留同级的 `images/`。手动修改不会同步到阅读器或 HTML。[文件与隐私](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#阅读引用与离线分享)
 
 支持短链和分 P 链接。多 P 视频每次只分析指定的一集，默认 P1。仅处理你有权观看的普通投稿，番剧、直播和互动视频等[暂不支持](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#支持范围与能力限制)。重要数字请对照原片。若提示 **仅据画面整理**，口述内容未经核验。[如何补回语音](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#为什么只拿到了视觉版)
