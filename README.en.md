@@ -16,17 +16,17 @@ Turn Bilibili videos into searchable Chinese notes with screenshots and timestam
 
 <a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
 <picture>
-  <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
-  <source media="(max-width: 767px)" srcset="./.github/images/chapter-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/reader-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/images/reader-light.png">
-  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="The Zotero chapter at 04:14 with two screenshots. Open the full Harness view.">
+  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chorus-dark.png">
+  <source media="(max-width: 1099px)" srcset="./.github/images/chorus-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/rick-astley-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./.github/images/rick-astley-light.png">
+  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="Never Gonna Give You Up recap showing Rick Astley with two dancers at 00:43 and at the microphone at 00:46.">
 </picture>
 </a>
 
-**“Where’s the Zotero import step?”**
+**Where’s the first chorus in “Never Gonna Give You Up”?**
 
-With [a recap of Chatchan’s TextFold demo](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png) saved, search **Bilibili videos** for **文献库**. Open the result to jump to the [Zotero chapter at 04:14](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254). In the reader, select **引用画面** below the [import dialog at 04:27](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267) to add a timestamped link to your draft.
+[This recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png) uses [Sony Music China’s official video](https://www.bilibili.com/video/BV1GJ411x7h7). Search **Bilibili videos** for **双人伴舞** (two dancers) to jump to [the dance hall at 00:43](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=43). Select **引用画面** under the [microphone shot at 00:46](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=46) to add a timestamped link to your draft.
 
 ## Install
 
@@ -41,17 +41,17 @@ dsh-bili-recap
 ```
 
 2. When you see **Installed**, check the version and select **Enable now**. Look for **Bilibili videos** in the sidebar.
-3. Start a new chat and send a regular Bilibili video link. You can try this public video without a Bilibili account.
+3. Start a new chat and send a regular Bilibili video link. Try the official music video above.
 
 ```text
-https://www.bilibili.com/video/BV1JHJD6fEU8
+https://www.bilibili.com/video/BV1GJ411x7h7
 ```
 
 When the analysis finishes, a **recap card** appears in the same chat. Choose **阅读图文** to browse chapters and screenshots, or select a timestamp to open the video.
 
 ## Using Bili Recap
 
-- **Focus on one step.** Add a question to the link, such as “Just show me how to import a paper and give me the timestamp.”
+- **Find a shot.** Send a question with the link, such as “When does the first chorus cut back to Rick at the microphone?”
 - **Find a moment again.** Search saved recaps by chapter, part title, creator or BV ID. Sending the same link [reuses a complete recap](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界) when the source version and requested scope match.
 - **Resume reading.** If a new recap changes the chapters for the same recording, the reader uses your previous chapter’s timestamp to find the corresponding passage.
 - **Check your Bilibili login.** For subtitles that require an account, open **B站视频 → B站账号**. If the check fails, select **重新核验** to retry.

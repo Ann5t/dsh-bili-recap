@@ -54,6 +54,27 @@ test('each install shortcut includes the billing notice before the first copyabl
   }
 })
 
+test('the quick start and chapter walkthrough use the same official music video', () => {
+  const prefix = 'https://www.bilibili.com/video/'
+  const video = prefix + 'BV1GJ411x7h7'
+  for (const file of pages) {
+    const source = read(file)
+    const tokens = marked.lexer(source)
+    const example = tokens.find((t) => t.type === 'code' && t.text.startsWith(prefix))
+    assert.equal(example?.text, video, file)
+    const links = []
+    marked.walkTokens(tokens, (t) => {
+      if (t.type === 'link' && t.href.startsWith(prefix)) links.push(t)
+    })
+    for (const seconds of [43, 46]) {
+      const shot = links.find((link) => link.text.includes('00:' + seconds))
+      assert.equal(shot?.href, video + '?p=1&t=' + seconds, file)
+    }
+    assert.ok(source.includes('双人伴舞'), file)
+    if (readmes.includes(file)) assert.match(source, /<img [^>]*alt="[^"]*Never Gonna Give You Up/, file)
+  }
+})
+
 test('documentation links lead to existing project files and headings', () => {
   for (const file of [...pages, 'SUPPORT.md', 'CONTRIBUTING.md']) {
     const check = (href) => {

@@ -16,17 +16,17 @@
 
 <a href="https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png">
 <picture>
-  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chapter-dark.png">
-  <source media="(max-width: 1099px)" srcset="./.github/images/chapter-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/reader-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/images/reader-light.png">
-  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="Bili Recap 示例，04:14 的 Zotero 章节含两张可引用的截图。点击查看 Harness 完整界面。">
+  <source media="(max-width: 1099px) and (prefers-color-scheme: dark)" srcset="./.github/images/chorus-dark.png">
+  <source media="(max-width: 1099px)" srcset="./.github/images/chorus-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/images/rick-astley-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./.github/images/rick-astley-light.png">
+  <img src="https://raw.githubusercontent.com/Ann5t/dsh-bili-recap/main/docs/reader-preview.png" alt="《Never Gonna Give You Up》回顾。第一段副歌里，00:43 是花窗大厅的三人舞，00:46 切到 Rick Astley 在话筒前独唱。">
 </picture>
 </a>
 
-**「导入文献那一步在哪？」**
+**《Never Gonna Give You Up》的第一段副歌在哪？**
 
-以 Chatchan 的 [TextFold 演示回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png)为例，在侧栏 **B站视频** 搜「文献库」，点结果直达 [04:14 的 Zotero 章节](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=254)。在阅读器里找到 [04:27 的导入窗口](https://www.bilibili.com/video/BV1JHJD6fEU8?p=1&t=267)，点 **引用画面**，草稿里就有了指向这一刻的原片链接。
+[这份回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/reader-preview.png)来自索尼音乐中国发布的[官方 MV](https://www.bilibili.com/video/BV1GJ411x7h7)。在侧栏 **B站视频** 搜「双人伴舞」，点 [00:43](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=43) 跳到花窗大厅。在 [00:46 的独唱镜头](https://www.bilibili.com/video/BV1GJ411x7h7?p=1&t=46)下点 **引用画面**，会话草稿里就有了直达这一秒的原片链接。
 
 ## 安装
 
@@ -41,17 +41,17 @@ dsh-bili-recap
 ```
 
 2. 看到 **已安装** 后，核对版本并点 **立即启用**。确认侧栏出现 **B站视频**。
-3. 新建会话，发送一条 B 站普通投稿链接。下面的示例无需登录 B 站。
+3. 新建会话，发送一条 B 站普通投稿链接。可以用上面的官方 MV 试试。
 
 ```text
-https://www.bilibili.com/video/BV1JHJD6fEU8
+https://www.bilibili.com/video/BV1GJ411x7h7
 ```
 
 分析完成后，你会在原会话看到**回顾卡片**。点 **阅读图文** 看章节和截图，点时间回看原片。
 
 ## 怎么用
 
-- **只找一个步骤**　把问题和链接一起发，例如「只讲怎么导入文献，给我原片时间」。
+- **只找一个镜头**　把问题和链接一起发，例如「第一段副歌里，什么时候切回了话筒前的独唱？」
 - **引用后追问**　在 Harness 右侧阅读器点 **引用本节**、**引用画面** 或 **引用选文**。加入草稿后点 **去追问** 继续写。若提示复制，请手动粘贴到会话。消息由你发送。
 - **找回旧视频**　在侧栏按章节标题、分 P 名称、UP 主或 BV 号搜索。重发链接时，片源和请求范围匹配且资料完整，就能[复用已有回顾](https://github.com/Ann5t/dsh-bili-recap/blob/main/docs/guide.md#片源版本复用与边界)。
 - **继续阅读**　同一片源重新分章后，打开回顾会按上次所读章节的原片时间定位。
