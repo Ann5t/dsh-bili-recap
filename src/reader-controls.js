@@ -197,12 +197,15 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
     w.addEventListener('scroll', reposition)
     w.addEventListener('resize', reposition)
   }
+  // Near the end, the browser can stop short of aligning the requested chapter.
+  // Keep its intended offset through delayed scroll and toggle events until the page moves.
+  let destination
   function persist() {
     if (previous || restoring) return
     timer = undefined
-    const anchor = [...sections, raw].findLast(
-      (el) => el?.getClientRects().length && el.getBoundingClientRect().top <= 66,
-    )
+    const anchor =
+      destination?.anchor ??
+      [...sections, raw].findLast((el) => el?.getClientRects().length && el.getBoundingClientRect().top <= 66)
     const state = {
       more: more?.open,
       raw: raw?.open,
@@ -213,7 +216,7 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
     if (embedded && doc.body.classList.contains('from-chat')) state.intro = one('#overview')?.open
     if (anchor) {
       state.anchor = anchor === raw ? 'raw' : sections.indexOf(anchor)
-      state.offset = anchor.getBoundingClientRect().top
+      state.offset = destination?.offset ?? anchor.getBoundingClientRect().top
     }
     if (embedded) parent.postMessage({ key, state }, '*')
     else
@@ -223,7 +226,9 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
   }
   function save() {
     clearTimeout(timer)
-    if (!previous && !restoring) timer = setTimeout(persist, 150)
+    if (previous || restoring) return
+    if (destination?.scroll !== w.scrollY) destination = undefined
+    timer = setTimeout(persist, 150)
   }
   function commit() {
     clearTimeout(timer)
@@ -235,7 +240,8 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
     restoring = true
     w.requestAnimationFrame(() => {
       if (task !== positionRequest) return
-      callback()
+      const target = callback()
+      destination = target && { ...target, scroll: w.scrollY }
       restoring = false
       if (saveNow) commit()
     })
@@ -249,11 +255,11 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
     position(() => {
       const anchor =
         state?.anchor === 'raw' ? raw : Number.isInteger(state?.anchor) ? sections[state.anchor] : null
-      const y =
-        anchor?.getClientRects().length && Number.isFinite(state.offset)
-          ? w.scrollY + anchor.getBoundingClientRect().top - state.offset
-          : state?.scroll || 0
-      w.scrollTo(0, y)
+      if (anchor?.getClientRects().length && Number.isFinite(state.offset)) {
+        w.scrollTo(0, w.scrollY + anchor.getBoundingClientRect().top - state.offset)
+        return { anchor, offset: state.offset }
+      }
+      w.scrollTo(0, state?.scroll || 0)
     })
   }
   function jump(index) {
@@ -265,7 +271,9 @@ export function initReader(key, starts, legacyStarts, resolvePosition) {
         section.scrollIntoView({ block: 'start' })
         section.setAttribute('data-current', '')
         setTimeout(() => section.removeAttribute('data-current'), 1600)
-      } else w.scrollTo(0, 0)
+        return { anchor: section, offset: 48 }
+      }
+      w.scrollTo(0, 0)
     }, true)
   }
   if (menu) {

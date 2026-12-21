@@ -284,6 +284,15 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Settings and the library can mount independently while a write is in flight.
+    const cookieListeners = new Set()
+    const loginChecks = new WeakMap()
+    let writingCookie = false
+    function notifyCookie(writing, cookie) {
+      writingCookie = writing
+      for (const sync of cookieListeners) sync(cookie)
+    }
+
     function BiliRecapPage({ t, accountOnly = false }) {
       const tr = (key) => {
         try {
@@ -306,29 +315,45 @@ window.__ModuleLoader__.load({
       const [pathDraft, setPathDraft] = useState('')
       const [pathInitialized, setPathInitialized] = useState(false)
       const autoAttempted = useRef(false)
-      const cookie = state?.cookie
+      const [cookie, setCookie] = useState(null)
+      const [cookieBusy, setCookieBusy] = useState(writingCookie)
       const login = cookie?.login ?? (cookie?.configured ? 'checking' : 'none')
 
       useEffect(() => {
-        if (login !== 'checking') return
+        if (cookieBusy || login !== 'checking') return
         let active = true
         const update = (next) => {
-          if (active) setState((prev) => (prev?.cookie === cookie ? { ...prev, cookie: next } : prev))
+          if (active) setCookie((prev) => (prev === cookie ? next : prev))
         }
-        api('/cookie/check', {})
+        // A save delivers the same snapshot to every open card. A retry creates a new one.
+        if (!loginChecks.has(cookie)) loginChecks.set(cookie, api('/cookie/check', {}))
+        loginChecks
+          .get(cookie)
           .then((data) => update(data.cookie))
           .catch(() => update({ ...cookie, login: 'unknown' }))
         return () => {
           active = false
         }
-      }, [cookie, login])
+      }, [cookie, login, cookieBusy])
+
+      function loadState({ cookie, ...settings }) {
+        setState(settings)
+        // A save or clear may already have delivered newer account state.
+        setCookie((current) => current ?? cookie)
+      }
 
       useEffect(() => {
         let alive = true
+        const sync = (next) => {
+          setCookieBusy(writingCookie)
+          if (next) setCookie(next)
+        }
+        cookieListeners.add(sync)
+        sync()
         api('/state')
           .then((data) => {
             if (!alive) return
-            setState(data)
+            loadState(data)
             setLoadError('')
           })
           .catch((reason) => {
@@ -336,6 +361,7 @@ window.__ModuleLoader__.load({
           })
         return () => {
           alive = false
+          cookieListeners.delete(sync)
         }
       }, [])
 
@@ -418,27 +444,28 @@ window.__ModuleLoader__.load({
           setError(tr('cookieEmptyError'))
           return
         }
-        run('cookie', async () => {
-          const result = await api('/cookie', { sessdata: sessdataDraft.trim() })
-          setSessdataDraft('')
-          setShowCookieForm(false)
-          setState((previous) =>
-            previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous,
-          )
-          setNotice(tr('cookieSaved'))
-        })
+        writeCookie('/cookie', { sessdata: sessdataDraft.trim() }, 'cookieSaved')
       }
 
       function clearCookie() {
         if (!window.confirm(tr('cookieClearConfirm'))) return
-        run('clear-cookie', async () => {
-          const result = await api('/cookie/clear', {})
-          setSessdataDraft('')
-          setShowCookieForm(false)
-          setState((previous) =>
-            previous ? { ...previous, cookie: result.cookie ?? previous.cookie } : previous,
-          )
-          setNotice(tr('cookieCleared'))
+        writeCookie('/cookie/clear', {}, 'cookieCleared')
+      }
+
+      function writeCookie(path, payload, notice) {
+        if (writingCookie) return
+        run('cookie', async () => {
+          notifyCookie(true)
+          let next
+          try {
+            const { configured, writable, login } = (await api(path, payload)).cookie
+            next = { configured, writable, login }
+            setSessdataDraft('')
+            setShowCookieForm(false)
+            setNotice(tr(notice))
+          } finally {
+            notifyCookie(false, next)
+          }
         })
       }
 
@@ -504,6 +531,7 @@ window.__ModuleLoader__.load({
 
       function cookieCard() {
         const configured = cookie?.configured === true
+        const writable = cookie?.writable && !cookieBusy
         const [label, tone, description = 'cookieDesc'] = {
           none: ['notConfigured', 'idle'],
           checking: ['loginChecking', 'idle'],
@@ -536,20 +564,14 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'bili-recap-actions' },
-                button(
-                  tr('loginRetry'),
-                  () =>
-                    setState((prev) => ({
-                      ...prev,
-                      cookie: { ...prev.cookie, login: 'checking' },
-                    })),
-                  { disabled: login === 'checking' },
-                ),
+                button(tr('loginRetry'), () => setCookie((prev) => ({ ...prev, login: 'checking' })), {
+                  disabled: cookieBusy || login === 'checking',
+                }),
                 button(tr('cookieReplace'), () => setShowCookieForm(true), {
-                  disabled: !cookie.writable,
+                  disabled: !writable,
                   primary: login === 'expired',
                 }),
-                button(tr('cookieClear'), clearCookie, { disabled: !cookie.writable }),
+                button(tr('cookieClear'), clearCookie, { disabled: !writable }),
               ),
             )
           }
@@ -558,7 +580,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('cookieSetup'), () => setShowCookieForm(true), { disabled: !cookie?.writable }),
+              button(tr('cookieSetup'), () => setShowCookieForm(true), { disabled: !writable }),
             ),
           )
         }
@@ -603,7 +625,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('cookieSave'), saveCookie, { primary: true }),
+              button(tr('cookieSave'), saveCookie, { primary: true, disabled: !writable }),
               button(tr(configured ? 'cookieCancel' : 'cookieSkip'), closeCookie),
             ),
           )
@@ -834,7 +856,7 @@ window.__ModuleLoader__.load({
                     onClick: () => {
                       setLoadError('')
                       api('/state')
-                        .then(setState)
+                        .then(loadState)
                         .catch((reason) => setLoadError(String(reason?.message ?? reason)))
                     },
                   },
