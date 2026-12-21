@@ -604,6 +604,51 @@ test('motion tracker retains a temporary overlay and schedules early and late ch
   assert.ok(checkpoints(tracker.best(), 3).every((x) => x.at < 3))
 })
 
+test('an unsupported sender in the overview stays in draft until the lead is corrected', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = {
+    ...analysis,
+    structured: true,
+    L2: '朋友发来一道物理小题：图中物距为30 cm。',
+    chapters: [{ ...analysis.chapters[0], detail: '物距是两倍焦距，已知物距为30 cm，所以焦距为15 cm。' }],
+  }
+  const draft = await engine.saveSummary(id, '', { analysis: a })
+  assert.equal(draft.draft, true)
+  assert.match(draft.issues.join(' '), /L2.*原片/)
+  const saved = await engine.saveSummary(id, '', {
+    analysis: { mode: 'all', incremental: true, L2: '图中物距为30 cm，焦距为15 cm。' },
+  })
+  for (const file of [saved.mdPath, saved.htmlPath]) {
+    const content = await readFile(file, 'utf8')
+    assert.doesNotMatch(content, /朋友发来/)
+    assert.match(content, /物距是两倍焦距/)
+  }
+})
+
+test('a message from a friend can be part of the actual video', async (t) => {
+  const { engine, id, client } = await setup(t)
+  client.getSubtitles = async () => ({
+    status: 'ok',
+    segments: [{ start: 0, end: 10, text: '昨天有个朋友给我发来一道物理题。' }],
+  })
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { mode: 'L2', structured: true, L2: '朋友发来一道题，作者用光具座演示。' }
+  const saved = await engine.saveSummary(id, '', { analysis: a })
+  assert.match(await readFile(saved.htmlPath, 'utf8'), /朋友发来一道题/)
+})
+
+test('a warning about a hypothetical message is not a claim that somebody sent the video', async (t) => {
+  const { engine, id } = await setup(t)
+  await engine.prepare('url')
+  await engine.readTranscript(id)
+  const a = { mode: 'L2', structured: true, L2: '作者提醒大家，别随便点开朋友发来的陌生链接。' }
+  const saved = await engine.saveSummary(id, '', { analysis: a })
+  assert.ok(saved.chatMarkdown)
+})
+
 test('long overviews are rewritten without truncating or discarding the detailed chapter', async (t) => {
   const { engine, id } = await setup(t)
   await engine.prepare('url')

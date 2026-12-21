@@ -7,6 +7,17 @@ import {
   SKILL_CONTENT,
 } from '../src/prompts.js'
 import { extractBilibiliReference } from '../src/url.js'
+import { registerTools } from '../src/tools.js'
+
+test('the worker and the save tool ask for source-based narration without an imagined sender', () => {
+  const tools = new Map()
+  registerTools({ tools: { register: (tool) => tools.set(tool.name, tool) } }, {})
+  const schema = tools.get('bili_recap_save_summary').parameters.properties.analysis
+  for (const text of [SKILL_CONTENT, schema.properties.L2.description]) {
+    assert.doesNotMatch(text, /想象朋友|给朋友讲|朋友刚把链接/)
+    assert.match(text, /原片/)
+  }
+})
 
 test('all prompts require chatMarkdown with clickable file links at the end of a summary reply', () => {
   const main = buildDelegationInstruction(

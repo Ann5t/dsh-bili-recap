@@ -1,10 +1,12 @@
-import { completionIssue } from './overview.js'
+import { completionIssue, senderIssue } from './overview.js'
 import { formatTime } from './url.js'
-export function checkAnalysis(a, mode) {
+export function checkAnalysis(a, mode, meta, transcript) {
   const issues = []
   if (a.structured && ['all', 'L1', 'L2'].includes(mode)) {
     const conflict = completionIssue([a.L1, a.L2].join('。'), a.limits)
     if (conflict) issues.push(conflict)
+    const sender = senderIssue(a, mode, meta, transcript)
+    if (sender) issues.push(sender)
   }
   if (a.structured && ['all', 'L2'].includes(mode) && Array.from(a.L2?.trim() || '').length > 135)
     issues.push('L2 超过135字。仅改写为最有价值的一个发现和一个例子，保留必要限定，不要截断句子。')

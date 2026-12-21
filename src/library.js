@@ -347,7 +347,7 @@ export async function publish(store, meta, t, body, a = {}, { job, stats } = {})
   const frames = await availableFrames(store, id)
   a = normalized.analysis
   body = normalized.body
-  const issues = checkAnalysis(a, mode)
+  const issues = checkAnalysis(a, mode, meta, t)
   const composed = compose(meta, a, frames, link)
   const { chapters } = composed
   if (a.chapters)

@@ -365,7 +365,7 @@ export function registerTools(ctx, { engine, store }) {
               L2: {
                 type: 'string',
                 description:
-                  '像给朋友讲刚看到的一幕，直接用日常话讲具体动作和结果，最多135字。保留理解创意或反差所需的背景，交代作者自述。次要读数放 detail。',
+                  '用日常话直接讲原片中的具体动作和结果，最多135字。人物、关系和事情的起因都要有依据，别虚构对话或视频来历。保留必要背景，交代作者自述。次要读数放 detail。',
               },
               focusAt: { type: 'number', description: '最值得看的原片秒数' },
               draft: { type: 'boolean' },
