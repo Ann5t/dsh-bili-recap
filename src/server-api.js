@@ -33,9 +33,9 @@ async function readObject(request) {
 
 /**
  * @param {any} ctx
- * @param {{ffmpeg: import('./ffmpeg.js').FfmpegRuntime, settings: import('./settings-store.js').SettingsStore, version: string, dataDir: string}} options
+ * @param {{client: import('./bilibili.js').BiliClient, store: import('./work-store.js').WorkStore, ffmpeg: import('./ffmpeg.js').FfmpegRuntime, settings: import('./settings-store.js').SettingsStore, version: string, dataDir: string}} options
  */
-export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir }) {
+export function registerWebApi(ctx, { client, store, ffmpeg, settings, version, dataDir }) {
   ctx.inject(['connection', 'credentials'], (scope) => {
     const credentials = scope.credentials
 
@@ -43,8 +43,8 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
       try {
         const info = await credentials.describeRecord(COOKIE_RECORD_KEY)
         return { configured: info.configured === true, writable: info.writable === true }
-      } catch (error) {
-        return { configured: false, writable: false, error: String(error?.message ?? error) }
+      } catch {
+        return { configured: false, writable: false, login: 'unknown' }
       }
     }
 
@@ -118,6 +118,12 @@ export function registerWebApi(ctx, { store, ffmpeg, settings, version, dataDir 
       }
     })
     route('/api/bili-recap/state', ['GET'], async () => json(await state()))
+
+    route('/api/bili-recap/cookie/check', ['POST'], async () => {
+      const cookie = await cookieState()
+      if (cookie.configured) cookie.login = await client.checkLogin()
+      return json({ ok: true, cookie })
+    })
 
     route('/api/bili-recap/cookie', ['POST'], async (request) => {
       try {

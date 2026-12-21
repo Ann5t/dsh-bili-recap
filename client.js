@@ -26,7 +26,7 @@
   }
 
   // ui/recap.css
-  var recap_default = ".br-ui {\n  --ink: var(--dsw-alias-label-primary, #18202d);\n  --muted: color-mix(in srgb, var(--dsw-alias-label-secondary, #707783) 88%, var(--ink));\n  --sheet: var(--dsw-alias-bg-base, #fff);\n  --line: var(--dsw-alias-border-l2, #e2e6ec);\n  --soft: color-mix(in srgb, var(--ink) 5%, var(--sheet));\n  --blue: color-mix(in srgb, #4077fc 72%, var(--ink));\n  --wash: color-mix(in srgb, var(--blue) 10%, var(--sheet));\n  color: var(--ink);\n  box-sizing: border-box;\n  font: inherit;\n  line-height: 1.6;\n  text-align: left;\n  overflow-wrap: anywhere;\n  container-type: inline-size;\n  min-width: 0;\n  width: 100%;\n}\n.br-ui *,\n.br-ui *::before,\n.br-ui *::after {\n  box-sizing: border-box;\n}\n.br-ui ::selection {\n  color: var(--ink);\n  background: color-mix(in srgb, var(--blue) 20%, var(--sheet));\n}\n.br-ui button,\n.br-ui a.br-link {\n  color: inherit;\n  font: inherit;\n  min-width: 0;\n  cursor: pointer;\n  padding: 0;\n  border: 0;\n  background: none;\n  margin: 0;\n  text-decoration: none;\n  text-align: inherit;\n}\n.br-ui button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.br-ui :is(button, a, textarea, summary):focus-visible {\n  outline: 2px solid var(--blue);\n  outline-offset: 2px;\n}\n.br-ui svg {\n  display: block;\n  flex-shrink: 0;\n}\n.br-ui :is(.br-link, .br-main, .br-square),\n.br-ui a.br-link {\n  display: inline-flex;\n  justify-content: center;\n  align-items: center;\n  gap: 6px;\n  font-size: 13px;\n  line-height: 1.45;\n  font-weight: 500;\n  border-radius: 8px;\n  min-height: 34px;\n  padding: 6px 10px;\n}\n.br-ui .br-square {\n  width: 34px;\n  flex-shrink: 0;\n  color: var(--muted);\n  padding: 0;\n}\n.br-ui :is(.br-square, .br-link):hover,\n.br-ui a.br-link:hover {\n  background: var(--soft);\n  color: var(--ink);\n}\n.br-ui .br-main {\n  color: var(--sheet);\n  background: var(--ink);\n  padding-inline: 14px;\n  font-weight: 600;\n}\n.br-ui .br-main:hover {\n  background: color-mix(in srgb, var(--ink) 84%, var(--sheet));\n}\n.br-ui .br-main:active {\n  transform: translateY(1px);\n}\n.br-ui .br-message,\n.br-ui.br-message {\n  font-size: 14px;\n  color: var(--muted);\n  padding: 14px;\n}\n.br-ui .br-meta,\n.br-ui .br-charge {\n  font-size: 12.5px;\n  line-height: 1.6;\n  color: var(--muted);\n  font-weight: 400;\n}\n.br-ui .br-still {\n  display: block;\n  position: relative;\n  flex: none;\n  align-self: start;\n  width: var(--still-width, 146px);\n  aspect-ratio: 16/9;\n  margin: 0;\n  border-radius: 9px;\n  overflow: hidden;\n  background: var(--soft);\n  color: var(--muted);\n}\n.br-ui .br-still > img {\n  display: block;\n  box-shadow: inset 0 0 0 1px var(--line);\n  margin: 0;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  border: 0;\n  border-radius: 0;\n}\n.br-no-still > svg {\n  position: absolute;\n  inset: 0;\n  margin: auto;\n  opacity: 0.6;\n}\n.br-ui .br-still > span {\n  position: absolute;\n  bottom: 5px;\n  right: 5px;\n  padding: 1px 5px;\n  font-size: 11px;\n  line-height: 17px;\n  font-weight: 550;\n  border-radius: 4px;\n  background: rgb(12 15 22 / 78%);\n  color: #fff;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-copyline {\n  display: flex;\n  flex-direction: column;\n  align-items: start;\n  gap: 5px;\n  flex: 1;\n  min-width: 0;\n}\n.br-ui .br-copyline > strong {\n  display: block;\n  font-weight: 600;\n  font-size: 16px;\n  color: var(--ink);\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n  max-width: 100%;\n}\n.br-ui .br-head,\n.br-ui .br-entry {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: 16px;\n  line-height: 1.5;\n  text-align: left;\n}\n.br-ui button:is(.br-head, .br-entry):hover strong {\n  color: var(--blue);\n}\n.br-ui .br-recap {\n  border: 1px solid var(--line);\n  padding: 18px;\n  border-radius: 14px;\n  background: var(--sheet);\n  margin: 8px 0 10px;\n}\n.br-ui .br-head {\n  border-radius: 7px;\n}\n.br-ui .br-head strong {\n  font-size: 17px;\n  text-wrap: balance;\n}\n.br-ui p.br-brief {\n  font-size: 14.5px;\n  line-height: 1.85;\n  white-space: pre-line;\n  margin: 14px 0 16px;\n  color: var(--ink);\n}\n.br-ui .br-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n.br-ui .br-charge {\n  margin: 0 0 0 auto;\n  max-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-charge summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.br-ui .br-charge[open] {\n  flex-basis: 100%;\n  padding-top: 5px;\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-charge[open] > div {\n  padding: 4px 0;\n}\n.br-ui.br-library {\n  max-width: 860px;\n  margin: 0 auto;\n  position: relative;\n  padding-top: 6px;\n  --still-width: 158px;\n  /* The host animates the departing reader's width. Do not let native scroll\n     anchoring move the restored list while titles wrap during the transition. */\n  overflow-anchor: none;\n}\n.bili-recap-page:has(.br-library) {\n  scroll-padding-top: 68px;\n}\n.br-library-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 18px;\n}\n.br-library-head h1 {\n  font-size: 21px;\n  line-height: 1.45;\n  font-weight: 600;\n  margin: 0;\n}\n.br-library-head .br-square {\n  margin-left: auto;\n}\n.br-search-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  background: var(--sheet);\n  padding: 10px 0;\n  margin: -10px 0;\n}\n.br-search {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  border: 1px solid var(--line);\n  background: var(--sheet);\n  border-radius: 10px;\n  color: var(--muted);\n  padding: 0 4px 0 13px;\n}\n.br-search:focus-within {\n  border-color: var(--blue);\n  box-shadow: 0 0 0 2px var(--wash);\n}\n.br-search input {\n  padding: 0;\n  min-width: 0;\n  flex: 1;\n  background: none;\n  color: var(--ink);\n  caret-color: var(--blue);\n  font: inherit;\n  font-size: 14px;\n  border: 0;\n  height: 40px;\n  outline: none;\n}\n.br-search input::-webkit-search-cancel-button {\n  display: none;\n}\n.br-search input::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.br-list {\n  margin: 10px 0;\n  padding: 0;\n  list-style: none;\n}\n.br-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  position: relative;\n  gap: 6px;\n}\n.br-row + .br-row {\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-entry {\n  padding: 19px 0;\n  align-items: flex-start;\n  border-radius: 6px;\n}\n.br-entry .br-meta {\n  max-width: 100%;\n}\n.br-owner {\n  display: inline-block;\n  max-width: min(22em, 100%);\n  vertical-align: top;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.br-options {\n  margin-top: 14px;\n  position: relative;\n}\n.br-details {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 9px;\n  border-radius: 10px;\n  background: var(--sheet);\n  position: absolute;\n  right: 0;\n  top: 100%;\n  width: max-content;\n  max-width: 210px;\n  box-shadow: 0 5px 24px #0002;\n  z-index: 3;\n}\n.br-details span {\n  color: var(--muted);\n  padding: 3px 7px;\n  font-size: 12px;\n}\n.br-details button {\n  padding: 6px 8px;\n  border-radius: 6px;\n}\n.br-details button:hover {\n  background: var(--soft);\n}\n.br-caption {\n  font-size: 13px;\n  line-height: 1.65;\n  color: var(--muted);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  max-width: 100%;\n  overflow: hidden;\n}\n.br-ui mark {\n  background: var(--wash);\n  color: var(--blue);\n  font-weight: 600;\n}\n.br-ui .br-hit {\n  display: block;\n  font-size: 14px;\n  line-height: 1.65;\n  color: var(--ink);\n}\n.br-hit time {\n  display: inline-block;\n  font-variant-numeric: tabular-nums;\n  font-weight: 600;\n  margin-right: 8px;\n  color: var(--blue);\n}\n.br-matches {\n  grid-column: 1/-1;\n  padding-left: calc(var(--still-width) + 16px);\n  padding-bottom: 12px;\n  margin-top: -15px;\n}\n.br-row:has(.br-matches) .br-entry {\n  padding-left: calc(var(--still-width) + 16px);\n}\n.br-row:has(.br-matches) .br-still {\n  position: absolute;\n  left: 0;\n}\n.br-matches .br-hit {\n  padding: 6px 0;\n  text-align: left;\n}\n.br-matches .br-hit:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.br-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  margin: clamp(34px, 12vh, 124px) auto 0;\n  gap: 12px;\n  max-width: 390px;\n  font-size: 14px;\n}\n.br-empty > svg {\n  color: var(--blue);\n}\n.br-empty h2 {\n  margin: 4px 0 0;\n  font-weight: 600;\n  font-size: 19px;\n  line-height: 1.5;\n}\n.br-empty p {\n  margin: 0;\n  text-wrap: pretty;\n}\n.br-empty p + p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.br-empty .br-main {\n  margin-top: 6px;\n}\n.br-reader {\n  display: flex;\n  flex-direction: column;\n  height: 76vh;\n  min-height: 0;\n  position: relative;\n  overflow: hidden;\n}\n.br-full {\n  height: 100%;\n}\n.br-bar {\n  padding: 2px 10px;\n  display: flex;\n  flex-shrink: 0;\n  justify-content: space-between;\n  align-items: center;\n  color: var(--muted);\n  background: var(--sheet);\n  border-bottom: 1px solid var(--line);\n}\n.br-bar .br-link {\n  font-size: 12.5px;\n}\n.br-reader iframe {\n  display: block;\n  flex: 1;\n  border: 0;\n  min-height: 0;\n  width: 100%;\n}\n.br-notice {\n  position: absolute;\n  bottom: 22px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 12px;\n  padding: 9px 15px;\n  z-index: 4;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  background: var(--ink);\n  color: var(--sheet);\n  font-size: 13px;\n  max-width: calc(100% - 20px);\n  width: max-content;\n}\n.br-library > .br-notice {\n  position: fixed;\n  top: 20px;\n  bottom: auto;\n}\n.br-notice button {\n  font-size: 13px;\n  line-height: 20px;\n  color: inherit;\n  font-weight: 600;\n  padding: 3px 5px;\n  text-decoration: underline;\n  text-underline-offset: 4px;\n}\n.br-copy {\n  padding: 10px;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  font-size: 13px;\n}\n.br-copy label {\n  flex: 1;\n}\n.br-copy textarea {\n  display: block;\n  font: inherit;\n  resize: none;\n  width: 100%;\n  color: inherit;\n  background: var(--soft);\n  border: 1px solid var(--line);\n  padding: 6px;\n}\n@container (max-width:540px) {\n  .br-ui .br-recap {\n    padding: 14px;\n    --still-width: 116px;\n  }\n  .br-ui .br-actions {\n    gap: 5px;\n  }\n  .br-ui .br-head strong,\n  .br-ui .br-copyline > strong {\n    font-size: 15px;\n  }\n  .br-ui .br-entry,\n  .br-ui .br-head {\n    gap: 12px;\n  }\n  .br-entry .br-still {\n    width: 114px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 126px;\n  }\n  .br-ui .br-charge {\n    margin-left: 0;\n  }\n  .br-ui p.br-brief {\n    font-size: 14px;\n    line-height: 1.75;\n  }\n}\n@container (max-width:380px) {\n  .br-ui .br-entry {\n    padding: 14px 0;\n    gap: 10px;\n  }\n  .br-entry .br-still {\n    width: 90px;\n  }\n  .br-ui .br-still > span {\n    bottom: 3px;\n    right: 3px;\n    font-size: 10px;\n    line-height: 14px;\n    padding: 0 3px;\n  }\n  .br-ui .br-head {\n    gap: 10px;\n    --still-width: 94px;\n  }\n  .br-ui .br-head .br-still {\n    align-self: start;\n  }\n  .br-ui .br-head .br-meta {\n    font-size: 12px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 100px;\n  }\n  .br-ui .br-copyline > strong {\n    font-size: 14px;\n  }\n  .br-options {\n    margin-top: 9px;\n  }\n  .br-ui .br-square {\n    width: 29px;\n  }\n}\n@media (prefers-reduced-motion: no-preference) {\n  .br-notice {\n    animation: br-confirm 0.18s ease-out;\n  }\n  @keyframes br-confirm {\n    from {\n      opacity: 0;\n      transform: translate(-50%, 6px);\n    }\n  }\n}\n";
+  var recap_default = ".br-ui {\n  --ink: var(--dsw-alias-label-primary, #18202d);\n  --muted: color-mix(in srgb, var(--dsw-alias-label-secondary, #707783) 88%, var(--ink));\n  --sheet: var(--dsw-alias-bg-base, #fff);\n  --line: var(--dsw-alias-border-l2, #e2e6ec);\n  --soft: color-mix(in srgb, var(--ink) 5%, var(--sheet));\n  --blue: color-mix(in srgb, #4077fc 72%, var(--ink));\n  --wash: color-mix(in srgb, var(--blue) 10%, var(--sheet));\n  color: var(--ink);\n  box-sizing: border-box;\n  font: inherit;\n  line-height: 1.6;\n  text-align: left;\n  overflow-wrap: anywhere;\n  container-type: inline-size;\n  min-width: 0;\n  width: 100%;\n}\n.br-ui *,\n.br-ui *::before,\n.br-ui *::after {\n  box-sizing: border-box;\n}\n.br-ui ::selection {\n  color: var(--ink);\n  background: color-mix(in srgb, var(--blue) 20%, var(--sheet));\n}\n.br-ui button:where(:not(.bili-recap-btn)),\n.br-ui a.br-link {\n  color: inherit;\n  font: inherit;\n  min-width: 0;\n  cursor: pointer;\n  padding: 0;\n  border: 0;\n  background: none;\n  margin: 0;\n  text-decoration: none;\n  text-align: inherit;\n}\n.br-ui button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.br-ui :is(button, a, textarea, summary):focus-visible {\n  outline: 2px solid var(--blue);\n  outline-offset: 2px;\n}\n.br-ui svg {\n  display: block;\n  flex-shrink: 0;\n}\n.br-ui :is(.br-link, .br-main, .br-square),\n.br-ui a.br-link {\n  display: inline-flex;\n  justify-content: center;\n  align-items: center;\n  gap: 6px;\n  font-size: 13px;\n  line-height: 1.45;\n  font-weight: 500;\n  border-radius: 8px;\n  min-height: 34px;\n  padding: 6px 10px;\n}\n.br-ui .br-square {\n  width: 34px;\n  flex-shrink: 0;\n  color: var(--muted);\n  padding: 0;\n}\n.br-ui :is(.br-square, .br-link):hover,\n.br-ui a.br-link:hover {\n  background: var(--soft);\n  color: var(--ink);\n}\n.br-ui .br-main {\n  color: var(--sheet);\n  background: var(--ink);\n  padding-inline: 14px;\n  font-weight: 600;\n}\n.br-ui .br-main:hover {\n  background: color-mix(in srgb, var(--ink) 84%, var(--sheet));\n}\n.br-ui .br-main:active {\n  transform: translateY(1px);\n}\n.br-ui .br-message,\n.br-ui.br-message {\n  font-size: 14px;\n  color: var(--muted);\n  padding: 14px;\n}\n.br-ui .br-meta,\n.br-ui .br-charge {\n  font-size: 12.5px;\n  line-height: 1.6;\n  color: var(--muted);\n  font-weight: 400;\n}\n.br-ui .br-still {\n  display: block;\n  position: relative;\n  flex: none;\n  align-self: start;\n  width: var(--still-width, 146px);\n  aspect-ratio: 16/9;\n  margin: 0;\n  border-radius: 9px;\n  overflow: hidden;\n  background: var(--soft);\n  color: var(--muted);\n}\n.br-ui .br-still > img {\n  display: block;\n  box-shadow: inset 0 0 0 1px var(--line);\n  margin: 0;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  border: 0;\n  border-radius: 0;\n}\n.br-no-still > svg {\n  position: absolute;\n  inset: 0;\n  margin: auto;\n  opacity: 0.6;\n}\n.br-ui .br-still > span {\n  position: absolute;\n  bottom: 5px;\n  right: 5px;\n  padding: 1px 5px;\n  font-size: 11px;\n  line-height: 17px;\n  font-weight: 550;\n  border-radius: 4px;\n  background: rgb(12 15 22 / 78%);\n  color: #fff;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-copyline {\n  display: flex;\n  flex-direction: column;\n  align-items: start;\n  gap: 5px;\n  flex: 1;\n  min-width: 0;\n}\n.br-ui .br-copyline > strong {\n  display: block;\n  font-weight: 600;\n  font-size: 16px;\n  color: var(--ink);\n  line-height: 1.5;\n  overflow-wrap: anywhere;\n  max-width: 100%;\n}\n.br-ui .br-head,\n.br-ui .br-entry {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: 16px;\n  line-height: 1.5;\n  text-align: left;\n}\n.br-ui button:is(.br-head, .br-entry):hover strong {\n  color: var(--blue);\n}\n.br-ui .br-recap {\n  border: 1px solid var(--line);\n  padding: 18px;\n  border-radius: 14px;\n  background: var(--sheet);\n  margin: 8px 0 10px;\n}\n.br-ui .br-head {\n  border-radius: 7px;\n}\n.br-ui .br-head strong {\n  font-size: 17px;\n  text-wrap: balance;\n}\n.br-ui p.br-brief {\n  font-size: 14.5px;\n  line-height: 1.85;\n  white-space: pre-line;\n  margin: 14px 0 16px;\n  color: var(--ink);\n}\n.br-ui .br-actions {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n}\n.br-ui .br-charge {\n  margin: 0 0 0 auto;\n  max-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.br-ui .br-charge summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.br-ui .br-charge[open] {\n  flex-basis: 100%;\n  padding-top: 5px;\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-charge[open] > div {\n  padding: 4px 0;\n}\n.br-ui.br-library {\n  max-width: 860px;\n  margin: 0 auto;\n  position: relative;\n  padding-top: 6px;\n  --still-width: 158px;\n  /* The host animates the departing reader's width. Do not let native scroll\n     anchoring move the restored list while titles wrap during the transition. */\n  overflow-anchor: none;\n}\n.bili-recap-page:has(.br-library) {\n  scroll-padding-top: 68px;\n}\n.br-library-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 18px;\n}\n.br-library-head h1 {\n  font-size: 21px;\n  line-height: 1.45;\n  font-weight: 600;\n  margin: 0;\n}\n.br-ui .br-account-toggle {\n  margin-left: auto;\n}\n.br-library .br-account {\n  margin: 0 0 18px;\n  max-width: none;\n}\n.br-search-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  background: var(--sheet);\n  padding: 10px 0;\n  margin: -10px 0;\n}\n.br-search {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  border: 1px solid var(--line);\n  background: var(--sheet);\n  border-radius: 10px;\n  color: var(--muted);\n  padding: 0 4px 0 13px;\n}\n.br-search:focus-within {\n  border-color: var(--blue);\n  box-shadow: 0 0 0 2px var(--wash);\n}\n.br-search input {\n  padding: 0;\n  min-width: 0;\n  flex: 1;\n  background: none;\n  color: var(--ink);\n  caret-color: var(--blue);\n  font: inherit;\n  font-size: 14px;\n  border: 0;\n  height: 40px;\n  outline: none;\n}\n.br-search input::-webkit-search-cancel-button {\n  display: none;\n}\n.br-search input::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.br-list {\n  margin: 10px 0;\n  padding: 0;\n  list-style: none;\n}\n.br-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: start;\n  position: relative;\n  gap: 6px;\n}\n.br-row + .br-row {\n  border-top: 1px solid var(--line);\n}\n.br-ui .br-entry {\n  padding: 19px 0;\n  align-items: flex-start;\n  border-radius: 6px;\n}\n.br-entry .br-meta {\n  max-width: 100%;\n}\n.br-owner {\n  display: inline-block;\n  max-width: min(22em, 100%);\n  vertical-align: top;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.br-options {\n  margin-top: 14px;\n  position: relative;\n}\n.br-details {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  padding: 9px;\n  border-radius: 10px;\n  background: var(--sheet);\n  position: absolute;\n  right: 0;\n  top: 100%;\n  width: max-content;\n  max-width: 210px;\n  box-shadow: 0 5px 24px #0002;\n  z-index: 3;\n}\n.br-details span {\n  color: var(--muted);\n  padding: 3px 7px;\n  font-size: 12px;\n}\n.br-details button {\n  padding: 6px 8px;\n  border-radius: 6px;\n}\n.br-details button:hover {\n  background: var(--soft);\n}\n.br-caption {\n  font-size: 13px;\n  line-height: 1.65;\n  color: var(--muted);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  max-width: 100%;\n  overflow: hidden;\n}\n.br-ui mark {\n  background: var(--wash);\n  color: var(--blue);\n  font-weight: 600;\n}\n.br-ui .br-hit {\n  display: block;\n  font-size: 14px;\n  line-height: 1.65;\n  color: var(--ink);\n}\n.br-hit time {\n  display: inline-block;\n  font-variant-numeric: tabular-nums;\n  font-weight: 600;\n  margin-right: 8px;\n  color: var(--blue);\n}\n.br-matches {\n  grid-column: 1/-1;\n  padding-left: calc(var(--still-width) + 16px);\n  padding-bottom: 12px;\n  margin-top: -15px;\n}\n.br-row:has(.br-matches) .br-entry {\n  padding-left: calc(var(--still-width) + 16px);\n}\n.br-row:has(.br-matches) .br-still {\n  position: absolute;\n  left: 0;\n}\n.br-matches .br-hit {\n  padding: 6px 0;\n  text-align: left;\n}\n.br-matches .br-hit:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.br-empty {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  margin: clamp(34px, 12vh, 124px) auto 0;\n  gap: 12px;\n  max-width: 390px;\n  font-size: 14px;\n}\n.br-empty > svg {\n  color: var(--blue);\n}\n.br-empty h2 {\n  margin: 4px 0 0;\n  font-weight: 600;\n  font-size: 19px;\n  line-height: 1.5;\n}\n.br-empty p {\n  margin: 0;\n  text-wrap: pretty;\n}\n.br-empty p + p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.br-empty .br-main {\n  margin-top: 6px;\n}\n.br-reader {\n  display: flex;\n  flex-direction: column;\n  height: 76vh;\n  min-height: 0;\n  position: relative;\n  overflow: hidden;\n}\n.br-full {\n  height: 100%;\n}\n.br-bar {\n  padding: 2px 10px;\n  display: flex;\n  flex-shrink: 0;\n  justify-content: space-between;\n  align-items: center;\n  color: var(--muted);\n  background: var(--sheet);\n  border-bottom: 1px solid var(--line);\n}\n.br-bar .br-link {\n  font-size: 12.5px;\n}\n.br-reader iframe {\n  display: block;\n  flex: 1;\n  border: 0;\n  min-height: 0;\n  width: 100%;\n}\n.br-notice {\n  position: absolute;\n  bottom: 22px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 12px;\n  padding: 9px 15px;\n  z-index: 4;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  background: var(--ink);\n  color: var(--sheet);\n  font-size: 13px;\n  max-width: calc(100% - 20px);\n  width: max-content;\n}\n.br-library > .br-notice {\n  position: fixed;\n  top: 20px;\n  bottom: auto;\n}\n.br-notice button {\n  font-size: 13px;\n  line-height: 20px;\n  color: inherit;\n  font-weight: 600;\n  padding: 3px 5px;\n  text-decoration: underline;\n  text-underline-offset: 4px;\n}\n.br-copy {\n  padding: 10px;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  font-size: 13px;\n}\n.br-copy label {\n  flex: 1;\n}\n.br-copy textarea {\n  display: block;\n  font: inherit;\n  resize: none;\n  width: 100%;\n  color: inherit;\n  background: var(--soft);\n  border: 1px solid var(--line);\n  padding: 6px;\n}\n@container (max-width:540px) {\n  .br-ui .br-recap {\n    padding: 14px;\n    --still-width: 116px;\n  }\n  .br-ui .br-actions {\n    gap: 5px;\n  }\n  .br-ui .br-head strong,\n  .br-ui .br-copyline > strong {\n    font-size: 15px;\n  }\n  .br-ui .br-entry,\n  .br-ui .br-head {\n    gap: 12px;\n  }\n  .br-entry .br-still {\n    width: 114px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 126px;\n  }\n  .br-ui .br-charge {\n    margin-left: 0;\n  }\n  .br-ui p.br-brief {\n    font-size: 14px;\n    line-height: 1.75;\n  }\n}\n@container (max-width:380px) {\n  .br-ui .br-entry {\n    padding: 14px 0;\n    gap: 10px;\n  }\n  .br-entry .br-still {\n    width: 90px;\n  }\n  .br-ui .br-still > span {\n    bottom: 3px;\n    right: 3px;\n    font-size: 10px;\n    line-height: 14px;\n    padding: 0 3px;\n  }\n  .br-ui .br-head {\n    gap: 10px;\n    --still-width: 94px;\n  }\n  .br-ui .br-head .br-still {\n    align-self: start;\n  }\n  .br-ui .br-head .br-meta {\n    font-size: 12px;\n  }\n  .br-matches,\n  .br-row:has(.br-matches) .br-entry {\n    padding-left: 100px;\n  }\n  .br-ui .br-copyline > strong {\n    font-size: 14px;\n  }\n  .br-options {\n    margin-top: 9px;\n  }\n  .br-ui .br-square {\n    width: 29px;\n  }\n}\n@media (prefers-reduced-motion: no-preference) {\n  .br-notice {\n    animation: br-confirm 0.18s ease-out;\n  }\n  @keyframes br-confirm {\n    from {\n      opacity: 0;\n      transform: translate(-50%, 6px);\n    }\n  }\n}\n";
 
   // ui/reading.js
   function matchVideos(items, query) {
@@ -391,8 +391,9 @@
         } catch {
         }
       }
-      function History({ inputActions } = {}) {
+      function History({ inputActions, t } = {}) {
         const [items, set] = useState(null);
+        const [accountOpen, setAccountOpen] = useState(false);
         const [query, search] = useState(libraryView.query);
         const [selected, show] = useState(null);
         const [err, fail] = useState("");
@@ -513,6 +514,14 @@
           /* @__PURE__ */ React.createElement("div", { className: "br-library-head" }, /* @__PURE__ */ React.createElement("h1", null, "\u89C6\u9891\u8D44\u6599\u5E93"), !!items?.length && /* @__PURE__ */ React.createElement("span", { className: "br-meta", role: "status" }, term ? "\u627E\u5230 " + results.length + " \u6761" : items.length + " \u6761\u8BB0\u5F55"), /* @__PURE__ */ React.createElement(
             "button",
             {
+              className: "br-link br-account-toggle",
+              "aria-expanded": accountOpen,
+              onClick: () => setAccountOpen((open2) => !open2)
+            },
+            "B\u7AD9\u8D26\u53F7"
+          ), /* @__PURE__ */ React.createElement(
+            "button",
+            {
               className: "br-square",
               "aria-label": "\u5237\u65B0\u8FDB\u5EA6",
               title: "\u5237\u65B0\u8FDB\u5EA6",
@@ -521,6 +530,7 @@
             },
             /* @__PURE__ */ React.createElement(Icon, { name: "refresh", size: 18 })
           )),
+          accountOpen && /* @__PURE__ */ React.createElement(BiliRecapPage, { t, accountOnly: true }),
           (!!items?.length || query) && /* @__PURE__ */ React.createElement("div", { className: "br-search-bar" }, /* @__PURE__ */ React.createElement("div", { className: "br-search" }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 18 }), /* @__PURE__ */ React.createElement(
             "input",
             {
@@ -592,7 +602,13 @@
         retryLoad: "\u91CD\u65B0\u8BFB\u53D6",
         cookieTitle: "B \u7AD9\u8D26\u53F7\uFF08\u53EF\u9009\uFF09",
         cookieDesc: "\u5982\u9700\u89C2\u770B\u767B\u5F55\u53EF\u89C1\u7684\u6295\u7A3F\uFF0C\u6216\u83B7\u53D6\u66F4\u9AD8\u753B\u8D28\u548C\u8D26\u53F7\u53EF\u7528\u7684\u5B57\u5E55\uFF0C\u518D\u914D\u7F6E B \u7AD9\u8D26\u53F7\u3002",
-        configured: "\u5DF2\u914D\u7F6E",
+        loginChecking: "\u6B63\u5728\u6838\u9A8C",
+        loginValid: "\u5DF2\u767B\u5F55",
+        loginExpired: "\u767B\u5F55\u5DF2\u5931\u6548",
+        loginUnknown: "\u6682\u65F6\u65E0\u6CD5\u6838\u9A8C",
+        loginRetry: "\u91CD\u65B0\u6838\u9A8C",
+        loginExpiredDesc: "B \u7AD9\u672A\u8BC6\u522B\u5DF2\u4FDD\u5B58\u7684\u767B\u5F55\u51ED\u636E\u3002\u8BF7\u5728\u6D4F\u89C8\u5668\u91CD\u65B0\u767B\u5F55\uFF0C\u518D\u70B9\u201C\u66F4\u6362 Cookie\u201D\u3002",
+        loginUnknownDesc: "\u672A\u80FD\u786E\u8BA4 B \u7AD9\u767B\u5F55\u72B6\u6001\u3002\u8BF7\u7A0D\u540E\u91CD\u65B0\u6838\u9A8C\uFF0C\u6682\u65F6\u65E0\u9700\u66F4\u6362 Cookie\u3002",
         notConfigured: "\u672A\u914D\u7F6E",
         cookieConfiguredDesc: "\u5DF2\u914D\u7F6E B \u7AD9 Cookie\u3002\u63D2\u4EF6\u4F1A\u7528\u5B83\u8BBF\u95EE\u4F60\u6709\u6743\u9650\u7684\u5185\u5BB9\uFF0C\u5DF2\u4FDD\u5B58\u7684\u503C\u4E0D\u4F1A\u663E\u793A\u5728\u754C\u9762\u4E0A\u3002",
         cookieGuideIntro: "\u53EA\u9700 SESSDATA \u7684\u503C\uFF0C\u63D2\u4EF6\u4F1A\u5C06\u5B83\u4FDD\u5B58\u5728\u672C\u673A Harness \u51ED\u636E\u5E93\u4E2D\u3002",
@@ -660,7 +676,13 @@
         retryLoad: "Try again",
         cookieTitle: "Bilibili account (optional)",
         cookieDesc: "Configure it to access login-only videos, higher quality, or uploads your account can view. Public videos work without it.",
-        configured: "Configured",
+        loginChecking: "Checking sign-in",
+        loginValid: "Signed in",
+        loginExpired: "Sign-in expired",
+        loginUnknown: "Unable to verify",
+        loginRetry: "Check again",
+        loginExpiredDesc: "Bilibili did not accept the saved session. Sign in again in your browser, then select Replace Cookie.",
+        loginUnknownDesc: "Sign-in could not be verified. Check again later before replacing the Cookie.",
         notConfigured: "Not configured",
         cookieConfiguredDesc: "A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.",
         cookieGuideIntro: "Only the SESSDATA value is needed. Harness stores it locally in its credential store.",
@@ -822,7 +844,7 @@
           h("path", { d: "M6.3 2.9l2 2.3M17.7 2.9l-2 2.3" })
         );
       }
-      function BiliRecapPage({ t }) {
+      function BiliRecapPage({ t, accountOnly = false }) {
         const tr = (key) => {
           try {
             const translated = typeof t === "function" ? t(key) : "";
@@ -842,6 +864,19 @@
         const [pathDraft, setPathDraft] = useState("");
         const [pathInitialized, setPathInitialized] = useState(false);
         const autoAttempted = useRef(false);
+        const cookie = state?.cookie;
+        const login = cookie?.login ?? (cookie?.configured ? "checking" : "none");
+        useEffect(() => {
+          if (login !== "checking") return;
+          let active = true;
+          const update = (next) => {
+            if (active) setState((prev) => prev?.cookie === cookie ? { ...prev, cookie: next } : prev);
+          };
+          api("/cookie/check", {}).then((data) => update(data.cookie)).catch(() => update({ ...cookie, login: "unknown" }));
+          return () => {
+            active = false;
+          };
+        }, [cookie, login]);
         useEffect(() => {
           let alive = true;
           api("/state").then((data) => {
@@ -861,7 +896,7 @@
             setPathInitialized(true);
           }
         }, [state, pathInitialized]);
-        const ffmpegStatus = state?.ffmpeg?.status;
+        const ffmpegStatus = accountOnly ? void 0 : state?.ffmpeg?.status;
         const canDownload = state?.ffmpeg?.canDownload === true && !state.manualFfmpegPath;
         useEffect(() => {
           if (ffmpegStatus !== "downloading" && ffmpegStatus !== "extracting") return void 0;
@@ -1000,7 +1035,14 @@
           );
         }
         function cookieCard() {
-          const configured = state?.cookie?.configured === true;
+          const configured = cookie?.configured === true;
+          const [label, tone, description = "cookieDesc"] = {
+            none: ["notConfigured", "idle"],
+            checking: ["loginChecking", "idle"],
+            valid: ["loginValid", "ok"],
+            expired: ["loginExpired", "warn", "loginExpiredDesc"],
+            unknown: ["loginUnknown", "idle", "loginUnknownDesc"]
+          }[login];
           const children = [
             h(
               "div",
@@ -1009,22 +1051,35 @@
               h(
                 "span",
                 {
-                  className: `bili-recap-badge ${configured ? "bili-recap-badge--ok" : "bili-recap-badge--idle"}`
+                  className: `bili-recap-badge bili-recap-badge--${tone}`,
+                  role: "status"
                 },
-                configured ? tr("configured") : tr("notConfigured")
+                tr(label)
               )
             ),
-            h("p", { className: "bili-recap-desc" }, tr("cookieDesc"))
+            h("p", { className: "bili-recap-desc" }, tr(description))
           ];
-          if (configured) {
-            children.push(h("p", { className: "bili-recap-muted" }, tr("cookieConfiguredDesc")));
+          if (login !== "none") {
+            if (configured && login === "valid")
+              children.push(h("p", { className: "bili-recap-muted" }, tr("cookieConfiguredDesc")));
             if (!showCookieForm) {
               children.push(
                 h(
                   "div",
                   { className: "bili-recap-actions" },
-                  button(tr("cookieReplace"), () => setShowCookieForm(true)),
-                  button(tr("cookieClear"), clearCookie)
+                  button(
+                    tr("loginRetry"),
+                    () => setState((prev) => ({
+                      ...prev,
+                      cookie: { ...prev.cookie, login: "checking" }
+                    })),
+                    { disabled: login === "checking" }
+                  ),
+                  button(tr("cookieReplace"), () => setShowCookieForm(true), {
+                    disabled: !cookie.writable,
+                    primary: login === "expired"
+                  }),
+                  button(tr("cookieClear"), clearCookie, { disabled: !cookie.writable })
                 )
               );
             }
@@ -1033,7 +1088,7 @@
               h(
                 "div",
                 { className: "bili-recap-actions" },
-                button(tr("cookieSetup"), () => setShowCookieForm(true))
+                button(tr("cookieSetup"), () => setShowCookieForm(true), { disabled: !cookie?.writable })
               )
             );
           }
@@ -1302,11 +1357,12 @@
           content = [
             error ? h("div", { className: "bili-recap-error-box", role: "alert" }, error) : null,
             notice ? h("div", { className: "bili-recap-notice", role: "status" }, notice) : null,
-            ffmpegCard(),
+            !accountOnly && ffmpegCard(),
             cookieCard(),
-            dataCard()
+            !accountOnly && dataCard()
           ];
         }
+        if (accountOnly) return h("div", { className: "bili-recap-inner br-account" }, content);
         return h(
           React.Fragment,
           null,
@@ -1416,7 +1472,7 @@
                 "div",
                 { className: "bili-recap-page", style: { height: "100%", overflow: "auto" } },
                 h("style", null, CSS),
-                h(History, props)
+                h(History, { ...props, t })
               )
             )
           );

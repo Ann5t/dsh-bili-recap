@@ -49,7 +49,7 @@ CI verifies installation in a clean directory. To produce the same archive local
 npm run pack:npm
 ```
 
-Install the generated `.tgz` into a fresh temporary directory with `scripts/check-install.mjs` and run `node check-install.mjs`. On a clean `DSH_HOME`, it verifies that the package activates cleanly, registers 7 model tools and 9 HTTP routes, and serves clean initial state and an empty library.
+Install the generated `.tgz` into a fresh temporary directory with `scripts/check-install.mjs` and run `node check-install.mjs`. On a clean `DSH_HOME`, it verifies that the package activates, registers 7 model tools and 10 HTTP routes, reports no saved account, and opens an empty library.
 
 ### Testing inside DeepSeek Harness
 
@@ -59,7 +59,7 @@ Check the public-video path with no Bilibili cookie, then try an invalid FFmpeg 
 
 ## Repository layout
 
-- `index.js`: Host entrypoint (registers the `bili-recap` skill, pre-step auto-trigger, session accounting, delivery guard, 7 tools, and 9 HTTP routes).
+- `index.js`: Host entrypoint (registers the `bili-recap` skill, pre-step auto-trigger, session accounting, delivery guard, 7 tools, and 10 HTTP routes).
 - `src/`: Host logic (Bilibili client & polite queue, recap engine, `MediaPool`, ASR/WAV handling, local change scanning & Windows-only WinRT OCR hints, numeric measurement hints, audience sampling, library/validation/composition, reader/Markdown/HTML export, billing/timing/session guards, FFmpeg runtime, settings/work storage).
 - `ui/`: Browser client sources (`ui/client.js`, `ui/reader.tsx`, `ui/recap-turn.js`) and `ui/build.mjs`.
 - `locale/`: Plugin display metadata (`zh.json`, `en.json`).

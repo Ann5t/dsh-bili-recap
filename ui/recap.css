@@ -25,7 +25,7 @@
   color: var(--ink);
   background: color-mix(in srgb, var(--blue) 20%, var(--sheet));
 }
-.br-ui button,
+.br-ui button:where(:not(.bili-recap-btn)),
 .br-ui a.br-link {
   color: inherit;
   font: inherit;
@@ -229,6 +229,7 @@
 }
 .br-library-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 18px;
@@ -239,8 +240,12 @@
   font-weight: 600;
   margin: 0;
 }
-.br-library-head .br-square {
+.br-ui .br-account-toggle {
   margin-left: auto;
+}
+.br-library .br-account {
+  margin: 0 0 18px;
+  max-width: none;
 }
 .br-search-bar {
   position: sticky;

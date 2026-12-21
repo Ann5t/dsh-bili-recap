@@ -40,6 +40,8 @@ try {
   const state = await (await routes.get('/api/bili-recap/state')()).json()
   assert.equal(state.version, manifest.version)
   assert.equal(state.cookie.configured, false)
+  const account = await (await routes.get('/api/bili-recap/cookie/check')()).json()
+  assert.equal(account.cookie.configured, false)
   assert.equal(state.dataDir, join(home, 'data', manifest.name))
   assert.deepEqual((await (await routes.get('/api/bili-recap/history')()).json()).items, [])
   console.log(manifest.version, tools.size, 'tools', routes.size, 'routes, clean settings and empty library')

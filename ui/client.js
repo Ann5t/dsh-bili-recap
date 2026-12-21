@@ -21,7 +21,13 @@ window.__ModuleLoader__.load({
       retryLoad: '重新读取',
       cookieTitle: 'B 站账号（可选）',
       cookieDesc: '如需观看登录可见的投稿，或获取更高画质和账号可用的字幕，再配置 B 站账号。',
-      configured: '已配置',
+      loginChecking: '正在核验',
+      loginValid: '已登录',
+      loginExpired: '登录已失效',
+      loginUnknown: '暂时无法核验',
+      loginRetry: '重新核验',
+      loginExpiredDesc: 'B 站未识别已保存的登录凭据。请在浏览器重新登录，再点“更换 Cookie”。',
+      loginUnknownDesc: '未能确认 B 站登录状态。请稍后重新核验，暂时无需更换 Cookie。',
       notConfigured: '未配置',
       cookieConfiguredDesc: '已配置 B 站 Cookie。插件会用它访问你有权限的内容，已保存的值不会显示在界面上。',
       cookieGuideIntro: '只需 SESSDATA 的值，插件会将它保存在本机 Harness 凭据库中。',
@@ -94,7 +100,14 @@ window.__ModuleLoader__.load({
       cookieTitle: 'Bilibili account (optional)',
       cookieDesc:
         'Configure it to access login-only videos, higher quality, or uploads your account can view. Public videos work without it.',
-      configured: 'Configured',
+      loginChecking: 'Checking sign-in',
+      loginValid: 'Signed in',
+      loginExpired: 'Sign-in expired',
+      loginUnknown: 'Unable to verify',
+      loginRetry: 'Check again',
+      loginExpiredDesc:
+        'Bilibili did not accept the saved session. Sign in again in your browser, then select Replace Cookie.',
+      loginUnknownDesc: 'Sign-in could not be verified. Check again later before replacing the Cookie.',
       notConfigured: 'Not configured',
       cookieConfiguredDesc:
         'A Bilibili Cookie is stored. The plugin uses it for content your account can access; the saved value is never shown here.',
@@ -271,7 +284,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function BiliRecapPage({ t }) {
+    function BiliRecapPage({ t, accountOnly = false }) {
       const tr = (key) => {
         try {
           const translated = typeof t === 'function' ? t(key) : ''
@@ -293,6 +306,22 @@ window.__ModuleLoader__.load({
       const [pathDraft, setPathDraft] = useState('')
       const [pathInitialized, setPathInitialized] = useState(false)
       const autoAttempted = useRef(false)
+      const cookie = state?.cookie
+      const login = cookie?.login ?? (cookie?.configured ? 'checking' : 'none')
+
+      useEffect(() => {
+        if (login !== 'checking') return
+        let active = true
+        const update = (next) => {
+          if (active) setState((prev) => (prev?.cookie === cookie ? { ...prev, cookie: next } : prev))
+        }
+        api('/cookie/check', {})
+          .then((data) => update(data.cookie))
+          .catch(() => update({ ...cookie, login: 'unknown' }))
+        return () => {
+          active = false
+        }
+      }, [cookie, login])
 
       useEffect(() => {
         let alive = true
@@ -317,7 +346,7 @@ window.__ModuleLoader__.load({
         }
       }, [state, pathInitialized])
 
-      const ffmpegStatus = state?.ffmpeg?.status
+      const ffmpegStatus = accountOnly ? undefined : state?.ffmpeg?.status
       const canDownload = state?.ffmpeg?.canDownload === true && !state.manualFfmpegPath
       useEffect(() => {
         if (ffmpegStatus !== 'downloading' && ffmpegStatus !== 'extracting') return undefined
@@ -474,7 +503,14 @@ window.__ModuleLoader__.load({
       }
 
       function cookieCard() {
-        const configured = state?.cookie?.configured === true
+        const configured = cookie?.configured === true
+        const [label, tone, description = 'cookieDesc'] = {
+          none: ['notConfigured', 'idle'],
+          checking: ['loginChecking', 'idle'],
+          valid: ['loginValid', 'ok'],
+          expired: ['loginExpired', 'warn', 'loginExpiredDesc'],
+          unknown: ['loginUnknown', 'idle', 'loginUnknownDesc'],
+        }[login]
         const children = [
           h(
             'div',
@@ -483,23 +519,37 @@ window.__ModuleLoader__.load({
             h(
               'span',
               {
-                className: `bili-recap-badge ${configured ? 'bili-recap-badge--ok' : 'bili-recap-badge--idle'}`,
+                className: `bili-recap-badge bili-recap-badge--${tone}`,
+                role: 'status',
               },
-              configured ? tr('configured') : tr('notConfigured'),
+              tr(label),
             ),
           ),
-          h('p', { className: 'bili-recap-desc' }, tr('cookieDesc')),
+          h('p', { className: 'bili-recap-desc' }, tr(description)),
         ]
 
-        if (configured) {
-          children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieConfiguredDesc')))
+        if (login !== 'none') {
+          if (configured && login === 'valid')
+            children.push(h('p', { className: 'bili-recap-muted' }, tr('cookieConfiguredDesc')))
           if (!showCookieForm) {
             children.push(
               h(
                 'div',
                 { className: 'bili-recap-actions' },
-                button(tr('cookieReplace'), () => setShowCookieForm(true)),
-                button(tr('cookieClear'), clearCookie),
+                button(
+                  tr('loginRetry'),
+                  () =>
+                    setState((prev) => ({
+                      ...prev,
+                      cookie: { ...prev.cookie, login: 'checking' },
+                    })),
+                  { disabled: login === 'checking' },
+                ),
+                button(tr('cookieReplace'), () => setShowCookieForm(true), {
+                  disabled: !cookie.writable,
+                  primary: login === 'expired',
+                }),
+                button(tr('cookieClear'), clearCookie, { disabled: !cookie.writable }),
               ),
             )
           }
@@ -508,7 +558,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'bili-recap-actions' },
-              button(tr('cookieSetup'), () => setShowCookieForm(true)),
+              button(tr('cookieSetup'), () => setShowCookieForm(true), { disabled: !cookie?.writable }),
             ),
           )
         }
@@ -797,11 +847,13 @@ window.__ModuleLoader__.load({
         content = [
           error ? h('div', { className: 'bili-recap-error-box', role: 'alert' }, error) : null,
           notice ? h('div', { className: 'bili-recap-notice', role: 'status' }, notice) : null,
-          ffmpegCard(),
+          !accountOnly && ffmpegCard(),
           cookieCard(),
-          dataCard(),
+          !accountOnly && dataCard(),
         ]
       }
+
+      if (accountOnly) return h('div', { className: 'bili-recap-inner br-account' }, content)
 
       return h(
         React.Fragment,
@@ -908,7 +960,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'bili-recap-page', style: { height: '100%', overflow: 'auto' } },
                 h('style', null, CSS),
-                h(History, props),
+                h(History, { ...props, t }),
               ),
           ),
         )

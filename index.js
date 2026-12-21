@@ -100,7 +100,7 @@ export function apply(ctx, config = {}) {
     console.error('[dsh-bili-recap] failed to register pre-step trigger:', error?.message ?? error)
   }
 
-  registerWebApi(ctx, { store, ffmpeg, settings, version: VERSION, dataDir: paths.data })
+  registerWebApi(ctx, { client, store, ffmpeg, settings, version: VERSION, dataDir: paths.data })
 
   // Warm the runtime state without blocking plugin activation. No network is
   // touched here; this only looks for an existing executable.

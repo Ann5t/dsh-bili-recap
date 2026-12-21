@@ -50,9 +50,10 @@ export class BiliApiError extends Error {
 export class IncompleteMediaError extends BiliApiError {}
 
 export class BiliInputError extends Error {
-  constructor(message) {
+  constructor(message, code) {
     super(message)
     this.name = 'BiliInputError'
+    if (code) this.code = code
   }
 }
 
@@ -296,7 +297,7 @@ export class BiliClient {
 
   /**
    * @param {string} url
-   * @param {{auth?: boolean}} [options]
+   * @param {{auth?: boolean|'required'}} [options]
    */
   async _headers(url, { auth = true } = {}) {
     const host = new URL(url).hostname.toLowerCase()
@@ -317,6 +318,7 @@ export class BiliClient {
       } catch {
         cookie = ''
       }
+      if (!cookie && auth === 'required') throw new BiliInputError('无法读取 B 站登录凭据')
       if (cookie !== '') headers.Cookie = cookie
     }
     return headers
@@ -325,7 +327,7 @@ export class BiliClient {
   /**
    *
    * @param {string} url
-   * @param {{auth?: boolean, json?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
+   * @param {{auth?: boolean|'required', json?: boolean, method?: string, redirect?: RequestRedirect, extraHeaders?: Record<string,string>, signal?: AbortSignal}} [options]
    */
   async _request(url, options = {}) {
     const {
@@ -355,8 +357,8 @@ export class BiliClient {
 
   async fetchTrusted(url, { method = 'GET', auth = false, signal, extraHeaders, redirect = 'follow' } = {}) {
     for (let hop = 0; hop <= 5; hop++) {
-      if (!trustedMediaUrl(url)) throw new BiliInputError('请求域名不在允许范围')
-      const headers = await this._headers(url, { auth: auth && hop === 0 })
+      if (!trustedMediaUrl(url)) throw new BiliInputError('请求域名不在允许范围', 'MEDIA_HOST')
+      const headers = await this._headers(url, { auth: hop === 0 && auth })
       if (hop === 0 && extraHeaders) Object.assign(headers, extraHeaders)
       const response = await this.fetchImpl(url, { method, headers, signal, redirect: 'manual' })
       if (RISK_HTTP.has(response.status)) {
@@ -373,10 +375,27 @@ export class BiliClient {
       if (!target || redirect === 'error') throw new BiliInputError('无效跳转')
       const next = new URL(target, url)
       if (new URL(url).protocol === 'https:' && next.protocol !== 'https:')
-        throw new BiliInputError('拒绝降级跳转')
+        throw new BiliInputError('拒绝降级跳转', 'MEDIA_HOST')
       url = next.href
     }
     throw new BiliInputError('跳转次数过多')
+  }
+
+  async checkLogin() {
+    try {
+      const { status, payload } = await this._request(API_ORIGIN + '/x/web-interface/nav', {
+        auth: 'required',
+        json: true,
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      })
+      if (status === 200) {
+        if (payload?.code === -101) return 'expired'
+        if (payload?.code === 0 && typeof payload.data?.isLogin === 'boolean')
+          return payload.data.isLogin ? 'valid' : 'expired'
+      }
+    } catch {}
+    return 'unknown'
   }
 
   /**
@@ -589,7 +608,10 @@ export class BiliClient {
         language: null,
         languageLabel: null,
         segments: null,
-        warning: 'B 站没有返回可用的字幕（未登录时常见），已转用 DeepSeek ASR。',
+        warning:
+          player.login_mid === 0
+            ? '本次播放未登录，未获取到字幕，已转用 DeepSeek ASR。可在“B站视频 → B站账号”核验登录。'
+            : 'B 站没有返回可用的字幕，已转用 DeepSeek ASR。',
       }
     }
     const attempts = []
@@ -679,9 +701,7 @@ export class BiliClient {
         throw new BiliApiError('这个视频没有可用的音视频流（可能需要登录、会员权限，或视频不可访问）。')
       return {
         audioUrl: audio ? pickUrl(audio) : '',
-        audioBackups: Array.isArray(audio?.backupUrl ?? audio?.backup_url)
-          ? (audio.backupUrl ?? audio.backup_url).filter(trustedMediaUrl)
-          : [],
+        audioBackups: trustedBackups(audio),
         audioCodecs: String(audio?.codecs ?? ''),
         audioBandwidth: Number(audio?.bandwidth) || 0,
         videoUrl: video ? videoSource(video) : '',
@@ -698,6 +718,7 @@ export class BiliClient {
     if (url) {
       return {
         audioUrl: '',
+        audioBackups: trustedBackups(parts[0]),
         audioCodecs: '',
         audioBandwidth: 0,
         videoUrl: url,
@@ -726,10 +747,9 @@ export class BiliClient {
       () =>
         measure('download', async () => {
           // CDN URLs are signed by the API; never attach the account Cookie here.
-          if (!trustedMediaUrl(url))
-            throw Object.assign(new BiliInputError('媒体地址不在允许范围'), { code: 'MEDIA_HOST' })
           const response = await this.fetchTrusted(url, { signal })
           if (!response.ok || response.body === null) {
+            await response.body?.cancel().catch(() => {})
             throw new BiliApiError(`下载 B 站媒体失败：HTTP ${response.status}`, { status: response.status })
           }
           const headerLength = Number(response.headers.get('content-length'))
@@ -775,7 +795,12 @@ function pickUrl(stream) {
   return typeof value === 'string' ? value : ''
 }
 
-function videoSource(stream) {
+function trustedBackups(stream) {
   const backups = stream?.backupUrl ?? stream?.backup_url
-  return [pickUrl(stream), ...(Array.isArray(backups) ? backups : [])].find(trustedMediaUrl) || ''
+  return Array.isArray(backups) ? backups.filter(trustedMediaUrl) : []
+}
+
+function videoSource(stream) {
+  const url = pickUrl(stream)
+  return trustedMediaUrl(url) ? url : trustedBackups(stream)[0] || ''
 }

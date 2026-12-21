@@ -50,7 +50,10 @@ async function setup(t, duration = 12) {
   const store = new WorkStore({ dataDir: dir, cacheDir: dir })
   const paths = await store.ensure(id)
   const stateFile = join(paths.asr, 'state.json')
-  const client = new BiliClient({ fetchImpl: () => assert.fail('unexpected network request') })
+  const client = new BiliClient({
+    minIntervalMs: 0,
+    fetchImpl: () => assert.fail('unexpected network request'),
+  })
   client.resolveVideo = async () => video
   client.getSubtitles = async () => ({ status: 'none' })
   client._getJson = async () => ({
@@ -68,6 +71,115 @@ async function setup(t, duration = 12) {
   })
   return { client, engine, id, paths, stateFile, store, transcribe }
 }
+
+function audioMirrors(client, respond, muxed = false) {
+  const [primary, first, last] = ['a', 'b', 'c'].map(
+    (host) => 'https://' + host + '.bilivideo.com/audio?token=PRIVATE',
+  )
+  const mirrors = [primary, 'https://external.invalid/audio', first, first, last]
+  client._getJson = async () =>
+    muxed
+      ? { durl: [{ url: primary, backup_url: mirrors }] }
+      : { dash: { audio: [{ baseUrl: primary, backupUrl: mirrors }] } }
+  delete client.downloadToFile
+  client.getCookie = async () => 'SESSDATA=private'
+  const calls = []
+  client.fetchImpl = async (url, options) => {
+    const host = new URL(url).hostname
+    calls.push([host, options.headers.Cookie, options.redirect])
+    return respond(host)
+  }
+  return calls
+}
+
+for (const muxed of [false, true]) {
+  test(
+    (muxed ? 'muxed' : 'DASH') + ' audio reaches a working mirror after two refused redirects',
+    async (t) => {
+      const { client, engine, store, id, transcribe } = await setup(t)
+      const calls = audioMirrors(
+        client,
+        (host) =>
+          host === 'c.bilivideo.com'
+            ? new Response(wav())
+            : Response.redirect('https://external.invalid/blocked?token=PRIVATE'),
+        muxed,
+      )
+      const prepared = await engine.prepare('url')
+      assert.equal(prepared.source, 'asr')
+      assert.deepEqual(
+        calls,
+        ['a', 'b', 'c'].map((x) => [x + '.bilivideo.com', undefined, 'manual']),
+      )
+      assert.equal(transcribe.mock.callCount(), 1)
+      const saved = await store.readTranscript(id)
+      assert.deepEqual(
+        saved.audioRetries.map((r) => [r.code, r.backup]),
+        [
+          ['媒体域名未获准', true],
+          ['媒体域名未获准', true],
+        ],
+      )
+      assert.doesNotMatch(JSON.stringify(saved), /PRIVATE|bilivideo|external\.invalid|SESSDATA/i)
+    },
+  )
+}
+
+test('rate limiting on the first backup stops audio failover and keeps the queue in cooldown', async (t) => {
+  const { client, engine, transcribe } = await setup(t)
+  const calls = audioMirrors(client, (host) =>
+    host === 'a.bilivideo.com'
+      ? Response.redirect('https://external.invalid/blocked')
+      : new Response(null, { status: 429 }),
+  )
+  const prepared = await engine.prepare('url')
+  assert.equal(prepared.audioFailure.code, 'HTTP 429')
+  assert.equal(transcribe.mock.callCount(), 0)
+  await assert.rejects(client.queue.gate(), /冷却/)
+  assert.deepEqual(
+    calls.map(([host]) => host),
+    ['a.bilivideo.com', 'b.bilivideo.com'],
+  )
+})
+
+test('a failed CDN response is released before the next audio request', async (t) => {
+  const { client, engine } = await setup(t)
+  let cancelled = false
+  const steps = []
+  audioMirrors(client, (host) => {
+    steps.push([host, cancelled])
+    return host === 'a.bilivideo.com'
+      ? new Response(
+          new ReadableStream({
+            cancel() {
+              cancelled = true
+            },
+          }),
+          { status: 503 },
+        )
+      : new Response(wav())
+  })
+  assert.equal((await engine.prepare('url')).source, 'asr')
+  assert.deepEqual(steps, [
+    ['a.bilivideo.com', false],
+    ['b.bilivideo.com', true],
+  ])
+})
+
+test('a lone audio URL retries a temporary failure once but never repeats a refused redirect', async (t) => {
+  const { client, engine, transcribe } = await setup(t)
+  delete client.downloadToFile
+  const fetch = t.mock.fn(async () => Response.redirect('https://external.invalid/audio'))
+  client.fetchImpl = fetch
+  assert.equal((await engine.prepare('url')).audioFailure.code, '媒体域名未获准')
+  assert.equal(fetch.mock.callCount(), 1)
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 503 }))
+  const { audioFailure } = await engine.prepare('url')
+  assert.equal(audioFailure.code, 'HTTP 503')
+  assert.deepEqual(audioFailure.retries, [{ stage: '音频下载', code: 'HTTP 503', backup: false }])
+  assert.equal(fetch.mock.callCount(), 3)
+  assert.equal(transcribe.mock.callCount(), 0)
+})
 
 for (const failure of ['checkpoint', 'transcript']) {
   test(

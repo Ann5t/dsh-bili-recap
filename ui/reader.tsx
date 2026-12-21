@@ -441,8 +441,9 @@ function readingPoint(video) {
   } catch {}
 }
 
-function History({ inputActions } = {}) {
+function History({ inputActions, t } = {}) {
   const [items, set] = useState(null)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [query, search] = useState(libraryView.query)
   const [selected, show] = useState(null)
   const [err, fail] = useState('')
@@ -571,6 +572,13 @@ function History({ inputActions } = {}) {
           </span>
         )}
         <button
+          className="br-link br-account-toggle"
+          aria-expanded={accountOpen}
+          onClick={() => setAccountOpen((open) => !open)}
+        >
+          B站账号
+        </button>
+        <button
           className="br-square"
           aria-label="刷新进度"
           title="刷新进度"
@@ -580,6 +588,7 @@ function History({ inputActions } = {}) {
           <Icon name="refresh" size={18} />
         </button>
       </div>
+      {accountOpen && <BiliRecapPage t={t} accountOnly />}
       {(!!items?.length || query) && (
         <div className="br-search-bar">
           <div className="br-search">

@@ -175,6 +175,17 @@ test('resolveVideo rejects PGC redirects and charge-exclusive previews', async (
   })
   await assert.rejects(client.resolveVideo(`https://www.bilibili.com/video/${BV}`), /充电专属/)
 })
+test('only explicit anonymous playback prompts an account check when subtitles are absent', async () => {
+  const client = new BiliClient({ minIntervalMs: 0 })
+  for (const login_mid of [0, 42, undefined]) {
+    client._getJson = async () => ({ login_mid, subtitle: { subtitles: [] } })
+    const missing = await client.getSubtitles(BV, 1)
+    assert.equal(missing.status, 'none')
+    assert.equal(missing.warning.includes('B站账号'), login_mid === 0)
+    assert.doesNotMatch(missing.warning, /失效/)
+  }
+})
+
 test('media host policy skips untrusted backup entries and never contacts them', async () => {
   const client = new BiliClient({
     minIntervalMs: 0,

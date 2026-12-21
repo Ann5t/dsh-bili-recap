@@ -108,19 +108,21 @@ export async function transcribeAudio(
     if (!audioSource) throw new Error('这个视频没有独立音轨可用于 ASR；也无法回退到字幕。')
     const audioFile = join(asrDir, 'source.m4s')
     diagnostic.stage = '音频下载'
-    const backup = play.audioBackups?.find((url) => url !== audioSource)
-    const download = async (url) => {
-      const result = await client.downloadToFile(url, audioFile, { signal })
-      if (result?.total > 0 && result.bytes !== result.total)
-        throw Object.assign(new Error('音频不完整'), { code: 'ECONNRESET' })
-    }
-    try {
-      await download(audioSource)
-    } catch (error) {
-      if (isAbort(error, signal) || !(temporary(error) || (backup && error.code === 'MEDIA_HOST')))
-        throw error
-      diagnostic.retries.push({ stage: diagnostic.stage, code: audioCode(error), backup: !!backup })
-      await download(backup || audioSource)
+    const sources = [...new Set([audioSource, ...(play.audioBackups ?? [])])]
+    if (sources.length === 1) sources.push(audioSource)
+    for (const [i, url] of sources.entries()) {
+      try {
+        const result = await client.downloadToFile(url, audioFile, { signal })
+        if (result?.total > 0 && result.bytes !== result.total)
+          throw Object.assign(new Error('音频不完整'), { code: 'ECONNRESET' })
+        break
+      } catch (error) {
+        const next = sources[i + 1]
+        if (!next || isAbort(error, signal)) throw error
+        const backup = next !== url
+        if (!temporary(error) && !(backup && error.code === 'MEDIA_HOST')) throw error
+        diagnostic.retries.push({ stage: diagnostic.stage, code: audioCode(error), backup })
+      }
     }
     diagnostic.stage = 'FFmpeg 音频切分'
     try {
